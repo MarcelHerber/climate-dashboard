@@ -79,6 +79,15 @@
           <select id="eaYears"></select>
         </div>
         <div class="ea-field">
+          <label for="eaRank">Länge der Ranglisten</label>
+          <select id="eaRank">
+            <option value="10">10 Stationen</option>
+            <option value="25">25 Stationen</option>
+            <option value="50">50 Stationen</option>
+            <option value="100">100 Stationen</option>
+          </select>
+        </div>
+        <div class="ea-field">
           <label for="eaCountry">Land</label>
           <select id="eaCountry"><option value="">Alle Länder</option></select>
         </div>
@@ -113,6 +122,33 @@
         </div>
         <div id="eaMap" class="ea-map" aria-label="Karte der Stationen. Eine Station anklicken, um Werte und Rekorde zu sehen."></div>
         <p id="europeStationBasemapStatus" class="ea-note" hidden></p>
+        <div id="eaAnim" class="ea-anim" role="group" aria-label="Animation der Tage">
+          <button type="button" id="eaPlay" class="ea-action">▶ Abspielen</button>
+          <label>Zeitraum
+            <select id="eaAnimDays">
+              <option value="7">7 Tage</option>
+              <option value="14" selected>14 Tage</option>
+              <option value="21">21 Tage</option>
+              <option value="30">30 Tage</option>
+            </select>
+          </label>
+          <label>Tempo
+            <select id="eaAnimSpeed">
+              <option value="1400">langsam</option>
+              <option value="750" selected>mittel</option>
+              <option value="380">schnell</option>
+              <option value="190">sehr schnell</option>
+            </select>
+          </label>
+          <input type="range" id="eaAnimPos" min="0" max="0" value="0" step="1" disabled aria-label="Tag in der Animation">
+          <span id="eaAnimInfo" class="ea-note">Spielt die Tage bis zum gewählten Datum ab.</span>
+        </div>
+        <div id="eaTools" class="ea-tools" role="group" aria-label="Export der Kartenansicht">
+          <button type="button" id="eaPng" class="ea-action">PNG</button>
+          <button type="button" id="eaPdf" class="ea-action">PDF (Vektor)</button>
+          <button type="button" id="eaCsv" class="ea-action">CSV Stationen</button>
+          <span id="eaExportInfo" class="ea-note" role="status" aria-live="polite">Export des aktuellen Kartenausschnitts, ohne Hintergrundkacheln.</span>
+        </div>
         <div id="eaLegend" class="ea-legend" aria-label="Legende"></div>
         <div id="eaDetail" class="ea-detail" aria-live="polite">
           <h3>Station auswählen</h3>
@@ -121,11 +157,17 @@
       </section>
 
       <aside class="ea-side" aria-label="Ranglisten">
-        <section class="ea-panel"><h3 id="eaTopTitle">Höchste Werte</h3><div id="eaTopList" class="ea-list"></div></section>
-        <section class="ea-panel"><h3 id="eaBottomTitle">Niedrigste Werte</h3><div id="eaBottomList" class="ea-list"></div></section>
+        <section class="ea-panel"><h3 id="eaTopTitle">Höchste Werte</h3><div id="eaTopList" class="ea-list" aria-labelledby="eaTopTitle"></div></section>
+        <section class="ea-panel"><h3 id="eaBottomTitle">Niedrigste Werte</h3><div id="eaBottomList" class="ea-list" aria-labelledby="eaBottomTitle"></div></section>
         <section class="ea-panel"><h3 id="eaRecordTitle">Rekorde des Tages</h3><p id="eaRecordSummary" class="ea-note">–</p><div id="eaRecordList" class="ea-list scroll" tabindex="0" role="region" aria-label="Rekorde des Tages, scrollbar"></div></section>
       </aside>
     </div>
+
+    <section class="ea-panel ea-summary" aria-labelledby="eaSummaryTitle">
+      <div class="ea-eyebrow">Automatische Zusammenfassung</div>
+      <h2 id="eaSummaryTitle">Der gewählte Tag in Zahlen</h2>
+      <div id="eaSummaryBody"><p class="ea-note">Wird nach dem Laden der Daten erzeugt.</p></div>
+    </section>
 
     <section class="ea-panel" aria-labelledby="eaCountriesTitle">
       <div class="ea-head">
@@ -134,6 +176,7 @@
           <h2 id="eaCountriesTitle">Was für jedes Land vorliegt</h2>
           <p class="ea-note">Fehlt die nationale Quelle, steht das Land hier als fehlend. Es springt keine andere Quelle ein.</p>
         </div>
+        <button type="button" id="eaCsvCountries" class="ea-action ea-inline">CSV Länder</button>
       </div>
       <div class="ea-table-wrap" tabindex="0" role="region" aria-label="Länder und Datenquellen, scrollbar">
         <table id="eaCountries">
