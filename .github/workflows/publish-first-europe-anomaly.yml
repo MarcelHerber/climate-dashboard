@@ -1,0 +1,129 @@
+name: Publish first Europe anomaly map
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-first-europe-anomaly.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+# Separate from the baseline queue: restore only; never save or prune its caches.
+concurrency:
+  group: europe-anomaly-first-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      SOURCES: "A,B1,meteoswiss_ch,knmi_nl,rmi_be"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: First publication only
+        id: dates
+        run: |
+          set -euo pipefail
+          test ! -e europe_anomaly/index.json
+          YEAR=$(date -u +%Y)
+          echo "year=$YEAR" >> "$GITHUB_OUTPUT"
+          echo "base_year=$((YEAR - 1))" >> "$GITHUB_OUTPUT"
+      - name: Restore existing baseline snapshot without writing cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/europe-anomaly
+          key: europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-preview-${{ github.run_id }}
+          restore-keys: |
+            europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-46181574102-1
+            europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-
+          fail-on-cache-miss: true
+      - name: Verify all nine historical engines and run offline tests
+        env:
+          YEAR: ${{ steps.dates.outputs.year }}
+        run: |
+          set -euo pipefail
+          node --check europa_stationsanomalien.js
+          bash -n scripts/build_pages_site.sh
+          python - <<'PY'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          import europe_anomaly_sources as src
+          import test_europe_anomaly as tests
+          tests.run_all()
+          if tests.SKIPPED or len(tests.PASSED) != len(tests.TESTS):
+              raise SystemExit("Offline tests incomplete")
+          ctx = src.Ctx(year=int(os.environ["YEAR"]), cache_dir=Path(".cache/europe-anomaly"))
+          specs = src.select_specs(os.environ["SOURCES"].split(","))
+          if len(specs) != 9:
+              raise SystemExit("Unexpected source selection")
+          for spec in specs:
+              if not src.load_engine_cache(ctx, spec.key):
+                  raise SystemExit("Missing or invalid historical engine: " + spec.key)
+              print("Verified engine:", spec.key)
+          PY
+      - name: Fetch current-year observations and export
+        env:
+          YEAR: ${{ steps.dates.outputs.year }}
+        timeout-minutes: 140
+        run: |
+          set -euo pipefail
+          python scripts/update_europe_anomaly_map.py --year "$YEAR" --sources "$SOURCES" --cache-dir .cache/europe-anomaly --workers 6 --max-runtime-minutes 45 --output "$RUNNER_TEMP/europe_anomaly"
+      - name: Validate real observations and stage initial export
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import gzip, json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          import europe_anomaly_map as emap
+          root = Path(os.environ["RUNNER_TEMP"]) / "europe_anomaly"
+          index = emap.validate_output(root)
+          if index.get("synthetic"):
+              raise SystemExit("Synthetic data forbidden")
+          with gzip.open(root / "stations.json.gz", "rt", encoding="utf-8") as f:
+              stations = json.load(f)
+          if any(str(s[0]).startswith("SAMPLE:") for s in stations["stations"]):
+              raise SystemExit("Synthetic stations forbidden")
+          for source in index["sources"]:
+              print(source["key"], source["status"], source.get("stations"), source.get("latest_date"))
+          emap.ensure_cleanable(Path("europe_anomaly"))
+          PY
+          test ! -e europe_anomaly/index.json
+          rm -rf europe_anomaly
+          mv "$RUNNER_TEMP/europe_anomaly" europe_anomaly
+      - name: Commit first real export only
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- europe_anomaly
+          git commit -m "Publish first verified Europe anomaly observations [skip ci]"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            if git cat-file -e origin/main:europe_anomaly/index.json 2>/dev/null; then
+              echo "A real export already exists; first-publication workflow will not replace it."
+              exit 1
+            fi
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              exit 1
+            fi
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((attempt * 5))
+          done
+          exit 1
+      - name: Deploy Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy-pages-only.yml/dispatches" -f ref=main

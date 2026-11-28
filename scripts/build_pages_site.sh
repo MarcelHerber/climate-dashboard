@@ -1408,6 +1408,32 @@ if any(str(s[0]).startswith("SAMPLE:") for s in stations["stations"]):
     raise SystemExit("europe_anomaly enthält synthetische Stationskennungen: nicht veröffentlichen.")
 PY
   cp -a europe_anomaly _site/
+  for file in europa_stationsanomalien.html europa_stationsanomalien.css europa_stationsanomalien.js; do
+    test -s "$file"
+    cp "$file" _site/
+  done
+  node --check _site/europa_stationsanomalien.js
+  python - <<'PY'
+from pathlib import Path
+root = Path("_site")
+page = root / "index.html"
+html = page.read_text(encoding="utf-8")
+anchor = """<button class="tab-button" data-nav-group="stations" onclick="switchTab('records')">Stationsrekorde</button>"""
+link = '<a class="tab-button" data-sub="Tagesanomalien · Klimareferenzen · Rekorde" data-nav-group="stations" href="europa_stationsanomalien.html">Europa-Anomalien &amp; Rekorde</a>'
+if html.count(anchor) != 1:
+    raise SystemExit("Europa-Anomaliemonitor: Navigationsanker fehlt.")
+if link not in html:
+    page.write_text(html.replace(anchor, anchor + "\n          " + link, 1), encoding="utf-8")
+mobile = root / "mobile_navigation.js"
+js = mobile.read_text(encoding="utf-8")
+anchor = '["records","Stationsrekorde"]'
+link = '["europa_stationsanomalien.html","Europa-Anomalien & Rekorde"]'
+if js.count(anchor) != 1:
+    raise SystemExit("Europa-Anomaliemonitor: mobiler Navigationsanker fehlt.")
+if link not in js:
+    mobile.write_text(js.replace(anchor, anchor + "," + link, 1), encoding="utf-8")
+PY
+  node --check _site/mobile_navigation.js
 fi
 
 for item in tiefdruck_tracker.html tiefdruck_tracker.js tiefdruck_tracker.css; do
