@@ -59,6 +59,11 @@ const DIRECTIONS = [
   { key: "tn_lo", label: "Kälteste Nacht", hi: "tn_lo", st: "tn_lo_status", yr: "tn_years", cur: "tn", warm: false }
 ];
 const NA_COLOR = "#aeb6bc";
+// Anomalieskala (K): 13 Klassen, gleich für Tmax, Tmean und Tmin. Randklassen offen (≤ −12, ≥ +12).
+// Negative Grenzen gehören zur kälteren Klasse (−1,0 K liegt in −3…−1), positive zur wärmeren (+1,0 K liegt in +1…+3); die Mitte ist (−1; +1).
+const ANOM_EDGES = [-12, -9, -7, -5, -3, -1, 1, 3, 5, 7, 9, 12];
+const ANOM_COLORS = ["#0a3670", "#1d5ea2", "#3984bb", "#6eacd1", "#a8d0e4", "#d6e6ee", "#ebe9e4", "#faddcc", "#f8b799", "#e68367", "#ca4c41", "#ac162a", "#8c0a24"];
+const edgeText = e => (e > 0 ? "+" : e < 0 ? "−" : "") + Math.abs(e);
 const CACHE_MAX = 40;                                                 // Tagesdateien im Speicher (Wert- und Referenzdateien einzeln gezählt)
 const JSPDF_SRC = "vendor/jspdf/4.2.1/dist/jspdf.umd.min.js";          // bereits im Repo mitgeliefert, wird erst beim PDF-Export geladen
 
@@ -73,32 +78,12 @@ const num = n => Number(n).toLocaleString("de-DE");
 const dateText = iso => iso ? new Date(iso + "T12:00:00").toLocaleDateString("de-DE") : "–";
 const countryName = code => CORE_NAMES[code] || code;
 
-// Identical boundaries and colors to HYRAS daily temperature anomaly maps.
-// Only the daily Tmax/Tmin anomaly modes use this extended palette.
-const DAILY_ANOMALY_TICKS = [-18,-16,-14,-12,-10,-8,-6,-4,-2,-1,1,2,4,6,8,10,12,14,16,18];
-const DAILY_ANOMALY_COLORS = ["#08306b","#08519c","#2171b5","#4292c6","#6baed6","#8fbfe3","#b3d4ee","#d1e4f5","#e4eff9","#f2f7fb","#fffdfd","#fdecec","#fbd6d6","#f9bcbc","#f79f9f","#f77d7d","#f65d5d","#ef3b2c","#d92523","#b70f16","#8b0000"];
-function wideAnomaly(m) { return m.kind === "anom" && (m.anom === "tx_anom" || m.anom === "tn_anom"); }
-function dailyAnomalyColor(v) {
-  const n = tenth(v);
-  if (n === null) return NA_COLOR;
-  const i = DAILY_ANOMALY_TICKS.findIndex(boundary => n < boundary);
-  return DAILY_ANOMALY_COLORS[i < 0 ? DAILY_ANOMALY_COLORS.length - 1 : i];
-}
-function dailyAnomalyLegend() {
-  const fmt = n => n < 0 ? "−" + Math.abs(n) : "+" + n;
-  return DAILY_ANOMALY_COLORS.map((color, i) => {
-    const lo = DAILY_ANOMALY_TICKS[i - 1], hi = DAILY_ANOMALY_TICKS[i];
-    const label = i === 0 ? "< " + fmt(hi) + " K"
-      : i === DAILY_ANOMALY_TICKS.length ? "≥ " + fmt(lo) + " K"
-      : fmt(lo) + " bis < " + fmt(hi);
-    return [label, color];
-  });
-}
 function acol(v) {
   const n = tenth(v);
   if (n === null) return NA_COLOR;
-  return n <= -8 ? "#233b75" : n <= -5 ? "#3f69a8" : n <= -3 ? "#6f9bc3" : n <= -1 ? "#b8d1df" : n < 1 ? "#ecebe5"
-    : n < 3 ? "#efc6a8" : n < 5 ? "#dc8b62" : n < 8 ? "#bd5140" : "#7f1d2d";
+  let i = 0;
+  while (i < ANOM_EDGES.length && (ANOM_EDGES[i] < 0 ? n > ANOM_EDGES[i] : n >= ANOM_EDGES[i])) i++;
+  return ANOM_COLORS[i];
 }
 function tcol(v, max) {
   const n = tenth(v);
@@ -411,7 +396,7 @@ function tooltipHtml(st, row, m, iso) {
 
 function colorFor(row, m) {
   const F = S.F;
-  if (m.kind === "anom") return (wideAnomaly(m) ? dailyAnomalyColor : acol)(row[F[m.anom]]);
+  if (m.kind === "anom") return acol(row[F[m.anom]]);
   if (m.kind === "tmax") return tcol(row[F.tx], true);
   if (m.kind === "tmean") return tmcol(row[F.tm]);
   if (m.kind === "tmin") return tcol(row[F.tn], false);
@@ -419,9 +404,16 @@ function colorFor(row, m) {
 }
 
 function legendModel(m) {
-  let items;
-  if (wideAnomaly(m)) items = dailyAnomalyLegend();
-  else if (m.kind === "anom") items = [["≤ −8 K", "#233b75"], ["−5", "#3f69a8"], ["−3", "#6f9bc3"], ["±0", "#ecebe5"], ["+3", "#dc8b62"], ["+5", "#bd5140"], ["≥ +8 K", "#7f1d2d"]];
+  let items, strip = null;
+  if (m.kind === "anom") {
+    items = [];
+    const labels = ANOM_EDGES.map(edgeText);
+    strip = {
+      colors: ANOM_COLORS, edges: ANOM_EDGES, labels,
+      caption: "Anomalie in K · Randklassen offen (≤ " + labels[0] + ", ≥ " + labels[labels.length - 1] + ")",
+      aria: "Farbskala der Anomalie in Kelvin, " + ANOM_COLORS.length + " Klassen mit den Grenzen " + labels.join(", ") + "; die äußeren Klassen sind offen."
+    };
+  }
   else if (m.kind === "tmax") items = [["< 0", "#466f9d"], ["10", "#7da6a5"], ["20", "#9dbb78"], ["30", "#e3a04e"], ["35", "#d66f43"], ["≥ 40 °C", "#7b1d2b"]];
   else if (m.kind === "tmean") items = [["< −10", "#3f4d86"], ["0", "#668bb1"], ["10", "#9abfb9"], ["15", "#d0c879"], ["20", "#e2aa58"], ["25", "#d77848"], ["≥ 30 °C", "#7f2430"]];
   else if (m.kind === "tmin") items = [["< −20", "#35275f"], ["−10", "#4f66a6"], ["0", "#79a6c7"], ["10", "#a9c9ba"], ["20", "#dfa05d"], ["≥ 25 °C", "#963342"]];
@@ -430,12 +422,19 @@ function legendModel(m) {
   if (m.kind === "anom") notes.push({ label: "ohne Klimamittel", color: NA_COLOR, dashed: true });
   notes.push({ label: "kein Wert an diesem Tag", color: NA_COLOR, faint: true });
   notes.push({ label: "Quelle fehlt oder ohne Werte an diesem Tag", color: "#c9b79c", square: true, border: "#8a6d3b" });
-  return { items, notes, text: m.kind !== "records" ? "Dicker dunkler Rand: Tagesrekord in der gewählten Richtung" : "" };
+  return { items, strip, notes, text: m.kind !== "records" ? "Dicker dunkler Rand: Tagesrekord in der gewählten Richtung" : "" };
+}
+
+function stripHtml(t) {
+  const k = t.colors.length;
+  return '<div class="ea-strip" role="img" aria-label="' + esc(t.aria) + '"><div class="ea-strip-cap">' + esc(t.caption) + '</div><div class="ea-strip-bar">' +
+    t.colors.map(c => '<div style="background:' + c + '"></div>').join("") + '</div><div class="ea-strip-ticks" aria-hidden="true">' +
+    t.labels.map((l, j) => '<b style="left:' + ((j + 1) * 100 / k).toFixed(3) + '%">' + esc(l) + "</b>").join("") + "</div></div>";
 }
 
 function legend(m) {
   const g = legendModel(m);
-  let html = g.items.map(x => '<span><i style="background:' + x[1] + '"></i>' + esc(x[0]) + "</span>").join("");
+  let html = (g.strip ? stripHtml(g.strip) : "") + g.items.map(x => '<span><i style="background:' + x[1] + '"></i>' + esc(x[0]) + "</span>").join("");
   for (const n of g.notes) {
     html += "<span><i" + (n.square ? ' class="sq"' : "") + ' style="background:' + n.color + (n.border ? ";border:1px dashed " + n.border : n.dashed ? ";border-style:dashed" : "") +
       (n.faint ? ";opacity:.4" : "") + '"></i>' + esc(n.label) + "</span>";
@@ -941,7 +940,7 @@ async function exportModel() {
   if ((idx.missing || []).length) footer.push("Fehlende Quellen (in der Karte gestrichelt, es springt keine andere Quelle ein): " + idx.missing.map(x => sourceCountries(x) + " (" + (STATUS_LABEL[x.status] || x.status) + ")").join(", "));
   if (dayGapList.length) footer.push("Quellen ohne Werte an diesem Tag (in der Karte gestrichelt, es springt keine andere Quelle ein): " + dayGapList.map(g => gapName(g) + " · " + g.label + ": " + gapText(g)).join("; "));
   footer.push("Länderumrisse: Natural Earth (gemeinfrei), ohne Hintergrundkacheln · Climate Dashboard · Europa: Anomalien und Rekorde");
-  return { size: { x: W, y: H }, title: m.label + " · " + dateText(iso) + (sel ? " · " + countryName(sel) : ""), lines, entries, footer, base, gaps, dots, sample: isSample(), iso };
+  return { size: { x: W, y: H }, title: m.label + " · " + dateText(iso) + (sel ? " · " + countryName(sel) : ""), lines, entries, strip: g.strip, footer, base, gaps, dots, sample: isSample(), iso };
 }
 
 function buildExport(model) {
@@ -966,8 +965,13 @@ function buildExport(model) {
   y += 12;
   const my = y;
   y += mh + 14;
-  const legend = [];
-  let lx = M, ly = y + 8;
+  const legend = [], strip = model.strip;
+  let lx = M, ly = y + 8, bandLay = null;
+  if (strip) {                                                                   // Farbband mit den Klassengrenzen zwischen den Flächen
+    const sw = Math.max(20, Math.min(36, Math.floor(inner / strip.colors.length)));
+    bandLay = { x: M, y: y + 15, sw, h: 14 };
+    ly = y + 57;
+  }
   for (const e of model.entries) {
     const w = (e.text ? 0 : 20) + measure(e.label, 11, false) + 16;
     if (lx > M && lx + w > W - M) { lx = M; ly += 20; }
@@ -1000,6 +1004,13 @@ function buildExport(model) {
     }
     p.unclip();
     p.frame(mx, my, mw, mh, "#8aa0b2", 1);
+    if (bandLay) {
+      const { x, y: by, sw, h } = bandLay, k = strip.colors.length;
+      p.text(strip.caption, x, by - 6, { size: 11, bold: true, color: "#1b3045" });
+      strip.colors.forEach((c, i) => p.rect(x + i * sw, by, sw + (i < k - 1 ? .6 : 0), h, c));          // leichte Überlappung gegen Haarlinien zwischen den Flächen
+      p.frame(x, by, sw * k, h, "#6d7f8f", 1);
+      strip.labels.forEach((t, j) => p.text(t, x + (j + 1) * sw, by + h + 12, { size: 10, color: "#1b3045", align: "center" }));
+    }
     for (const e of legend) {
       if (e.text) { p.text(e.label, e.x, e.y + 8, { size: 11, color: "#536a7f" }); continue; }
       const sw = { fill: e.color, fillOpacity: e.faint ? .4 : 1, stroke: e.border || "#26313a", strokeOpacity: e.faint ? .4 : .55, width: 1, dash: e.dashed || e.border ? [3, 2] : null };
@@ -1307,5 +1318,5 @@ syncControls();
 narrow.addEventListener("change", syncControls);
 bind();
 start(false);
-window.europaStationsanomalien = { state: S };                 // nur für Prüfungen in der Browserkonsole
+window.europaStationsanomalien = { state: S, acol };                 // nur für Prüfungen in der Browserkonsole
 })();
