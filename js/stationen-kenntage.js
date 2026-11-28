@@ -1025,9 +1025,17 @@ function renderStationMonthlyDays(key,anchorId,profile,stationId,defaultMetric){
   let view=stationMonthlyDayViews.get(key);
   if(!view){
     const panel=document.createElement("section");panel.className="chart-container auto";
-    panel.innerHTML='<h2>Monatliche Kenntage seit Messbeginn</h2><div class="controls"><div class="control-group"><label>Kenntag <select data-md="metric"></select></label></div><div class="control-group"><label>Monat <select data-md="month"></select></label></div><div class="control-group"><label>Klimareferenz <select data-md="ref"><option value="1991">1991–2020</option><option value="1961">1961–1990</option><option value="1971">1971–2000</option><option value="1981">1981–2010</option></select></label></div></div><p data-md="status" role="status"></p><div style="height:340px;position:relative"><canvas aria-label="Historische monatliche Kenntage"></canvas></div><p data-md="records"></p><details><summary>Alle Monate und Jahre als Tabelle</summary><div style="overflow:auto;max-height:520px"><table class="anomaly-table"><thead></thead><tbody></tbody></table></div></details><p class="small">Historische Monatssummen nur bei vollständiger Tagesabdeckung, einschließlich 29. Februar. Fehlende Monate bleiben leer. Laufendes Jahr vorläufig; unvollständige Monate werden nicht für historische Rekorde oder Klimamittel verwendet. Klimamittel ab 20 vollständigen Referenzmonaten.</p>';
+    panel.innerHTML='<h2>Monatliche Kenntage seit Messbeginn</h2><div class="controls"><div class="control-group"><label>Kenntag <select data-md="metric"></select></label></div><div class="control-group"><label>Monat <select data-md="month"></select></label></div><div class="control-group"><label>Klimareferenz <select data-md="ref"><option value="1991">1991–2020</option><option value="1961">1961–1990</option><option value="1971">1971–2000</option><option value="1981">1981–2010</option></select></label></div></div><p data-md="status" role="status"></p><div class="chart-export-tools" style="position:static;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-bottom:8px" aria-label="Monatliche Kenntage herunterladen"><button type="button" class="chart-export-button" data-md-export="png" title="Hochauflösende Grafik als PNG herunterladen">PNG</button><button type="button" class="chart-export-button" data-md-export="pdf" title="Hochauflösende Grafik als PDF herunterladen">PDF</button><button type="button" class="chart-export-button" data-md-export="csv" title="Dargestellte Monatszeitreihe als CSV herunterladen">CSV</button><button type="button" class="chart-export-button" data-md-export="archive" title="Alle zwölf Monate und Jahre als CSV herunterladen">CSV (alle Monate)</button></div><div style="height:340px;position:relative"><canvas aria-label="Historische monatliche Kenntage"></canvas></div><p data-md="records"></p><details><summary>Alle Monate und Jahre als Tabelle</summary><div style="overflow:auto;max-height:520px"><table class="anomaly-table"><thead></thead><tbody></tbody></table></div></details><p class="small">Historische Monatssummen nur bei vollständiger Tagesabdeckung, einschließlich 29. Februar. Fehlende Monate bleiben leer. Laufendes Jahr vorläufig; unvollständige Monate werden nicht für historische Rekorde oder Klimamittel verwendet. Klimamittel ab 20 vollständigen Referenzmonaten.</p>';
     anchor.after(panel);
     view={panel,chart:null};stationMonthlyDayViews.set(key,view);
+    const canvas=panel.querySelector("canvas");canvas.id="stationMonthlyDaysChart-"+key;
+    for(const button of panel.querySelectorAll("[data-md-export]"))button.addEventListener("click",()=>{
+      const format=button.dataset.mdExport;
+      if(format==="archive"){
+        try{exportStationMonthlyDayArchive(view);}catch(error){console.error(error);alert("CSV-Download nicht möglich: "+error.message);}
+      }else if(format==="csv")runChartCsvExport(button,canvas);
+      else runChartExport(button,canvas,format);
+    });
     const metric=panel.querySelector('[data-md="metric"]'),month=panel.querySelector('[data-md="month"]');
     for(const m of stationClimateDaysIndex.climate_days||[])metric.add(new Option(m.label,m.id));
     metric.value=defaultMetric||"frost";
@@ -1038,6 +1046,36 @@ function renderStationMonthlyDays(key,anchorId,profile,stationId,defaultMetric){
   view.profile=profile;view.stationId=stationId;
   if(defaultMetric && key==="kenntage")view.panel.querySelector('[data-md="metric"]').value=defaultMetric;
   drawStationMonthlyDays(view);
+}
+function stationMonthlyDayArchiveRows(view){
+  const metricId=view.panel.querySelector('[data-md="metric"]').value;
+  const metric=(stationClimateDaysIndex.climate_days||[]).find(m=>m.id===metricId);
+  if(!metric)throw new Error("Kein Kenntag ausgewählt.");
+  const year=Number(stationClimateDaysIndex.current_year),entries=view.profile.monthly_counts?.[metricId]||[];
+  const byMonth=new Map(entries.filter(r=>Number(r[0])<year).map(r=>[Number(r[0])*100+Number(r[1]),r]));
+  const start=Math.min(year,...entries.map(r=>Number(r[0])));
+  const rows=[["Stations-ID","Kenntag","Jahr","Monat","Anzahl","Gültige Tage","Kalendertage","Status","Datenstand"]];
+  for(let y=start;y<=year;y++)for(let m=1;m<=12;m++){
+    const expected=new Date(Date.UTC(y,m,0)).getUTCDate();
+    if(y===year){
+      const v=stationMonthlyDayCurrent(view.stationId,metric,m);
+      rows.push([view.stationId,metric.label,y,m,v.valid?v.count:"",v.valid,expected,v.valid?"vorläufig":"keine Daten",stationClimateDaysIndex.data_through]);
+    }else{
+      const r=byMonth.get(y*100+m);
+      rows.push([view.stationId,metric.label,y,m,r?r[2]:"",r?r[3]:"",expected,r?"historisch vollständig":"kein vollständiger Monatswert",""]);
+    }
+  }
+  return rows;
+}
+function stationMonthlyDayCsv(rows){
+  return "\uFEFF"+rows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(";")).join("\r\n");
+}
+function exportStationMonthlyDayArchive(view){
+  const metricId=view.panel.querySelector('[data-md="metric"]').value;
+  const blob=new Blob([stationMonthlyDayCsv(stationMonthlyDayArchiveRows(view))],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=safeExportFilename("Monatliche Kenntage "+view.stationId+" "+metricId+" alle Monate","csv");
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function drawStationMonthlyDays(view){
   const {panel,profile,stationId}=view;
@@ -1067,7 +1105,7 @@ function drawStationMonthlyDays(view){
   view.chart=new Chart(panel.querySelector("canvas"),{type:"bar",data:{labels:years.map(String),datasets:[
     {label:metric.label,data,backgroundColor:years.map(y=>y===year?"#d97706":stationClimateDaysHexToRgba(metric.color,.65))},
     ...(mean===null?[]:[{type:"line",label:"Mittel "+ref+"–"+(ref+29),data:years.map(()=>mean),borderColor:"#64748b",borderWidth:2,borderDash:[5,4],pointRadius:0,order:-1}])
-  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{title:{display:true,text:metric.label+" im "+stationMonthlyDayMonths[month-1]},datalabels:{display:false}},scales:{x:{ticks:{maxTicksLimit:18}},y:{beginAtZero:true,ticks:{precision:0},title:{display:true,text:"Tage"}}}}});
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{title:{display:true,text:metric.label+" im "+stationMonthlyDayMonths[month-1]+" – "+(profile.name||stationId)},subtitle:{display:true,text:"DWD CDC · Referenz "+ref+"–"+(ref+29)+" · "+year+" vorläufig"},datalabels:{display:false}},scales:{x:{ticks:{maxTicksLimit:18}},y:{beginAtZero:true,ticks:{precision:0},title:{display:true,text:"Tage"}}}}});
   panel.querySelector("thead").innerHTML="<tr><th>Jahr</th>"+stationMonthlyDayMonths.map(m=>"<th>"+m.slice(0,3)+"</th>").join("")+"</tr>";
   panel.querySelector("tbody").innerHTML=[...years].reverse().map(y=>"<tr><th>"+y+(y===year?"*":"")+"</th>"+stationMonthlyDayMonths.map((_,i)=>{
     if(y===year){const v=stationMonthlyDayCurrent(stationId,metric,i+1);return "<td>"+(v.valid?v.count+(v.valid<v.expected?"*":""):"–")+"</td>";}
