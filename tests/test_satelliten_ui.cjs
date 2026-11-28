@@ -7,11 +7,14 @@ const html=fs.readFileSync("satelliten.html","utf8");
 const js=fs.readFileSync("satelliten.js","utf8");
 const css=fs.readFileSync("satelliten.css","utf8");
 const mobile=fs.readFileSync("mobile_navigation.js","utf8");
+const index=fs.readFileSync("index.html","utf8");
 const build=fs.readFileSync("scripts/build_pages_site.sh","utf8");
 test("Meteosat viewer assets included in Pages deployment",()=>{
  for(const path of ["satelliten.html","satelliten.css","satelliten.js"])assert.ok(build.includes("  "+path+"\n"),path+" missing from build");
  assert.ok(mobile.includes('["satelliten.html","Satelliten · MTG"]'));
- assert.ok(mobile.includes('satelliteLink.href="./satelliten.html"'));
+ // Desktop: Einstieg über das Menü "Wetter & Vorhersage"; kein eigener Knopf mehr in der Kopfzeile.
+ assert.ok(index.includes('data-nav-group="forecast" href="satelliten.html">Satellitenbilder</a>'));
+ assert.ok(!mobile.includes("cdm-satellite-header-link"));
  assert.ok(html.includes("mobile_navigation.js"));
  assert.ok(html.includes('<option value="atlantic">Nordatlantik &amp; Europa'));
  assert.ok(html.includes('<option value="southwest">Südwesteuropa · Azoren &amp; Kanaren'));

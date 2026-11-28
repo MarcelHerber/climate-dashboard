@@ -5,9 +5,10 @@ import json
 import re
 import shutil
 from datetime import datetime, timedelta
+from html import escape
 from pathlib import Path
 
-FILES = ('current.json', 'forecast.json', 'geography.json')
+FILES =('current.json', 'forecast.json', 'geography.json')
 PERIODS=(1,3,5,7,10,15)
 PERIOD_FILES=('periods.json',)+tuple(f'current_{d:02d}.json' for d in PERIODS if d!=7)
 GRID = (1801, 601, 0.1, 85, 25, -80, 100)
@@ -70,11 +71,15 @@ def add_navigation(root):
     page, mobile = root / 'index.html', root / 'mobile_navigation.js'
     html = page.read_text(encoding='utf-8')
     nav = mobile.read_text(encoding='utf-8')
-    marker = 'data-nav-group="misc" href="ifs_weekly_europe.html"'
+    marker = 'data-nav-group="forecast" href="ifs_weekly_europe.html"'
     if marker not in html:
-        anchor = re.compile(r'<a\b[^>]*data-nav-group="misc" href="gfs_weekly_europe\.html"[^>]*>[^<]*</a>')
+        anchor = re.compile(r'<a\b[^>]*data-nav-group="forecast" href="gfs_weekly_europe\.html"[^>]*>[^<]*</a>')
         assert len(anchor.findall(html)) == 1, 'GFS desktop navigation anchor missing or duplicated'
-        html = anchor.sub(lambda m: m.group(0) + '\n          <a class="tab-button" ' + marker + '>' + LABEL + '</a>', html)
+        # Desktop-Menü: Hauptzeile und graue Zusatzzeile (data-sub); das mobile Menü behält das ganze Label.
+        title, _, sub = LABEL.partition(' · ')
+        sub_attr = ' data-sub="' + escape(sub, quote=True) + '"' if sub else ''
+        link = '<a class="tab-button"' + sub_attr + ' ' + marker + '>' + escape(title) + '</a>'
+        html = anchor.sub(lambda m: m.group(0) + '\n          ' + link, html)
     target = '["gfs_weekly_europe.html","GFS · 7-Tage-Temperaturanomalie"]'
     addition = '["ifs_weekly_europe.html","' + LABEL + '"]'
     if addition not in nav:

@@ -218,11 +218,6 @@
     brand.setAttribute("aria-label","Climate Dashboard – Startseite");
     mobileBar.appendChild(brand);
     const headerActions=home?document.querySelector(".dashboard-header .header-actions"):null;
-    if(headerActions&&!headerActions.querySelector(".cdm-satellite-header-link")){
-      const satelliteLink=el("a","cdm-satellite-header-link","Satelliten");
-      satelliteLink.href="./satelliten.html";satelliteLink.title="EUMETSAT Meteosat-Satellitenbilder";
-      headerActions.appendChild(satelliteLink);
-    }
     trigger=el("button","cdm-trigger");
     trigger.id="cdMobileMenuButton";
     trigger.type="button";

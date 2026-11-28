@@ -57,12 +57,12 @@ class MobileNavigationBuildTests(unittest.TestCase):
             self.assertEqual(MODULE.deploy(base),result)
             self.assertEqual((base/"index.html").read_text(encoding="utf-8"),home)
 
-    def test_dashboard_links_are_in_misc_menu_without_header_artifacts(self):
+    def test_dashboard_links_are_in_forecast_menu_without_header_artifacts(self):
         source=(ROOT/"index.html").read_text(encoding="utf-8")
         page=MODULE.inject(source)
-        menu=page.split('<div class="nav-dropdown" data-nav-group="misc">',1)[1].split('</nav>',1)[0]
+        menu=page.split('<div class="nav-dropdown" data-nav-group="forecast">',1)[1].split('</nav>',1)[0]
         for href in ('gfs_f003_europe.html','gfs_weekly_europe.html','satelliten.html'):
-            link=f'data-nav-group="misc" href="{href}"'
+            link=f'data-nav-group="forecast" href="{href}"'
             self.assertEqual(page.count(link),1)
             self.assertIn(link,menu)
         self.assertNotIn('cdSatelliteShortcut',page)

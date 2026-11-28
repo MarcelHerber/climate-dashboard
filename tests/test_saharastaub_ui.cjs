@@ -11,11 +11,11 @@ test("Saharastaub pages included in Pages build and mobile menu",()=>{
   assert.ok(builder.includes("  saharastaub_extended.js\\n".replace("\\n","\n")));
   for(const id of ["dustMap","dustParameter","dustRegion","dustTime","dustLegend","dustPng","dustView","dustSeries"])assert.ok(page.includes('id="'+id+'"'));
 });
-test("Saharastaub belongs to Sonstiges across desktop and mobile navigation",()=>{
+test("Saharastaub belongs to Wetter & Vorhersage on desktop and Sonstiges on mobile",()=>{
   const homepage=fs.readFileSync("index.html","utf8");
-  const misc=homepage.split('<div class="nav-dropdown" data-nav-group="misc">')[1]?.split('</div>\n      </div>')[0]||"";
-  const europe=homepage.split('<div class="nav-dropdown" data-nav-group="europe">')[1]?.split('<div class="nav-dropdown" data-nav-group="misc">')[0]||"";
-  assert.ok(misc.includes("window.location.href='saharastaub.html'"),"desktop Sonstiges entry missing");
+  const forecast=homepage.split('<div class="nav-dropdown" data-nav-group="forecast">')[1]?.split('</div>\n      </div>')[0]||"";
+  const europe=homepage.split('<div class="nav-dropdown" data-nav-group="europe">')[1]?.split('<div class="nav-dropdown" data-nav-group="forecast">')[0]||"";
+  assert.ok(forecast.includes("window.location.href='saharastaub.html'"),"desktop Wetter & Vorhersage entry missing");
   assert.ok(!europe.includes("saharastaub.html"),"Saharastaub should not appear under Europa");
   assert.ok(require('./dashboard_source.cjs')().includes('["saharastaub.html","Sonstiges · Saharastaub-Monitor (ICON-ART-EU)"]'));
   const mobileSonstiges=nav.split('{id:"tools",name:"Sonstiges",items:[')[1]?.split(']}')[0]||"";

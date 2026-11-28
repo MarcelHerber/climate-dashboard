@@ -64,7 +64,8 @@ def click_lazy_tab(page, tab, width):
         page.locator('.cdm-search').fill(name)
         page.locator('.cdm-results button.cdm-search-item').filter(has_text=name).click()
     else:
-        group = 'stations' if tab in ('stationSnow', 'current') else 'germany' if tab in ('hyras','gebietsmittelArchive') else 'europe'
+        group = ('stations' if tab in ('stationSnow', 'current') else 'germany' if tab in ('hyras','gebietsmittelArchive')
+                 else 'forecast' if tab in ('t850-ensembles','state-monthly-ensemble') else 'climate' if tab == 'sst-europe' else 'europe')
         page.locator(f'.nav-dropdown[data-nav-group="{group}"] .nav-dropdown-toggle').click()
         page.locator(f'.nav-dropdown[data-nav-group="{group}"] .tab-button[onclick="switchTab(\'{tab}\')"]').click()
 

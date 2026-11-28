@@ -233,28 +233,21 @@
   function addNavigation() {
     if (document.querySelector('[data-mosmix-nav="1"]')) return;
 
-    const menu = document.querySelector('.nav-dropdown[data-nav-group="germany"] .nav-dropdown-menu');
+    // MOSMIX steht im Menü „Wetter & Vorhersage“ (Abschnitt Prognose), direkt hinter dem Monatsausblick.
+    const menu = document.querySelector('.nav-dropdown[data-nav-group="forecast"] .nav-dropdown-menu');
     if (menu) {
-      const divider = document.createElement("div");
-      divider.className = "nav-menu-divider";
-      divider.dataset.mosmixNav = "1";
-
-      const heading = document.createElement("div");
-      heading.className = "nav-menu-heading";
-      heading.textContent = "Vorhersage";
-
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "tab-button";
-      btn.dataset.navGroup = "germany";
+      btn.dataset.navGroup = "forecast";
       btn.dataset.mosmixNav = "1";
       btn.textContent = "DWD MOSMIX";
       btn.setAttribute("onclick", "switchTab('mosmix')");
       btn.addEventListener("click", function(){ setTimeout(init,0); });
 
-      menu.appendChild(divider);
-      menu.appendChild(heading);
-      menu.appendChild(btn);
+      const anchor = menu.querySelector('[onclick*="state-monthly-ensemble"]');
+      if (anchor && anchor.parentNode === menu) menu.insertBefore(btn, anchor.nextSibling);
+      else menu.appendChild(btn);
     }
 
     const mobile = document.querySelector(".mobile-tab-navigation select");
