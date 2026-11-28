@@ -121,16 +121,19 @@ def raw_neighbours(report,docs,limit):
         files=extra.family_files(get("HISTORICAL_URL"),get("HISTORICAL_PATTERN"),get("RECENT_URL"),get("RECENT_PATTERN"),get("STATION_ID_PATTERN"),300)
         configs[family]=(meta,files)
     @lru_cache(maxsize=24)
-    def window(family,sid,day):
+    def window(family,sid,day,end=None):
         meta,files=configs[family];out={}
+        start=day-timedelta(days=2) if end is None else day
+        finish=day+timedelta(days=2) if end is None else end
+        first_stamp=start.strftime("%Y%m%d");last_stamp=finish.strftime("%Y%m%d")
         for base,name,pre in files.get(sid,[]):
             matches=re.search(r"_(\d{8})_(\d{8})_hist\.zip$",name,re.I)
-            if matches and not matches[1][:4]<=str(day.year)<=matches[2][:4]:continue
+            if matches and (int(matches[1])>int(last_stamp) or int(matches[2])<int(first_stamp)):continue
             if pre and day.year<date.today().year-2:continue
             blob=dwd.download_station_zip(base,name)
             for row in extra.product_rows(blob,("MESS_DATUM",)):
                 stamp=row["MESS_DATUM"].strip()
-                if not (day-timedelta(days=2)).strftime("%Y%m%d")<=stamp<=(day+timedelta(days=2)).strftime("%Y%m%d"):continue
+                if not first_stamp<=stamp<=last_stamp:continue
                 fields={}
                 for k,raw,low,high in [("SHK",row.get("SHK_TAG",row.get("SHK")),0,2000),("TMK",row.get("TMK"),-60,60),("TNK",row.get("TNK"),-60,60),("TXK",row.get("TXK"),-60,60),("RS",row.get("RS",row.get("RSK")),0,1000),("FX",row.get("FX",row.get("FXK")),0,120)]:
                     value=extra.number(raw,low,high)
@@ -163,8 +166,27 @@ def raw_neighbours(report,docs,limit):
             evidence["|".join((sid,stamp,field))]=dict(station_id=sid,date=stamp,field=field,raw_window=actual,neighbours=neighbours,
                   neighbour_median=median([n["value"] for n in neighbours]) if neighbours else None)
         except Exception as exc:evidence["|".join((sid,stamp,field))]={"error":str(exc)}
+    # Reconstruct the entire reported interval for flagged spells and rolling sums.
+    interval_evidence={}
+    for key,flag in report["flags"].items():
+        a,y,k=key.split("|");e=flag["entry"];sid,stamp,_=identity(k,e,metrics)
+        if not stamp:continue
+        if k in ("dry_spell","wet_spell","severe_frost_spell"):
+            first,last=e[3:5]
+        elif k in ("rr168x","rr720x","rr72x","rr48x") and len(e)>4:
+            first,last=e[4],stamp
+        else:continue
+        try:
+            start,end=date.fromisoformat(first),date.fromisoformat(last)
+            field=metric_field(k);family="RR" if field=="RS" else "KL"
+            raw=window(family,sid,start,end)
+            values=[raw.get((start+timedelta(days=i)).strftime("%Y%m%d"),{}).get(field) for i in range((end-start).days+1)]
+            present=[v["value"] for v in values if v is not None]
+            interval_evidence[key]=dict(start=first,end=last,field=field,days=len(values),valid_days=len(present),min=min(present) if present else None,max=max(present) if present else None,total=round(sum(present),3) if field=="RS" and len(present)==len(values) else None,values=values,scope="original station observations; interpretation pending")
+        except Exception as exc:interval_evidence[key]={"error":str(exc)}
+    report["interval_evidence"]=interval_evidence
     report["raw_evidence"]=evidence
-    report["evidence_coverage"]={key:dict(target=target,status=("error" if "error" in evidence.get(target,{}) else "available" if target in evidence and evidence[target].get("raw_window") else "missing"),scope="event window only; series and rolling sums require full-period review") for key,target in flag_targets.items()}
+    report["evidence_coverage"]={key:dict(target=target,status=("error" if "error" in evidence.get(target,{}) else "available" if target in evidence and target.split("|")[2] in evidence[target].get("raw_window",{}).get(target.split("|")[1].replace("-",""),{}) else "missing"),scope="event window only; series and rolling sums require full-period review") for key,target in flag_targets.items()}
     report["evidence_unmapped"]=[key for key in report["flags"] if key not in flag_targets]
 
 
@@ -216,6 +238,7 @@ def main():
     elif OUTPUT.exists():
         previous=json.loads(OUTPUT.read_text(encoding="utf-8"))
         report["raw_evidence"]=previous.get("raw_evidence",{})
+        report["interval_evidence"]={k:v for k,v in previous.get("interval_evidence",{}).items() if k in report["flags"] and previous.get("flags",{}).get(k,{}).get("entry")==report["flags"][k]["entry"]}
         report["evidence_coverage"]={k:v for k,v in previous.get("evidence_coverage",{}).items() if k in report["flags"] and previous.get("flags",{}).get(k,{}).get("entry")==report["flags"][k]["entry"]}
         report["evidence_unmapped"]=[k for k in report["flags"] if k not in report["evidence_coverage"]]
     OUTPUT.write_text(json.dumps(report,ensure_ascii=False,separators=(",",":"),allow_nan=False)+"\n",encoding="utf-8")
