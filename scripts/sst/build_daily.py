@@ -18,6 +18,7 @@ from .processing import (
 from .render import render_map, validate_rendered_map
 from .sources import download_mur_subset
 from .mur_mirror import download_mur_mirror
+from .mur_direct import download_mur_global, subset_mur_global
 from .daily_normals import ensure_daily_normal
 
 
@@ -36,13 +37,30 @@ class NetworkSourceAdapter:
         self.day = day
         self.normal_root = archive_root / 'normals' / 'oisst-1991-2020-v1'
         self._normal_path: Path | None = None
+        self._direct_path = cache_root / 'mur_direct' / f'{day.isoformat()}.nc'
+        self._direct_failed = False
+        self._mirror_failed = False
 
     def fetch_mur(self, day: date, region: Region, path: Path) -> Path:
-        try:
-            return download_mur_mirror(day, region, path)
-        except Exception as exc:
-            print(f"{day} {region.id}: CoastWatch failed ({exc!r}); trying NASA Harmony.", flush=True)
-            return download_mur_subset(day, region, path, self.token)
+        if not self._mirror_failed and not self._direct_path.is_file():
+            try:
+                return download_mur_mirror(day, region, path)
+            except Exception as exc:
+                self._mirror_failed = True
+                print(f"{day} {region.id}: CoastWatch failed ({type(exc).__name__}); trying original PO.DAAC file.", flush=True)
+        if not self._direct_failed:
+            try:
+                if not self._direct_path.is_file():
+                    download_mur_global(day, self._direct_path, self.token)
+                return subset_mur_global(day, region, self._direct_path, path)
+            except Exception as exc:
+                self._direct_failed = True
+                self._direct_path.unlink(missing_ok=True)
+                print(f"{day} {region.id}: PO.DAAC direct failed ({type(exc).__name__}); trying Harmony.", flush=True)
+        return download_mur_subset(day, region, path, self.token)
+
+    def close(self):
+        self._direct_path.unlink(missing_ok=True)
 
     def normal_dataset(self) -> xr.Dataset:
         if self._normal_path is None:
@@ -178,3 +196,6 @@ def build_date(
                 leftover.unlink(missing_ok=True)
             if callable(close_normals):
                 close_normals()
+            close_adapter = getattr(adapter, 'close', None)
+            if callable(close_adapter):
+                close_adapter()
