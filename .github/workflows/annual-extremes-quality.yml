@@ -59,7 +59,7 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: audit
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 350
     concurrency:
       group: annual-extremes-quality-report
       cancel-in-progress: false
@@ -73,7 +73,7 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install requests
       - name: DWD Originalmessungen, Qualitätsstufen, Nachbartage und Nachbarstationen prüfen
-        run: python scripts/audit_annual_extremes_quality.py --neighbours 40
+        run: python scripts/audit_annual_extremes_quality.py --neighbours -1
       - name: Vergleichsprotokoll veröffentlichen
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,7 +91,7 @@ jobs:
 
   legacy:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: audit
+    needs: evidence
     runs-on: ubuntu-latest
     timeout-minutes: 350
     concurrency:
@@ -110,7 +110,9 @@ jobs:
         run: python scripts/build_dwd_annual_tropical_nights.py
       - name: Temperatur, Schnee und Tagesniederschlag aus Originalarchiven neu berechnen
         run: python scripts/build_dwd_annual_extremes.py --output data/dwd_annual_extremes_stage1.json --max-workers 10
-      - name: Vorhandene Windrekorde übernehmen und Hauptarchiv prüfen
+      - name: Windrekorde aus Originalarchiven neu berechnen
+        run: python scripts/build_dwd_annual_wind_extremes.py --output data/dwd_annual_wind_extremes.json --max-workers 10
+      - name: Windrekorde übernehmen und Hauptarchiv prüfen
         run: python scripts/merge_dwd_annual_wind_extremes.py
       - name: Bereinigte Archive veröffentlichen
         env:
@@ -119,7 +121,7 @@ jobs:
           set -euo pipefail
           git config user.name climate-dashboard-bot
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/dwd_annual_tropical_nights.json data/dwd_annual_extremes_stage1.json data/dwd_annual_extremes.json
+          git add data/dwd_annual_tropical_nights.json data/dwd_annual_extremes_stage1.json data/dwd_annual_wind_extremes.json data/dwd_annual_extremes.json
           if ! git diff --cached --quiet; then
             git commit -m "DWD Jahresrekorde mit Qualitätsfiltern neu berechnet"
             git pull --rebase origin main
@@ -127,9 +129,49 @@ jobs:
           fi
           gh workflow run deploy-pages-only.yml --ref main
 
+  extra:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: legacy
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [KL, RR, TU]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install requests
+      - name: Zusatzarchive aus Originaldaten neu berechnen
+        env:
+          FAMILY: ${{ matrix.family }}
+        run: python scripts/build_annual_extremes_extra.py --family "$FAMILY" --workers 6 --output "data/dwd_annual_extra_${FAMILY,,}.json"
+      - name: Zusatzarchiv veröffentlichen
+        env:
+          FAMILY: ${{ matrix.family }}
+        run: |
+          set -euo pipefail
+          git config user.name climate-dashboard-bot
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "data/dwd_annual_extra_${FAMILY,,}.json"
+          if ! git diff --cached --quiet; then
+            git commit -m "DWD Jahresrekorde QC: $FAMILY Zusatzarchiv"
+            for attempt in 1 2 3 4 5; do
+              git pull --rebase origin main
+              if git push origin HEAD:main; then break; fi
+              if [ "$attempt" = 5 ]; then exit 1; fi
+              sleep 10
+            done
+          fi
+
   refresh:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: [legacy, evidence]
+    needs: [legacy, evidence, extra]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
