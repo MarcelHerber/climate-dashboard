@@ -65,6 +65,27 @@ const num = n => Number(n).toLocaleString("de-DE");
 const dateText = iso => iso ? new Date(iso + "T12:00:00").toLocaleDateString("de-DE") : "–";
 const countryName = code => CORE_NAMES[code] || code;
 
+// Identical boundaries and colors to HYRAS daily temperature anomaly maps.
+// Only the daily Tmax/Tmin anomaly modes use this extended palette.
+const DAILY_ANOMALY_TICKS = [-18,-16,-14,-12,-10,-8,-6,-4,-2,-1,1,2,4,6,8,10,12,14,16,18];
+const DAILY_ANOMALY_COLORS = ["#08306b","#08519c","#2171b5","#4292c6","#6baed6","#8fbfe3","#b3d4ee","#d1e4f5","#e4eff9","#f2f7fb","#fffdfd","#fdecec","#fbd6d6","#f9bcbc","#f79f9f","#f77d7d","#f65d5d","#ef3b2c","#d92523","#b70f16","#8b0000"];
+function wideAnomaly(m) { return m.kind === "anom" && (m.anom === "tx_anom" || m.anom === "tn_anom"); }
+function dailyAnomalyColor(v) {
+  const n = tenth(v);
+  if (n === null) return NA_COLOR;
+  const i = DAILY_ANOMALY_TICKS.findIndex(boundary => n < boundary);
+  return DAILY_ANOMALY_COLORS[i < 0 ? DAILY_ANOMALY_COLORS.length - 1 : i];
+}
+function dailyAnomalyLegend() {
+  const fmt = n => n < 0 ? "−" + Math.abs(n) : "+" + n;
+  return DAILY_ANOMALY_COLORS.map((color, i) => {
+    const lo = DAILY_ANOMALY_TICKS[i - 1], hi = DAILY_ANOMALY_TICKS[i];
+    const label = i === 0 ? "< " + fmt(hi) + " K"
+      : i === DAILY_ANOMALY_TICKS.length ? "≥ " + fmt(lo) + " K"
+      : fmt(lo) + " bis < " + fmt(hi);
+    return [label, color];
+  });
+}
 function acol(v) {
   const n = tenth(v);
   if (n === null) return NA_COLOR;
@@ -332,7 +353,7 @@ function tooltipHtml(st, row, m, iso) {
 
 function colorFor(row, m) {
   const F = S.F;
-  if (m.kind === "anom") return acol(row[F[m.anom]]);
+  if (m.kind === "anom") return (wideAnomaly(m) ? dailyAnomalyColor : acol)(row[F[m.anom]]);
   if (m.kind === "tmax") return tcol(row[F.tx], true);
   if (m.kind === "tmean") return tmcol(row[F.tm]);
   if (m.kind === "tmin") return tcol(row[F.tn], false);
@@ -341,7 +362,8 @@ function colorFor(row, m) {
 
 function legendModel(m) {
   let items;
-  if (m.kind === "anom") items = [["≤ −8 K", "#233b75"], ["−5", "#3f69a8"], ["−3", "#6f9bc3"], ["±0", "#ecebe5"], ["+3", "#dc8b62"], ["+5", "#bd5140"], ["≥ +8 K", "#7f1d2d"]];
+  if (wideAnomaly(m)) items = dailyAnomalyLegend();
+  else if (m.kind === "anom") items = [["≤ −8 K", "#233b75"], ["−5", "#3f69a8"], ["−3", "#6f9bc3"], ["±0", "#ecebe5"], ["+3", "#dc8b62"], ["+5", "#bd5140"], ["≥ +8 K", "#7f1d2d"]];
   else if (m.kind === "tmax") items = [["< 0", "#466f9d"], ["10", "#7da6a5"], ["20", "#9dbb78"], ["30", "#e3a04e"], ["35", "#d66f43"], ["≥ 40 °C", "#7b1d2b"]];
   else if (m.kind === "tmean") items = [["< −10", "#3f4d86"], ["0", "#668bb1"], ["10", "#9abfb9"], ["15", "#d0c879"], ["20", "#e2aa58"], ["25", "#d77848"], ["≥ 30 °C", "#7f2430"]];
   else if (m.kind === "tmin") items = [["< −20", "#35275f"], ["−10", "#4f66a6"], ["0", "#79a6c7"], ["10", "#a9c9ba"], ["20", "#dfa05d"], ["≥ 25 °C", "#963342"]];

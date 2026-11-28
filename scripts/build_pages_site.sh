@@ -1408,6 +1408,7 @@ if any(str(s[0]).startswith("SAMPLE:") for s in stations["stations"]):
     raise SystemExit("europe_anomaly enthält synthetische Stationskennungen: nicht veröffentlichen.")
 PY
   cp -a europe_anomaly _site/
+  node tests/test_europe_anomaly_palette.cjs
   for file in europa_stationsanomalien.html europa_stationsanomalien.css europa_stationsanomalien.js; do
     test -s "$file"
     cp "$file" _site/
