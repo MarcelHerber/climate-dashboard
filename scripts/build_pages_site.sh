@@ -342,7 +342,7 @@ python - <<'PY'
 from pathlib import Path
 page=Path("_site/index.html")
 s=page.read_text(encoding="utf-8")
-assert s.count('data-nav-group="misc" href="gfs_f003_europe.html"') == 1
+assert s.count('data-nav-group="forecast" href="gfs_f003_europe.html"') == 1
 assert '["gfs_f003_europe.html","GFS +3 h · CFSR 1991–2020"]' in Path("_site/mobile_navigation.js").read_text(encoding="utf-8")
 PY
 node --check _site/gfs_f003_europe.js
@@ -380,7 +380,7 @@ python - <<'PY'
 from pathlib import Path
 page=Path("_site/index.html")
 s=page.read_text(encoding="utf-8")
-assert s.count('data-nav-group="misc" href="gfs_weekly_europe.html"') == 1
+assert s.count('data-nav-group="forecast" href="gfs_weekly_europe.html"') == 1
 assert '["gfs_weekly_europe.html","GFS · 7-Tage-Temperaturanomalie"]' in Path("_site/mobile_navigation.js").read_text(encoding="utf-8")
 PY
 node --check _site/gfs_weekly_europe.js
@@ -940,19 +940,19 @@ assert "monthly_provisional.js" not in s, "Veraltetes separates Overlay noch gel
 print("HYRAS-Vormonat im Gebietsmittel-Hauptdiagramm verankert.")
 PY
 
-# Saharastaub ist direkt im Menü „Sonstiges“ eingebunden (Desktop und Mobil).
+# Saharastaub ist direkt im Desktop-Menü „Wetter & Vorhersage“ und im mobilen Menü „Sonstiges“ eingebunden.
 # Kein globaler Header-Banner und kein separater Menüeintrag unter Europa.
 python - <<'PY'
 from pathlib import Path
 page=Path("_site/index.html").read_text(encoding="utf-8")
 nav=Path("_site/mobile_navigation.js").read_text(encoding="utf-8")
 assert "window.location.href='saharastaub.html'" in page
-assert 'data-nav-group="misc" type="button" onclick="window.location.href=\'saharastaub.html\'"' in page
+assert 'data-nav-group="forecast" type="button" onclick="window.location.href=\'saharastaub.html\'"' in page
 assert '["saharastaub.html","Sonstiges · Saharastaub-Monitor (ICON-ART-EU)"]' in Path("_site/js/dashboard-state.js").read_text(encoding="utf-8")
 assert 'name:"Sonstiges",items:' in nav
 assert nav.count('["saharastaub.html","Saharastaub · ICON-ART"]')==1
 assert "saharastaub-quicklink" not in page
-print("Saharastaub ist ausschließlich im Menü Sonstiges verlinkt.")
+print("Saharastaub ist ausschließlich im Desktop-Menü Wetter & Vorhersage und im mobilen Menü Sonstiges verlinkt.")
 PY
 
 # Ein einziges Handymenü auf allen veröffentlichten HTML-Seiten.
@@ -961,10 +961,10 @@ python scripts/inject_mobile_navigation.py _site
 python - <<'PY'
 from pathlib import Path
 page=Path("_site/index.html").read_text(encoding="utf-8")
-misc=page.split('<div class="nav-dropdown" data-nav-group="misc">',1)[1].split('</nav>',1)[0]
+forecast=page.split('<div class="nav-dropdown" data-nav-group="forecast">',1)[1].split('</nav>',1)[0]
 for href in ("gfs_f003_europe.html", "gfs_weekly_europe.html", "satelliten.html"):
-    marker=f'data-nav-group="misc" href="{href}"'
-    assert page.count(marker)==1 and marker in misc, href
+    marker=f'data-nav-group="forecast" href="{href}"'
+    assert page.count(marker)==1 and marker in forecast, href
 assert '</header>\\n' not in page
 assert 'cdSatelliteShortcut' not in page and 'gfs-f003-entry' not in page
 PY
@@ -1855,10 +1855,10 @@ from pathlib import Path
 root=Path("_site")
 page=root/"index.html"
 html=page.read_text(encoding="utf-8")
-anchor='<a class="tab-button" data-nav-group="stations" href="station_jahresanalyse.html">Stations-Jahresdiagramme</a>'
-addition='<a class="tab-button" data-nav-group="stations" href="stations_rekordlabor.html">Stationsrekorde &amp; Wetterumschwünge</a>'
+anchor='<button class="tab-button" data-nav-group="stations" onclick="switchTab(\'records\')">Stationsrekorde</button>'
+addition='<a class="tab-button" data-sub="Rekordkalender · Jahreszeiten · Jahreswechsel" data-nav-group="stations" href="stations_rekordlabor.html">Stationsrekorde &amp; Wetterumschwünge</a>'
 if html.count(anchor)!=1:
-    raise SystemExit("Phase 3: Station Jahresanalyse nav anchor missing")
+    raise SystemExit("Phase 3: Stationsrekorde nav anchor missing")
 html=html.replace(anchor,anchor+"\n          "+addition,1)
 page.write_text(html,encoding="utf-8")
 mobile=(root/"mobile_navigation.js").read_text(encoding="utf-8")
