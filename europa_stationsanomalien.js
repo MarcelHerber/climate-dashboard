@@ -11,7 +11,7 @@ const MAP_VERSION = 1;
 const REQUIRED_FIELDS = ["idx", "tx", "tx_anom", "tx_hi", "tx_hi_status", "tx_lo", "tx_lo_status", "tx_years",
                          "tn", "tn_anom", "tn_hi", "tn_hi_status", "tn_lo", "tn_lo_status", "tn_years", "tm", "tm_anom"];
 
-const STATUS_LABEL = { ok: "vorhanden", failed: "fehlgeschlagen", building: "im Aufbau", planned: "geplant" };
+const STATUS_LABEL = { ok: "vorhanden", failed: "fehlgeschlagen", building: "im Aufbau", planned: "geplant", nodata: "ohne Werte an diesem Tag" };
 
 // Länder-Codes der Stationen (Codes des Kerns: teils FIPS, z. B. AU = Österreich, EI = Irland, EN = Estland, UK, PO)
 const CORE_NAMES = {
@@ -22,6 +22,14 @@ const CORE_NAMES = {
   LH: "Litauen", LO: "Slowakei", LU: "Luxemburg", MD: "Moldau", MJ: "Montenegro", MK: "Nordmazedonien", MT: "Malta",
   NL: "Niederlande", NO: "Norwegen", PL: "Polen", PO: "Portugal", RI: "Serbien", RO: "Rumänien", RS: "Russland",
   SE: "Schweden", SI: "Slowenien", TU: "Türkei", UK: "Vereinigtes Königreich", UP: "Ukraine"
+};
+// Länder-Codes der Stationen -> englischer Name in der Umrissdatei (nur für die schraffierte Darstellung; fehlt ein Name, bleibt das Land ohne Schraffur)
+const CORE_GEO = {
+  AJ: "Azerbaijan", AL: "Albania", AM: "Armenia", AU: "Austria", BE: "Belgium", BK: "Bosnia and Herzegovina", BO: "Belarus", BU: "Bulgaria",
+  CH: "Switzerland", CY: "Cyprus", CZ: "Czechia", DE: "Germany", DK: "Denmark", EI: "Ireland", EN: "Estonia", ES: "Spain", FI: "Finland",
+  FR: "France", GG: "Georgia", GR: "Greece", HR: "Croatia", HU: "Hungary", IC: "Iceland", IT: "Italy", LG: "Latvia", LH: "Lithuania",
+  LO: "Slovakia", LU: "Luxembourg", MD: "Moldova", MJ: "Montenegro", MK: "North Macedonia", NL: "Netherlands", NO: "Norway", PL: "Poland",
+  PO: "Portugal", RI: "Republic of Serbia", RO: "Romania", RS: "Russia", SE: "Sweden", SI: "Slovenia", TU: "Turkey", UK: "United Kingdom", UP: "Ukraine"
 };
 // Länder-Codes in den Quellenangaben (ISO) -> deutscher Name, englischer Name der Umrissdatei
 const ISO_NAMES = {
@@ -110,7 +118,7 @@ const S = {
   base: DEFAULT_BASE, idx: null, F: null, stations: null, sources: null, dates: [], counts: {},
   cache: new Map(), rev: 0, map: null, renderer: null, layer: null, selLayer: null, missingLayer: null,
   rowByIdx: new Map(), flagsByIdx: new Map(), selected: null, iso: null, ready: false, geoPromise: null,
-  drawn: [], view: null, pdfPromise: null
+  drawn: [], view: null, pdfPromise: null, missingKey: null, missingRev: 0, srcCountries: null, srcCountriesFor: null
 };
 const isSample = () => S.idx?.synthetic === true;
 
@@ -147,7 +155,7 @@ async function loadIndex() {
   const missing = REQUIRED_FIELDS.filter(f => !fields.includes(f));
   if (missing.length) throw Object.assign(new Error("Im Export fehlen Felder: " + missing.join(", ")), { fatal: true });
   if (!S.idx || S.idx.generated_at !== next.generated_at || S.idx.stations_id !== next.stations_id) {
-    S.cache.clear(); S.stations = null; S.selected = null;
+    S.cache.clear(); S.stations = null; S.selected = null; S.srcCountries = null; S.srcCountriesFor = null;
   }
   S.idx = next;
   S.F = Object.fromEntries(fields.map((n, i) => [n, i]));
@@ -304,13 +312,59 @@ async function initMap() {
   pane.style.zIndex = "360";                                        // über den Länderumrissen (350), unter den Stationen (400)
 }
 
-function missingMap() {
+// Quellen mit Status "ok", von denen am gewählten Tag keine einzige Station einen Wert hat (z. B. weil der Datenstand der Quelle früher endet).
+// Sie werden ausdrücklich als fehlend gezeigt und nie durch eine andere Quelle ersetzt.
+function sourceCountryMap() {
+  if (S.srcCountriesFor !== S.stations) {
+    const map = new Map();
+    for (const st of S.stations) {
+      const set = map.get(st.source.key) || new Set();
+      set.add(st.country);
+      map.set(st.source.key, set);
+    }
+    S.srcCountries = map; S.srcCountriesFor = S.stations;
+  }
+  return S.srcCountries;
+}
+
+function dayGaps(rowsAll, iso) {
+  const F = S.F, have = new Set(), own = sourceCountryMap(), out = [];
+  for (const r of rowsAll) have.add(S.stations[r[F.idx]].source.key);
+  for (const src of S.idx.sources || []) {
+    if (src.status !== "ok" || have.has(src.key)) continue;
+    let countries = [...(own.get(src.key) || [])].map(code => ({ code, name: countryName(code), geo: CORE_GEO[code] || null }));
+    if (!countries.length) {                                                                        // keine Station im Verzeichnis: Länder aus den Quellenangaben
+      countries = (src.countries || []).filter(c => c !== "*").map(code => ({ code, name: (ISO_NAMES[code] || [code])[0], geo: (ISO_NAMES[code] || [])[1] || null }));
+    }
+    countries.sort((a, b) => a.name.localeCompare(b.name, "de"));
+    out.push({ key: src.key, label: src.label, wild: (src.countries || []).includes("*"), countries, latest: src.latest_date || null, iso });
+  }
+  return out.sort((a, b) => gapName(a).localeCompare(gapName(b), "de"));                           // feste Reihenfolge in Tabelle, Zusammenfassung und Statuszeile
+}
+
+const gapName = g => g.wild
+  ? "Rest-Europa" + (g.countries.length ? " (" + g.countries.length + (g.countries.length === 1 ? " Land)" : " Länder)") : "")
+  : g.countries.map(c => c.name).join(", ") || g.label;
+const gapText = g => g.latest && g.iso > g.latest
+  ? "Datenstand der Quelle endet am " + dateText(g.latest)
+  : "kein Stationswert an diesem Tag" + (g.latest ? " (Datenstand der Quelle " + dateText(g.latest) + ")" : "");
+const gapTip = (g, c) => c.name + ": keine Stationswerte an diesem Tag · " + g.label + (g.latest ? " · Datenstand der Quelle " + dateText(g.latest) : "");
+const gapLine = g => esc(gapName(g)) + " · " + esc(g.label) + ": " + esc(gapText(g));
+const gapParagraph = gaps => gaps.length
+  ? "<p><strong>Quellen ohne Werte an diesem Tag.</strong> " + gaps.map(gapLine).join("; ") +
+    ". Diese Länder fehlen in allen Aussagen zu diesem Tag; es wurde keine andere Quelle eingesetzt.</p>"
+  : "";
+
+function missingMap(view = S.view) {
   const wanted = new Map();                                           // englischer Name -> Beschreibung
   for (const m of S.idx.missing || []) {
     for (const code of m.countries || []) {
       const names = ISO_NAMES[code];
       if (names) wanted.set(names[1], names[0] + ": keine nationalen Anomalien · " + m.label + " " + (STATUS_LABEL[m.status] || m.status));
     }
+  }
+  for (const g of view?.gaps || []) {
+    for (const c of g.countries) if (c.geo && !wanted.has(c.geo)) wanted.set(c.geo, gapTip(g, c));
   }
   return wanted;
 }
@@ -324,13 +378,17 @@ function geography() {
 
 function drawMissingCountries() {
   if (!S.map) return;
+  const wanted = missingMap(), key = JSON.stringify([...wanted]);
+  if (key === S.missingKey) return;                                   // gleiche Länder wie zuletzt: Ebene bleibt (die Animation ruft das für jeden Tag auf)
+  S.missingKey = key;
+  const mine = ++S.missingRev;
   if (S.missingLayer) { S.map.removeLayer(S.missingLayer); S.missingLayer = null; }
-  const wanted = missingMap();
   if (!wanted.size) return;
   geography().then(data => {
+    if (mine !== S.missingRev || !S.map) return;                      // inzwischen gibt es eine neuere Auswahl
     const features = (data.countries || []).filter(c => wanted.has(c.n) && Array.isArray(c.p))
       .map(c => ({ type: "Feature", properties: { name: c.n, tip: wanted.get(c.n) }, geometry: { type: "MultiPolygon", coordinates: c.p } }));
-    if (!features.length || !S.map) return;
+    if (!features.length) return;
     S.missingLayer = L.geoJSON({ type: "FeatureCollection", features }, {
       pane: "eaMissingPane", renderer: L.svg({ pane: "eaMissingPane" }),
       style: { color: "#8a6d3b", weight: 1.4, dashArray: "6 4", fillColor: "#c9b79c", fillOpacity: .62 },
@@ -371,7 +429,7 @@ function legendModel(m) {
   const notes = [];
   if (m.kind === "anom") notes.push({ label: "ohne Klimamittel", color: NA_COLOR, dashed: true });
   notes.push({ label: "kein Wert an diesem Tag", color: NA_COLOR, faint: true });
-  notes.push({ label: "Quelle fehlt (Land ohne Stationen)", color: "#c9b79c", square: true, border: "#8a6d3b" });
+  notes.push({ label: "Quelle fehlt oder ohne Werte an diesem Tag", color: "#c9b79c", square: true, border: "#8a6d3b" });
   return { items, notes, text: m.kind !== "records" ? "Dicker dunkler Rand: Tagesrekord in der gewählten Richtung" : "" };
 }
 
@@ -395,6 +453,7 @@ function render(day, iso, light) {
   for (const r of rowsAll) S.flagsByIdx.set(r[F.idx], flagsFor(r, iso));
   const inSel = st => !sel || st.country === sel;
   const rows = rowsAll.filter(r => inSel(S.stations[r[F.idx]]));
+  const gaps = dayGaps(rowsAll, iso);
 
   legend(m);
   S.layer.clearLayers();
@@ -434,7 +493,8 @@ function render(day, iso, light) {
   }
   withVal.sort((x, y) => Math.abs(x[1][F[m.anom]] ?? 0) - Math.abs(y[1][F[m.anom]] ?? 0));       // Extremwerte zuletzt, also oben
   S.drawn = [...noVal, ...noAnom, ...withVal, ...rec];
-  S.view = { m, iso, rows, rowsAll };
+  S.view = { m, iso, rows, rowsAll, gaps };
+  drawMissingCountries();
   for (const [st, row, style] of S.drawn) {
     const mk = L.circleMarker([st.lat, st.lon], { renderer: S.renderer, ...style });
     mk.on("mouseover", () => { if (!mk.getTooltip()) mk.bindTooltip(tooltipHtml(st, row, m, iso), { sticky: true, className: "ea-tip" }); mk.openTooltip(); });
@@ -503,7 +563,7 @@ function lists(rows, m, iso) {
     (order.length > 80 ? '<div class="ea-empty">… und ' + (order.length - 80) + " weitere</div>" : "") : '<div class="ea-empty">Keine Rekorde mit diesen Einstellungen.</div>';
 }
 
-function countryData(rowsAll, m) {
+function countryData(rowsAll, m, gaps = []) {
   const F = S.F, byCountry = new Map();
   for (const r of rowsAll) {
     const st = S.stations[r[F.idx]];
@@ -529,14 +589,14 @@ function countryData(rowsAll, m) {
       missing.push({ name: code === "*" ? "übriges Europa" : (ISO_NAMES[code] || [code])[0], label: miss.label, status: miss.status, message: miss.message || "" });
     }
   }
-  return { present, missing };
+  return { present, missing, gaps };
 }
 
 const anomalyColumnLabel = m => "Ø " + (m.kind === "anom" ? m.label : m.kind === "records" ? "Tmax-Anomalie" : "Anomalie " + m.label);
 
 function countryTable(rowsAll, m, iso) {
   const body = document.querySelector("#eaCountries tbody"), sel = $("eaCountry").value;
-  const data = countryData(rowsAll, m);
+  const data = countryData(rowsAll, m, S.view?.gaps || []);
   $("eaColMean").textContent = anomalyColumnLabel(m);
   const out = [];
   for (const c of data.present) {
@@ -554,6 +614,15 @@ function countryTable(rowsAll, m, iso) {
       name: miss.name, html:
         '<tr class="missing"><td>' + esc(miss.name) + "</td><td>" + esc(miss.label) + '</td><td><span class="badge ' + esc(miss.status) + '">' +
         esc(STATUS_LABEL[miss.status] || miss.status) + '</span></td><td colspan="5"><b>Fehlt:</b> keine Stationen, keine Anomalien · ' + esc(miss.message) + "</td></tr>"
+    });
+  }
+  for (const g of data.gaps) {                                                                    // Quelle ok, aber am Tag ohne Werte
+    const names = g.wild ? g.countries.map(c => c.name).join(", ") : "";
+    out.push({
+      name: gapName(g), html:
+        '<tr class="missing gap"><td>' + esc(gapName(g)) + "</td><td>" + esc(g.label) + '</td><td><span class="badge nodata">' + esc(STATUS_LABEL.nodata) +
+        '</span></td><td class="num">0</td><td colspan="3"><b>Fehlt an diesem Tag:</b> keine Stationen, keine Anomalien · ' + esc(gapText(g)) +
+        (names ? " · Länder: " + esc(names) : "") + "</td><td>" + dateText(g.latest) + "</td></tr>"
     });
   }
   out.sort((a, b) => a.name.localeCompare(b.name, "de"));
@@ -639,8 +708,9 @@ function summary(rows, m, iso) {
   const out = [];
   if (isSample()) out.push('<p class="ea-sample-line">Beispieldaten: Alle Zahlen beschreiben synthetisch erzeugte Werte, keine Messungen.</p>');
   const scope = sel ? "Auswahl: " + countryName(sel) : "Auswahl: alle Länder mit Daten";
+  const gaps = (S.view?.gaps || []).filter(g => !sel || g.countries.some(c => c.code === sel));
   if (!rows.length) {
-    box.innerHTML = out.join("") + "<p>Am " + esc(dateText(iso)) + " liegen für diese Auswahl keine Stationswerte vor (" + esc(scope) + ").</p>";
+    box.innerHTML = out.join("") + "<p>Am " + esc(dateText(iso)) + " liegen für diese Auswahl keine Stationswerte vor (" + esc(scope) + ").</p>" + gapParagraph(gaps);
     return;
   }
   const nCountries = new Set(rows.map(r => stOf(r).country)).size;
@@ -649,6 +719,7 @@ function summary(rows, m, iso) {
     (nCountries === 1 ? " Land" : " Ländern") + " vor (" + esc(scope) + ").";
   if (full && total < 0.5 * full) first += " Der Tag ist unvollständig: Es sind erst " + num(total) + " von " + num(full) + " Stationen des Standardtags eingegangen.";
   out.push(first + "</p>");
+  out.push(gapParagraph(gaps));
 
   // Abweichung vom Klimamittel
   const smoothing = S.idx.normals_rule?.smoothing_days ?? "?";
@@ -683,7 +754,7 @@ function summary(rows, m, iso) {
     const list = [...by.values()].filter(e => e.n >= MIN_COUNTRY_STATIONS).map(e => ({ ...e, mean: e.sum / e.n })).sort((a, b) => b.mean - a.mean);
     const fmtC = e => esc(countryName(e.c)) + " " + anom(e.mean) + " (" + num(e.n) + ")";
     const lead = "<p><strong>Länder im Vergleich</strong> (Mittel der Tmean-Abweichung, nur Länder mit mindestens " + MIN_COUNTRY_STATIONS + " Stationen mit Klimamittel; in Klammern die Stationszahl). ";
-    if (list.length >= 6) out.push(lead + "Am weitesten über dem Mittel: " + list.slice(0, 3).map(fmtC).join(", ") + ". Am weitesten darunter: " + list.slice(-3).reverse().map(fmtC).join(", ") + ".</p>");
+    if (list.length >= 6) out.push(lead + "Höchste Landesmittel: " + list.slice(0, 3).map(fmtC).join(", ") + ". Niedrigste Landesmittel: " + list.slice(-3).reverse().map(fmtC).join(", ") + ".</p>");
     else if (list.length >= 2) out.push(lead + list.map(fmtC).join(", ") + ".</p>");
   }
 
@@ -790,13 +861,15 @@ function exportCsv() {
 }
 
 function exportCountriesCsv() {
-  const { m, rowsAll } = needView(), data = countryData(rowsAll, m);
+  const { m, rowsAll, gaps } = needView(), data = countryData(rowsAll, m, gaps);
   const header = ["land_code", "land", "status", "quellen", "stationen", "mit_anomalie", "mittlere_anomalie_k", "anomalie_bezug", "rekordstationen", "datenstand", "meldung", "beispieldaten"];
   const bezug = anomalyColumnLabel(m).replace(/^Ø /, "") + ", Referenz " + refLabel();
   const sample = isSample() ? "ja" : "nein";
   const rows = [
     ...data.present.map(c => [c.code, c.name, "vorhanden", c.sources.join(", "), c.n, c.anom, c.mean === null ? null : Math.round(c.mean * 10) / 100, bezug, c.rec, c.latest, "", sample]),
-    ...data.missing.map(x => ["", x.name, x.status, x.label, null, null, null, "", null, null, x.message, sample])
+    ...data.missing.map(x => ["", x.name, x.status, x.label, null, null, null, "", null, null, x.message, sample]),
+    ...data.gaps.flatMap(g => (g.countries.length ? g.countries : [{ code: "", name: gapName(g) }]).map(c =>
+      [c.code, c.name, "ohne_werte", g.label, 0, 0, null, "", 0, g.latest, gapText(g), sample]))
   ].sort((a, b) => String(a[1]).localeCompare(String(b[1]), "de"));
   const name = saveBlob(new Blob([csvFile(header, rows)], { type: "text/csv;charset=utf-8" }), fileStem() + "_laender.csv");
   return name + " · " + num(rows.length) + " Zeilen";
@@ -822,7 +895,7 @@ const exportBasis = (m, iso) => m.kind === "anom" || m.kind === "records" ? basi
 
 // Alles, was der Export braucht, in Kartenpixeln des aktuellen Ausschnitts (Aussehen wie auf dem Bildschirm)
 async function exportModel() {
-  const { m, iso } = needView();
+  const { m, iso, gaps: dayGapList } = needView();
   let geo;
   try { geo = await geography(); } catch (e) { throw new Error("Die Länderumrisse konnten nicht geladen werden: " + e.message); }
   const size = S.map.getSize(), W = size.x, H = size.y;
@@ -858,13 +931,15 @@ async function exportModel() {
     exportBasis(m, iso) + (sel ? " · " + countryName(sel) : ""),
     kpi("eaKpiStations") + " Stationen mit Wert · " + kpi("eaKpiAnomaly") + " mit Anomalie · " + kpi("eaKpiNoRef") + " ohne Klimamittel · " + kpi("eaKpiRecords") + " Rekordstationen"
   ];
-  const okSources = (idx.sources || []).filter(x => x.status === "ok").map(x => x.label);
+  const gapKeys = new Set(dayGapList.map(g => g.key));
+  const okSources = (idx.sources || []).filter(x => x.status === "ok" && !gapKeys.has(x.key)).map(x => x.label);
   const footer = [
     "Quellen: " + (okSources.join(", ") || "keine"),
     "Datenstand " + dateText(idx.data_through) + " · Export erzeugt " + (idx.generated_at ? new Date(idx.generated_at).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "unbekannt") +
       " · Tmean = (Tmax+Tmin)/2, berechnet"
   ];
   if ((idx.missing || []).length) footer.push("Fehlende Quellen (in der Karte gestrichelt, es springt keine andere Quelle ein): " + idx.missing.map(x => sourceCountries(x) + " (" + (STATUS_LABEL[x.status] || x.status) + ")").join(", "));
+  if (dayGapList.length) footer.push("Quellen ohne Werte an diesem Tag (in der Karte gestrichelt, es springt keine andere Quelle ein): " + dayGapList.map(g => gapName(g) + " · " + g.label + ": " + gapText(g)).join("; "));
   footer.push("Länderumrisse: Natural Earth (gemeinfrei), ohne Hintergrundkacheln · Climate Dashboard · Europa: Anomalien und Rekorde");
   return { size: { x: W, y: H }, title: m.label + " · " + dateText(iso) + (sel ? " · " + countryName(sel) : ""), lines, entries, footer, base, gaps, dots, sample: isSample(), iso };
 }
@@ -1138,7 +1213,8 @@ async function draw(light) {
     render(day, iso, light);
     const n = S.counts[iso.slice(5)] || 0, full = S.counts[S.idx.default_date.slice(5)] || 0;
     const partial = full && n < 0.5 * full ? " · Tag unvollständig: " + num(n) + " von " + num(full) + " Stationen" : "";
-    setStatus(metric().label + " · " + dateText(iso) + " · " + num(day.rows.length) + " Stationen · " + basisText(metric(), iso) + partial);
+    const gapNote = S.view.gaps.length ? " · Quellen ohne Werte an diesem Tag: " + S.view.gaps.map(gapName).join(", ") : "";
+    setStatus(metric().label + " · " + dateText(iso) + " · " + num(day.rows.length) + " Stationen · " + basisText(metric(), iso) + partial + gapNote);
     $("eaMapTitle").textContent = metric().label + " · " + dateText(iso);
     return true;
   } catch (e) {

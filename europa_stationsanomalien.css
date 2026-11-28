@@ -107,9 +107,9 @@ tbody tr[data-cc]:hover,tbody tr.active{background:var(--ea-hover)}
 tbody tr.missing{background:var(--ea-warn-bg);color:var(--ea-warn-ink)}
 tbody tr.missing td:first-child{border-left:4px dashed var(--ea-warn-line)}
 .badge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.74rem;font-weight:700;border:1px solid currentColor;white-space:nowrap}
-.badge.ok{color:#1d7a46}.badge.failed{color:#b3261e}.badge.building{color:#a86200}.badge.planned{color:#5b6b7b}
+.badge.ok{color:#1d7a46}.badge.failed{color:#b3261e}.badge.building{color:#a86200}.badge.planned{color:#5b6b7b}.badge.nodata{color:#a86200}
 html[data-theme="dark"] .badge.ok{color:#6fd49a}html[data-theme="dark"] .badge.failed{color:#ff8a80}
-html[data-theme="dark"] .badge.building{color:#ffc266}html[data-theme="dark"] .badge.planned{color:#b6c3d1}
+html[data-theme="dark"] .badge.building{color:#ffc266}html[data-theme="dark"] .badge.planned{color:#b6c3d1}html[data-theme="dark"] .badge.nodata{color:#ffc266}
 .warm{color:#b73b24;font-weight:700}.cold{color:#245da0;font-weight:700}
 html[data-theme="dark"] .warm{color:#ff9a85}html[data-theme="dark"] .cold{color:#8bc5ff}
 
