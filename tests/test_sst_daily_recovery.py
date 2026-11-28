@@ -44,13 +44,15 @@ class SstRecoveryTests(unittest.TestCase):
         self.assertIn('Promise.any(SST_ARCHIVE_BASES.slice(1)',self.frontend)
 
     def test_workflow_checkpoints_and_only_triggers_next_after_success(self):
-        self.assertIn("max_new_dates = 2",self.workflow)
+        self.assertIn("max_new_dates = 1",self.workflow)
+        self.assertIn("publish_checkpoint(iso)",self.workflow)
+        self.assertLess(self.workflow.index("                      publish_checkpoint(iso)"), self.workflow.index("                      built.append(iso)"))
         self.assertIn("if len(built) >= max_new_dates:",self.workflow)
         self.assertIn("Path('/tmp/sst-europe-continue.flag').write_text(",self.workflow)
         self.assertIn("archive_root / regions[region][view]",self.workflow)
         self.assertIn("actions: write",self.workflow)
         self.assertIn("if: ${{ success() }}",self.workflow)
-        self.assertIn("if (( CONTINUATION_INDEX >= 10 )); then",self.workflow)
+        self.assertIn("if (( CONTINUATION_INDEX >= 44 )); then",self.workflow)
         self.assertIn("gh workflow run update-sst-europe.yml --ref main",self.workflow)
         self.assertLess(
             self.workflow.index("SST Archiv als einzelnen Snapshot veröffentlichen"),

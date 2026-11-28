@@ -42,12 +42,8 @@ class NetworkSourceAdapter:
         self._mirror_failed = False
 
     def fetch_mur(self, day: date, region: Region, path: Path) -> Path:
-        if not self._mirror_failed and not self._direct_path.is_file():
-            try:
-                return download_mur_mirror(day, region, path)
-            except Exception as exc:
-                self._mirror_failed = True
-                print(f"{day} {region.id}: CoastWatch failed ({type(exc).__name__}); trying original PO.DAAC file.", flush=True)
+        # The real 27 November run completed all four regions with PO.DAAC.
+        # Prefer that proven single-download route; avoid CoastWatch throttling.
         if not self._direct_failed:
             try:
                 if not self._direct_path.is_file():
@@ -56,7 +52,13 @@ class NetworkSourceAdapter:
             except Exception as exc:
                 self._direct_failed = True
                 self._direct_path.unlink(missing_ok=True)
-                print(f"{day} {region.id}: PO.DAAC direct failed ({type(exc).__name__}); trying Harmony.", flush=True)
+                print(f"{day} {region.id}: PO.DAAC direct failed ({type(exc).__name__}); trying CoastWatch.", flush=True)
+        if not self._mirror_failed:
+            try:
+                return download_mur_mirror(day, region, path)
+            except Exception as exc:
+                self._mirror_failed = True
+                print(f"{day} {region.id}: CoastWatch failed ({type(exc).__name__}); trying Harmony.", flush=True)
         return download_mur_subset(day, region, path, self.token)
 
     def close(self):
