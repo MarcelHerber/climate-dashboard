@@ -11,7 +11,8 @@ function setup(){
     drawImage(...args){images.push(args);},
     measureText(value){return {width:String(value).length*10}}
   };
-  const document={createElement(type){
+  // No broadcast-map hosts in this isolated chart export test.
+  const document={querySelector(){return null;},createElement(type){
     assert.equal(type,"canvas");
     return {width:0,height:0,getContext(){return ctx;}};
   }};
