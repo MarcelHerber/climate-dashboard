@@ -1414,6 +1414,9 @@ PY
     cp "$file" _site/
   done
   node --check _site/europa_stationsanomalien.js
+  node tests/test_europa_kenntage.cjs
+  cp europa_kenntage.html europa_kenntage.js _site/
+  node --check _site/europa_kenntage.js
   python - <<'PY'
 from pathlib import Path
 root = Path("_site")

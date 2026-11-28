@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Europa · Kenntage und Schwellenwerte | Climate Dashboard</title>
+<link rel="stylesheet" href="vendor/leaflet/1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="europa_stationsanomalien.css">
+<link rel="stylesheet" href="dashboard_theme.css">
+<style>
+.kt-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
+.kt-controls select,.kt-controls input{width:100%;min-width:0}
+.kt-map{height:clamp(340px,65vh,690px);border-radius:8px;background:#dcebf2}
+.kt-table{overflow:auto;max-height:440px}.kt-table table{width:100%;border-collapse:collapse;font-size:.86rem}
+.kt-table th,.kt-table td{padding:8px;text-align:right;border-bottom:1px solid var(--ea-border);white-space:nowrap}
+.kt-table th:first-child,.kt-table td:first-child{text-align:left}
+.kt-table button{color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;font:inherit}
+.kt-legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:.8rem;margin:10px 0}
+.kt-legend span{display:inline-flex;align-items:center;gap:5px}.kt-legend i{width:14px;height:14px;border:1px solid #536474;border-radius:50%}
+.kt-summary{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}
+</style>
+<script async id="dashboardLeafletScript" src="vendor/leaflet/1.9.4/dist/leaflet.js" onerror="this.dataset.failed='1'"></script>
+<script defer src="dashboard_theme.js"></script><script defer src="europe_station_basemap.js"></script><script defer src="europa_kenntage.js?v=1"></script>
+</head><body><header class="ea-header"><div class="ea-header-inner"><a class="ea-back" href="europa_stationsanomalien.html">← Europa-Anomalien &amp; Rekorde</a><div class="ea-eyebrow">Europa · Stationsbeobachtungen</div><h1>Kenntage und Schwellenwerte</h1><p>Temperaturkenntage und Anomaliehäufigkeiten aus den verfügbaren täglichen Stationsmessungen.</p></div></header>
+<main><section class="ea-panel"><h2>Auswertung</h2><div class="kt-controls">
+<div class="ea-field"><label for="ktKind">Kenntag / Schwelle</label><select id="ktKind"></select></div>
+<div class="ea-field" id="ktParamWrap" hidden><label for="ktParam">Parameter</label><select id="ktParam"><option value="tx">Tmax</option><option value="tm">Tmean (berechnet)</option><option value="tn">Tmin</option></select></div>
+<div class="ea-field" id="ktOpWrap" hidden><label for="ktOp">Bedingung</label><select id="ktOp"><option value="ge">≥</option><option value="le">≤</option><option value="gt">&gt;</option><option value="lt">&lt;</option></select></div>
+<div class="ea-field" id="ktThresholdWrap" hidden><label for="ktThreshold">Schwelle (°C / K)</label><input id="ktThreshold" type="number" step="0.1" value="10" min="-100" max="100"></div>
+<div class="ea-field"><label for="ktRef">Klimareferenz (Anomalien)</label><select id="ktRef"></select></div>
+<div class="ea-field"><label for="ktPeriod">Zeitraum</label><select id="ktPeriod"><option value="month">Laufender Datenmonat</option><option value="year">Jahr bis Datenstand</option><option value="season">Laufende Jahreszeit</option><option value="7">Letzte 7 Tage</option><option value="30">Letzte 30 Tage</option><option value="custom">Freier Zeitraum</option></select></div>
+<div class="ea-field"><label for="ktStart">Von</label><input id="ktStart" type="date"></div><div class="ea-field"><label for="ktEnd">Bis</label><input id="ktEnd" type="date"></div>
+<div class="ea-field"><label for="ktCountry">Land</label><select id="ktCountry"></select></div>
+<div class="ea-field"><label for="ktCoverage">Mindestabdeckung</label><select id="ktCoverage"><option value="1">100 %</option><option value=".9" selected>90 %</option><option value=".75">75 %</option><option value="0">Alle mit Daten</option></select></div>
+<div class="ea-field"><label for="ktView">Darstellung</label><select id="ktView"><option value="count">Anzahl Tage</option><option value="pct">Anteil gültiger Tage (%)</option><option value="longest">Längste Serie (Tage)</option><option value="first">Erstes Auftreten</option><option value="last">Letztes Auftreten</option></select></div>
+<button class="ea-action" id="ktRun" disabled>Auswerten</button></div>
+<p class="ea-note" id="ktData">Datenstand wird geladen …</p><p class="ea-note">Fehlende Tage werden nicht als Nicht-Ereignisse gewertet; sie unterbrechen bestätigte Serien. Erstes/letztes Auftreten bezieht sich nur auf beobachtete Tage. Stationswerte, keine Flächenmittel.</p>
+<p id="ktStatus" class="ea-status" role="status" aria-live="polite"></p></section>
+<section class="ea-panel"><h2 id="ktTitle">Europakarte</h2><div id="ktMap" class="kt-map" aria-label="Stationskarte der Kenntage"></div><p id="europeStationBasemapStatus" class="ea-note" hidden></p><div id="ktLegend" class="kt-legend"></div><div id="ktSummary" class="kt-summary"></div><p id="ktDetail" class="ea-note">Station anklicken.</p><button id="ktCsv" class="ea-action" disabled>CSV Stationen</button></section>
+<section class="ea-panel"><h2>Stationsrangliste</h2><div id="ktStations" class="kt-table"></div></section>
+<section class="ea-panel"><h2>Länderübersicht</h2><p class="ea-note">Mittel der berücksichtigten Stationen, nicht flächengewichtet.</p><div id="ktCountries" class="kt-table"></div></section>
+<section class="ea-panel"><h2>Archiv und Klimavergleich</h2><p class="ea-note">Aktuell steht das im Europa-Anomaliemonitor veröffentlichte Datenjahr zur Verfügung. Historische Kenntage, Klimamittel der Häufigkeit und Jahresränge benötigen zusätzliche historische Tagesdaten. Diese werden hier nicht geschätzt.</p></section></main></body></html>
