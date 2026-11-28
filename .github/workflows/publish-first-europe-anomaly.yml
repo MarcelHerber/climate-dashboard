@@ -1,4 +1,4 @@
-name: Publish first Europe anomaly map
+name: Publish Europe anomaly map · verified sources
 
 on:
   push:
@@ -22,7 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      SOURCES: "A,B1,meteoswiss_ch,knmi_nl,rmi_be"
+      SOURCES: "A,B1,meteoswiss_ch,knmi_nl,rmi_be,dmi_dk,frost_no,fmi_fi"
+      FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -30,11 +31,12 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      - name: First publication only
+      - name: Snapshot of currently published data
         id: dates
         run: |
           set -euo pipefail
-          test ! -e europe_anomaly/index.json
+          test -s europe_anomaly/index.json
+          echo "previous_index=$(git rev-parse HEAD:europe_anomaly/index.json)" >> "$GITHUB_OUTPUT"
           YEAR=$(date -u +%Y)
           echo "year=$YEAR" >> "$GITHUB_OUTPUT"
           echo "base_year=$((YEAR - 1))" >> "$GITHUB_OUTPUT"
@@ -44,10 +46,10 @@ jobs:
           path: .cache/europe-anomaly
           key: europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-preview-${{ github.run_id }}
           restore-keys: |
-            europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-46181574102-1
+            europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-46184934336-1
             europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-
           fail-on-cache-miss: true
-      - name: Verify all nine historical engines and run offline tests
+      - name: Verify all twelve historical engines and run offline tests
         env:
           YEAR: ${{ steps.dates.outputs.year }}
         run: |
@@ -65,7 +67,7 @@ jobs:
               raise SystemExit("Offline tests incomplete")
           ctx = src.Ctx(year=int(os.environ["YEAR"]), cache_dir=Path(".cache/europe-anomaly"))
           specs = src.select_specs(os.environ["SOURCES"].split(","))
-          if len(specs) != 9:
+          if len(specs) != 12:
               raise SystemExit("Unexpected source selection")
           for spec in specs:
               if not src.load_engine_cache(ctx, spec.key):
@@ -79,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           python scripts/update_europe_anomaly_map.py --year "$YEAR" --sources "$SOURCES" --cache-dir .cache/europe-anomaly --workers 6 --max-runtime-minutes 45 --output "$RUNNER_TEMP/europe_anomaly"
-      - name: Validate real observations and stage initial export
+      - name: Validate real observations and protect existing coverage
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -95,24 +97,47 @@ jobs:
               stations = json.load(f)
           if any(str(s[0]).startswith("SAMPLE:") for s in stations["stations"]):
               raise SystemExit("Synthetic stations forbidden")
+          old = json.loads(Path("europe_anomaly/index.json").read_text(encoding="utf-8"))
+          by_key = {s["key"]: s for s in index["sources"]}
+          required = {s["key"] for s in old["sources"] if s["status"] == "ok" and s["stations"] > 0}
+          required.update(("dmi_dk", "frost_no", "fmi_fi"))
+          for key in sorted(required):
+              source = by_key.get(key, {})
+              if source.get("status") != "ok" or not source.get("stations"):
+                  raise SystemExit("Required source missing or has no observations: " + key)
+          for prev in old["sources"]:
+              if prev["status"] != "ok" or not prev["stations"]:
+                  continue
+              now = by_key[prev["key"]]
+              if (now.get("latest_date") or "") < (prev.get("latest_date") or ""):
+                  raise SystemExit("Source data date regressed: " + prev["key"])
+              if now["stations"] < prev["stations"]:
+                  raise SystemExit("Source station count regressed: " + prev["key"])
+          if index["default_date"] < old["default_date"]:
+              raise SystemExit("Default date regressed")
+          for day, count in old["day_station_counts"].items():
+              if index["day_station_counts"].get(day, 0) < count:
+                  raise SystemExit("Published daily station coverage regressed: " + day)
           for source in index["sources"]:
               print(source["key"], source["status"], source.get("stations"), source.get("latest_date"))
           emap.ensure_cleanable(Path("europe_anomaly"))
           PY
-          test ! -e europe_anomaly/index.json
+          test -s europe_anomaly/index.json
           rm -rf europe_anomaly
           mv "$RUNNER_TEMP/europe_anomaly" europe_anomaly
-      - name: Commit first real export only
+      - name: Commit validated expanded export only
+        env:
+          PREVIOUS_INDEX: ${{ steps.dates.outputs.previous_index }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A -- europe_anomaly
-          git commit -m "Publish first verified Europe anomaly observations [skip ci]"
+          git commit -m "Expand Europe anomaly observations to Denmark Norway Finland [skip ci]"
           for attempt in 1 2 3; do
             git fetch origin main
-            if git cat-file -e origin/main:europe_anomaly/index.json 2>/dev/null; then
-              echo "A real export already exists; first-publication workflow will not replace it."
+            if [[ "$(git rev-parse origin/main:europe_anomaly/index.json)" != "$PREVIOUS_INDEX" ]]; then
+              echo "Published data changed concurrently; refusing to overwrite."
               exit 1
             fi
             if ! git rebase origin/main; then
