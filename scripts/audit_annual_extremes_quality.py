@@ -97,17 +97,22 @@ def km(a,b):
     return 6371*2*math.asin(min(1,math.sqrt(math.sin((x-z)/2)**2+math.cos(x)*math.cos(z)*math.sin((y-w)/2)**2)))
 
 def raw_neighbours(report,docs,limit):
-    """Compare a bounded priority sample; download original files, not secondary websites.
+    """Compare all eligible flagged events (limit < 0), or a priority sample.
     QN is preserved, missing stays missing. No automatic exclusion by neighbour alone."""
     metrics={k:v for d in docs for k,v in d["metrics"].items()}
     targets={}
+    flag_targets={}
     for key,flag in report["flags"].items():
         a,y,k=key.split("|");e=flag["entry"];sid,day,_=identity(k,e,metrics)
         field=metric_field(k)
-        if field not in ("SHK","TMK","RS","DTR","FX") or not day:continue
-        targets[(sid,day,field)]=(key,flag)
+        if field not in ("SHK","TMK","TNK","TXK","RS","DTR","FX") or not day:continue
+        target=(sid,day,field)
+        targets.setdefault(target,(key,flag))
+        flag_targets[key]="|".join(target)
     priority=lambda item:(0 if item[1][1]["status"]=="excluded" else 1,0 if item[0][2]=="SHK" else 1)
-    targets=sorted(targets.items(),key=priority)[:limit]
+    targets=sorted(targets.items(),key=priority)
+    if limit>=0:targets=targets[:limit]
+    print("raw evidence targets",len(targets),"flag entries",len(flag_targets),flush=True)
     configs={}
     for family in ("KL","RR"):
         prefix="" if family=="KL" else "RR_"
@@ -135,7 +140,10 @@ def raw_neighbours(report,docs,limit):
                 for k,v in fields.items():target.setdefault(k,v)
         return out
     evidence={}
-    for (sid,stamp,field),(key,flag) in targets:
+    if OUTPUT.exists():
+        evidence=json.loads(OUTPUT.read_text(encoding="utf-8")).get("raw_evidence",{})
+    for index,((sid,stamp,field),(key,flag)) in enumerate(targets,1):
+        print("evidence",index,"/",len(targets),sid,stamp,field,flush=True)
         try:
             day=date.fromisoformat(stamp);family="RR" if field=="RS" else "KL";meta,files=configs[family]
             seg=meta.segment_for(sid,day)
@@ -156,6 +164,8 @@ def raw_neighbours(report,docs,limit):
                   neighbour_median=median([n["value"] for n in neighbours]) if neighbours else None)
         except Exception as exc:evidence["|".join((sid,stamp,field))]={"error":str(exc)}
     report["raw_evidence"]=evidence
+    report["evidence_coverage"]={key:dict(target=target,status=("error" if "error" in evidence.get(target,{}) else "available" if target in evidence and evidence[target].get("raw_window") else "missing"),scope="event window only; series and rolling sums require full-period review") for key,target in flag_targets.items()}
+    report["evidence_unmapped"]=[key for key in report["flags"] if key not in flag_targets]
 
 
 def compare_decades(report,docs):
@@ -206,6 +216,8 @@ def main():
     elif OUTPUT.exists():
         previous=json.loads(OUTPUT.read_text(encoding="utf-8"))
         report["raw_evidence"]=previous.get("raw_evidence",{})
+        report["evidence_coverage"]={k:v for k,v in previous.get("evidence_coverage",{}).items() if k in report["flags"] and previous.get("flags",{}).get(k,{}).get("entry")==report["flags"][k]["entry"]}
+        report["evidence_unmapped"]=[k for k in report["flags"] if k not in report["evidence_coverage"]]
     OUTPUT.write_text(json.dumps(report,ensure_ascii=False,separators=(",",":"),allow_nan=False)+"\n",encoding="utf-8")
     print("checked",report["checked"],"flags",len(report["flags"]),flush=True)
 
