@@ -48,7 +48,11 @@ def process_mur_region(mur: xr.Dataset, normals: xr.Dataset, day: date) -> Proce
     valid_mask = np.isfinite(absolute_c) & ice_ok
     normal, reference_method = select_daily_normal(normals, day)
     normal_hi = regrid_normal(normal, absolute_c["lat"], absolute_c["lon"])
-    anomaly_c = (absolute_c - normal_hi).where(valid_mask)
+    # A mismatch must raise instead of silently shrinking the MUR grid.
+    absolute_c, normal_hi, valid_mask = xr.align(absolute_c, normal_hi, valid_mask, join="exact")
+    anomaly_c = (absolute_c - normal_hi).where(valid_mask).transpose("lat", "lon")
+    absolute_c = absolute_c.transpose("lat", "lon")
+    valid_mask = valid_mask.transpose("lat", "lon")
     absolute_c = absolute_c.where(valid_mask)
 
     return ProcessedFields(

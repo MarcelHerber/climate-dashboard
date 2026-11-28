@@ -61,6 +61,27 @@ class SstProcessingTests(unittest.TestCase):
         self.assertAlmostEqual(stats["anomaly"]["min"], 0.0, places=6)
         self.assertAlmostEqual(stats["anomaly"]["max"], 3.0, places=6)
 
+    def test_native_mur_grid_keeps_all_longitudes_in_anomaly(self):
+        # Actual CoastWatch Europe extent: 7801 columns at 0.01 degrees.
+        # Decimal float coordinates must survive modulo and xarray alignment.
+        lon = np.arange(-3150, 4651, dtype=np.int64) / 100.
+        lat = np.array([50.00, 50.01, 50.02])
+        mur = xr.Dataset(
+            {"analysed_sst": (("time", "lat", "lon"),
+                              np.full((1, len(lat), len(lon)), 22.), {"units": "degree_C"}),
+             "sea_ice_fraction": (("time", "lat", "lon"), np.zeros((1, len(lat), len(lon))))},
+            coords={"time": [0], "lat": lat, "lon": lon})
+        normals = xr.Dataset(
+            {"sst": (("lat", "lon"), np.full((2, 2), 20.))},
+            coords={"lat": [49., 51.], "lon": [-32., 47.]},
+            attrs={"normal_month_day": "11-27", "reference_period": "1991-2020",
+                   "reference_method": "daily_normal"})
+        fields = process_mur_region(mur, normals, date(2026, 11, 27))
+        self.assertEqual(fields.anomaly_c.shape, (3, 7801))
+        np.testing.assert_array_equal(fields.anomaly_c.lon.values, lon)
+        np.testing.assert_array_equal(fields.anomaly_c.lat.values, lat)
+        np.testing.assert_allclose(fields.anomaly_c.values, 2.)
+
     def test_validation_accepts_plausible_fields(self):
         fields = process_mur_region(make_mur(), make_normals(), date(2025, 1, 1))
         validate_scientific_fields(fields)

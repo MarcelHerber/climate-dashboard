@@ -89,4 +89,8 @@ def regrid_normal(normal: xr.DataArray, target_lat: xr.DataArray, target_lon: xr
     target_lon_values = ((np.asarray(target_lon.values, dtype=float) + 180.0) % 360.0) - 180.0
     lat_target = xr.DataArray(target_lat_values, dims="lat", coords={"lat": target_lat_values})
     lon_target = xr.DataArray(target_lon_values, dims="lon", coords={"lon": target_lon_values})
-    return normal.interp(lat=lat_target, lon=lon_target, method="linear")
+    # Normalize only the interpolation query. Floating-point modulo perturbs
+    # native 0.01-degree labels by tiny amounts; xarray would then silently
+    # intersect the SST and reference coordinates, dropping most columns.
+    interpolated = normal.interp(lat=lat_target, lon=lon_target, method="linear")
+    return interpolated.assign_coords(lat=target_lat.values, lon=target_lon.values).transpose("lat", "lon")
