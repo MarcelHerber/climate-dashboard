@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#153752">
+  <meta name="description" content="Stationsbasierte Tagesanomalien und Kalendertagsrekorde in Europa: Tmax, Tmin und berechnetes Tmean, fünf Klimareferenzen, vier Rekordrichtungen, wählbare Mindestlänge der Messreihe.">
+  <title>Europa · Anomalien und Rekorde | Climate Dashboard</title>
+  <link rel="stylesheet" href="vendor/leaflet/1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="europa_stationsanomalien.css?v=1">
+  <link rel="stylesheet" href="dashboard_theme.css">
+  <script async id="dashboardLeafletScript" src="vendor/leaflet/1.9.4/dist/leaflet.js" onerror="this.dataset.failed='1'"></script>
+  <script src="dashboard_theme.js" defer></script>
+  <script src="europe_station_basemap.js" defer></script>
+  <script src="europa_stationsanomalien.js?v=1" defer></script>
+</head>
+<body>
+  <header class="ea-header">
+    <div class="ea-header-inner">
+      <a class="ea-back" href="./index.html">← Climate Dashboard</a>
+      <div class="ea-eyebrow">Europa · Stationsbeobachtungen</div>
+      <h1>Anomalien und Rekorde</h1>
+      <p>Tageshöchst- und Tagestiefstwerte nationaler Wetterdienste und GHCN-Daily, Abweichung vom geglätteten Klimamittel und Rekorde für den exakten Kalendertag.</p>
+    </div>
+  </header>
+
+  <div id="eaSampleBanner" class="ea-sample-banner" role="alert" hidden></div>
+
+  <main>
+    <section id="eaProblem" class="ea-panel ea-problem" role="alert" hidden></section>
+    <section id="eaIncomplete" class="ea-panel ea-incomplete" hidden aria-labelledby="eaIncompleteTitle">
+      <h2 id="eaIncompleteTitle">Unvollständiger Datenstand</h2>
+      <p id="eaIncompleteText"></p>
+      <details id="eaIncompleteBox" class="ea-fold" open>
+        <summary>Meldungen der Quellen</summary>
+        <ul id="eaIncompleteList"></ul>
+      </details>
+    </section>
+
+    <div class="ea-layout">
+      <aside class="ea-panel ea-controls" aria-label="Darstellung">
+      <details id="eaControlsBox" class="ea-controls-box" open>
+        <summary>Darstellung und Filter</summary>
+        <div class="ea-fields">
+        <div class="ea-field">
+          <label for="eaMetric">Darstellung</label>
+          <select id="eaMetric">
+            <optgroup label="Abweichung vom Klimamittel">
+              <option value="tx_anom">Tmax-Anomalie</option>
+              <option value="tm_anom">Tmean-Anomalie (berechnet)</option>
+              <option value="tn_anom">Tmin-Anomalie</option>
+            </optgroup>
+            <optgroup label="Messwerte">
+              <option value="tx">Tmax</option>
+              <option value="tm">Tmean (berechnet)</option>
+              <option value="tn">Tmin</option>
+            </optgroup>
+            <optgroup label="Rekorde">
+              <option value="records">Kalendertagsrekorde</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="ea-field">
+          <label for="eaRef">Klimareferenz</label>
+          <select id="eaRef"></select>
+        </div>
+        <div class="ea-field">
+          <label for="eaDirection">Rekordrichtung</label>
+          <select id="eaDirection">
+            <option value="all">Alle vier Richtungen</option>
+            <option value="tx_hi">Wärmster Tag (Tmax-Rekord)</option>
+            <option value="tn_hi">Wärmste Nacht (Tmin-Rekord)</option>
+            <option value="tx_lo">Kältester Tag (Tmax-Tiefrekord)</option>
+            <option value="tn_lo">Kälteste Nacht (Tmin-Tiefrekord)</option>
+          </select>
+        </div>
+        <div class="ea-field">
+          <label for="eaYears">Rekorde ab Messjahren</label>
+          <select id="eaYears"></select>
+        </div>
+        <div class="ea-field">
+          <label for="eaCountry">Land</label>
+          <select id="eaCountry"><option value="">Alle Länder</option></select>
+        </div>
+        <div class="ea-field">
+          <label for="eaDate">Datum</label>
+          <div class="ea-date">
+            <button type="button" id="eaPrev" aria-label="Vorheriger Tag">‹</button>
+            <input type="date" id="eaDate">
+            <button type="button" id="eaNext" aria-label="Nächster Tag">›</button>
+          </div>
+        </div>
+        <label class="ea-check"><input id="eaSize" type="checkbox" checked> Kreisgröße nach Betrag der Anomalie</label>
+        <button type="button" id="eaReload" class="ea-action">Datenstand prüfen ↻</button>
+        </div>
+      </details>
+        <p id="eaFresh" class="ea-note" aria-live="polite">Datenstand wird geprüft …</p>
+        <div class="ea-kpis">
+          <div class="ea-kpi"><span>Stationen mit Wert</span><strong id="eaKpiStations">–</strong></div>
+          <div class="ea-kpi"><span>mit Anomalie</span><strong id="eaKpiAnomaly">–</strong></div>
+          <div class="ea-kpi"><span>ohne Klimamittel</span><strong id="eaKpiNoRef">–</strong></div>
+          <div class="ea-kpi"><span>Rekordstationen</span><strong id="eaKpiRecords">–</strong></div>
+        </div>
+      </aside>
+
+      <section class="ea-panel ea-mapcard" aria-labelledby="eaMapTitle">
+        <div class="ea-head">
+          <div>
+            <div class="ea-eyebrow">Stationskarte</div>
+            <h2 id="eaMapTitle">Karte</h2>
+          </div>
+          <div id="eaStatus" class="ea-status" role="status" aria-live="polite">Daten werden geladen …</div>
+        </div>
+        <div id="eaMap" class="ea-map" aria-label="Karte der Stationen. Eine Station anklicken, um Werte und Rekorde zu sehen."></div>
+        <p id="europeStationBasemapStatus" class="ea-note" hidden></p>
+        <div id="eaLegend" class="ea-legend" aria-label="Legende"></div>
+        <div id="eaDetail" class="ea-detail" aria-live="polite">
+          <h3>Station auswählen</h3>
+          <p>Eine Station in der Karte oder in einer Liste anklicken.</p>
+        </div>
+      </section>
+
+      <aside class="ea-side" aria-label="Ranglisten">
+        <section class="ea-panel"><h3 id="eaTopTitle">Höchste Werte</h3><div id="eaTopList" class="ea-list"></div></section>
+        <section class="ea-panel"><h3 id="eaBottomTitle">Niedrigste Werte</h3><div id="eaBottomList" class="ea-list"></div></section>
+        <section class="ea-panel"><h3 id="eaRecordTitle">Rekorde des Tages</h3><p id="eaRecordSummary" class="ea-note">–</p><div id="eaRecordList" class="ea-list scroll" tabindex="0" role="region" aria-label="Rekorde des Tages, scrollbar"></div></section>
+      </aside>
+    </div>
+
+    <section class="ea-panel" aria-labelledby="eaCountriesTitle">
+      <div class="ea-head">
+        <div>
+          <div class="ea-eyebrow">Länder und Datenquellen</div>
+          <h2 id="eaCountriesTitle">Was für jedes Land vorliegt</h2>
+          <p class="ea-note">Fehlt die nationale Quelle, steht das Land hier als fehlend. Es springt keine andere Quelle ein.</p>
+        </div>
+      </div>
+      <div class="ea-table-wrap" tabindex="0" role="region" aria-label="Länder und Datenquellen, scrollbar">
+        <table id="eaCountries">
+          <thead><tr>
+            <th scope="col">Land</th><th scope="col">Quelle</th><th scope="col">Status</th>
+            <th scope="col" class="num">Stationen</th><th scope="col" class="num">mit Anomalie</th>
+            <th scope="col" class="num" id="eaColMean">Ø Anomalie</th><th scope="col" class="num">Rekorde</th><th scope="col">Datenstand</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-panel ea-method" aria-labelledby="eaMethodTitle">
+      <h2 id="eaMethodTitle">Methode und Datenstand</h2>
+      <div id="eaMethod"></div>
+    </section>
+  </main>
+</body>
+</html>

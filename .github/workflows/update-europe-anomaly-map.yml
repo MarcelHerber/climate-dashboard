@@ -60,7 +60,7 @@ jobs:
 
   build:
     # Targeted pushes launch only the explicitly selected historical stage.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-a]') || contains(github.event.head_commit.message, '[anomaly-baseline-b1]'))))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-a]') || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]'))))
     needs: self-test
     permissions:
       contents: write
@@ -90,11 +90,12 @@ jobs:
           key: europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-
-      - name: Bestehende Stufe A vor B1 prüfen
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-baseline-b1]')
+      - name: Bereits berechnete Stufen vor Erweiterung prüfen
+        if: github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]'))
         shell: bash
         env:
           YEAR: ${{ steps.dates.outputs.year }}
+          EXPECTED_STAGES: ${{ contains(github.event.head_commit.message, '[anomaly-baseline-b21]') && 'A,B1' || 'A' }}
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -103,10 +104,11 @@ jobs:
           sys.path.insert(0, "scripts")
           import europe_anomaly_sources as src
           ctx = src.Ctx(year=int(os.environ["YEAR"]), cache_dir=Path(".cache/europe-anomaly"))
-          missing = [spec.key for spec in src.SPECS if spec.stage == "A" and not src.engine_cache_path(ctx, spec.key).is_file()]
+          stages = set(os.environ["EXPECTED_STAGES"].split(","))
+          missing = [spec.key for spec in src.SPECS if spec.stage in stages and not src.engine_cache_path(ctx, spec.key).is_file()]
           if missing:
-              raise SystemExit("Stufe-A-Cache fehlt: " + ", ".join(missing) + "; B1 nicht gestartet.")
-          print("Alle vier Stufe-A-Engine-Caches vorhanden.")
+              raise SystemExit("Vorherige Engine-Caches fehlen: " + ", ".join(missing) + "; Erweiterung nicht gestartet.")
+          print("Alle erwarteten Engine-Caches vorhanden:", ", ".join(sorted(stages)))
           PY
       - name: Gewählte historische und aktuelle Daten abrufen
         id: generate
@@ -115,7 +117,7 @@ jobs:
         env:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
           FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
-          SOURCES: ${{ inputs.sources || (contains(github.event.head_commit.message, '[anomaly-baseline-b1]') && 'B1' || 'A') }}
+          SOURCES: ${{ inputs.sources || (contains(github.event.head_commit.message, '[anomaly-baseline-b21]') && 'B2.1' || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') && 'B1' || 'A') }}
           BASELINE_ONLY: ${{ github.event_name == 'push' || inputs.baseline_only }}
           FORCE_BASELINE: ${{ inputs.force_baseline }}
           YEAR: ${{ steps.dates.outputs.year }}

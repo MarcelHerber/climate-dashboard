@@ -1395,6 +1395,18 @@ fi
 cp -a europe_stations _site/
 # Independent anomaly export: never written below europe_stations/.
 if [[ -s europe_anomaly/index.json ]]; then
+  python - <<'PY'
+import gzip, json
+from pathlib import Path
+root = Path("europe_anomaly")
+index = json.loads((root / "index.json").read_text(encoding="utf-8"))
+if index.get("synthetic") or (root / "BEISPIELDATEN_KEINE_MESSWERTE.txt").exists():
+    raise SystemExit("europe_anomaly enthält Beispieldaten: nicht veröffentlichen.")
+with gzip.open(root / "stations.json.gz", "rt", encoding="utf-8") as f:
+    stations = json.load(f)
+if any(str(s[0]).startswith("SAMPLE:") for s in stations["stations"]):
+    raise SystemExit("europe_anomaly enthält synthetische Stationskennungen: nicht veröffentlichen.")
+PY
   cp -a europe_anomaly _site/
 fi
 
