@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      SOURCES: "A,B1,B2.1,B2.2"
+      SOURCES: "A,B1,B2.1,B2.2,B2.3"
       FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
       AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
     steps:
@@ -47,10 +47,10 @@ jobs:
           path: .cache/europe-anomaly
           key: europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-preview-${{ github.run_id }}
           restore-keys: |
-            europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-46236292681-1
+            europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-46254837348-1
             europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-
           fail-on-cache-miss: true
-      - name: Verify all fourteen historical engines and run offline tests
+      - name: Verify all eighteen historical engines and run offline tests
         env:
           YEAR: ${{ steps.dates.outputs.year }}
         run: |
@@ -68,7 +68,7 @@ jobs:
               raise SystemExit("Offline tests incomplete")
           ctx = src.Ctx(year=int(os.environ["YEAR"]), cache_dir=Path(".cache/europe-anomaly"))
           specs = src.select_specs(os.environ["SOURCES"].split(","))
-          if len(specs) != 14:
+          if len(specs) != 18:
               raise SystemExit("Unexpected source selection")
           for spec in specs:
               if not src.load_engine_cache(ctx, spec.key):
@@ -101,7 +101,7 @@ jobs:
           old = json.loads(Path("europe_anomaly/index.json").read_text(encoding="utf-8"))
           by_key = {s["key"]: s for s in index["sources"]}
           required = {s["key"] for s in old["sources"] if s["status"] == "ok" and s["stations"] > 0}
-          required.update(("dmi_dk", "smhi_se", "frost_no", "fmi_fi", "aemet_es"))
+          required.update(("dmi_dk", "smhi_se", "frost_no", "fmi_fi", "aemet_es", "hungaromet_hu", "meteireann_ie", "ilmateenistus_ee", "arso_si"))
           for key in sorted(required):
               source = by_key.get(key, {})
               if source.get("status") != "ok" or not source.get("stations"):
@@ -134,7 +134,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A -- europe_anomaly
-          git commit -m "Refresh European station activity dates [skip ci]"
+          git commit -m "Publish all eighteen European anomaly sources with station activity dates [skip ci]"
           for attempt in 1 2 3; do
             git fetch origin main
             if [[ "$(git rev-parse origin/main:europe_anomaly/index.json)" != "$PREVIOUS_INDEX" ]]; then
