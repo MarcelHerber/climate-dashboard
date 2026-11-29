@@ -115,3 +115,23 @@ assert.equal(K.validCurrentEntry({vx:50,vn:100,vb:50,c:[51,0,0]},FAMS,100),false
  assert.ok(Math.abs(hs[0]-238*37/40)<.06&&Math.abs(hs[1]-238*18/40)<.06,"Höhe = Anzahl / Spitze der Achse (40), nicht / Maximum (37)");
 }
 console.log("Kenntage-Stationsdiagramme: Linien, Lücken, Zonen, kumuliert, Balken, Historie-Prüfung OK.");
+
+{ // Klimamittel, Trend und provisorischer Jahresrang
+ const rows=Array.from({length:71},(_,i)=>({year:1951+i,count:10+i,valid:365,days:365,cov:1,partial:false,none:false,low:false}));
+ rows.push({year:2026,count:60,valid:300,days:300,cov:1,partial:true,none:false,low:false});
+ let cs=K.climateStats(rows);
+ assert.deepEqual(cs.refs.map(r=>r.mean),[24.5,34.5,44.5,54.5,64.5]);
+ assert.ok(Math.abs(cs.trend.perDecade-10)<1e-8);
+ assert.equal(cs.rank.rank,21);
+ assert.equal(cs.rank.total,72);
+ rows.slice(0,7).forEach(r=>r.low=true);
+ cs=K.climateStats(rows);
+ assert.equal(cs.refs[0].mean,null);
+ assert.equal(cs.refs[0].years,23);
+ assert.equal(cs.refs[1].mean,34.5);
+ rows[70].provisional=true;
+ assert.equal(K.barsSummary(rows).max.year,2020);
+ const svg=K.svgBars(rows,"Klimavergleich","Tage",{overlays:[{v0:25,v1:25,color:"#d33a2c",label:"Klimamittel 1991–2020"}]});
+ assert.ok(svg.includes('stroke="#d33a2c"')&&svg.includes("Klimamittel 1991–2020"));
+}
+console.log("Kenntage: Referenzen, Trend, Rang, vorläufige Jahre und Vergleichslinien OK.");
