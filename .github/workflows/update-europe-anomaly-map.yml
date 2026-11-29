@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      - name: Alle 26 Offline-Tests ohne Überspringen
+      - name: Alle Offline-Tests ohne Überspringen
         shell: bash
         run: |
           set -euo pipefail
@@ -83,13 +83,18 @@ jobs:
           echo "year=$YEAR" >> "$GITHUB_OUTPUT"
           echo "base_year=$((YEAR - 1))" >> "$GITHUB_OUTPUT"
           mkdir -p .cache/europe-anomaly
+      # Jahresunabhängiger Cache: Der Jahreswechsel hängt das abgeschlossene Jahr an die vorhandenen Engine-Stände an,
+      # statt alle Baselines neu zu bauen. Neue Schlüssel heißen europe-anomaly-v1-cont-<run>; das Cache-Format bleibt v1.
+      # Der eine gemeinsame Präfix europe-anomaly-v1- trifft alte (v1-2025-…) und neue Schlüssel; GitHub lädt dann immer
+      # den jüngsten Stand, gleich welcher Code ihn gesichert hat. So geht auch der laufende Spanien-Aufbau nicht verloren
+      # (mit zwei getrennten Präfixen würde ein späterer alter Stand nie mehr geladen).
       - name: Isolierten Anomalie-Cache laden
         uses: actions/cache/restore@v5
         with:
           path: .cache/europe-anomaly
-          key: europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: europe-anomaly-v1-cont-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-
+            europe-anomaly-v1-
       - name: Bereits berechnete Stufen vor Erweiterung prüfen
         if: github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') || contains(github.event.head_commit.message, '[anomaly-baseline-b22]'))
         shell: bash
@@ -108,7 +113,10 @@ jobs:
           stages = set(os.environ["EXPECTED_STAGES"].split(","))
           # Spain remains explicitly pending until its rejected AEMET credential is renewed.
           exceptions = set(os.environ["EXPECTED_EXCEPTIONS"].split(","))
-          missing = [spec.key for spec in src.SPECS if spec.stage in stages and spec.key not in exceptions and not src.engine_cache_path(ctx, spec.key).is_file()]
+          # Jahreswechsel: ein Engine-Stand bis zum Vorjahr zählt, der Lauf hängt das abgeschlossene Jahr an.
+          def has_engine(key):
+              return any(src.engine_cache_path(ctx, key, c).is_file() for c in (ctx.cutoff, ctx.cutoff - 1))
+          missing = [spec.key for spec in src.SPECS if spec.stage in stages and spec.key not in exceptions and not has_engine(spec.key)]
           if exceptions - {""}:
               print("Offene Quellen (nicht als fertig gewertet):", ", ".join(sorted(exceptions - {""})))
           if missing:
@@ -133,10 +141,14 @@ jobs:
           expected = [s for s in src.SPECS if s.stage in ("A", "B1", "B2.1", "B2.2") and s.key != "aemet_es"]
           if len(expected) != 13:
               raise SystemExit("Unexpected prior source selection")
-          missing = [s.key for s in expected if not src.engine_cache_path(ctx, s.key).is_file()]
+          # Year change: engines/progress through the previous cutoff count; the run closes the finished year.
+          cutoffs = (ctx.cutoff, ctx.cutoff - 1)
+          def has_engine(key):
+              return any(src.engine_cache_path(ctx, key, c).is_file() for c in cutoffs)
+          missing = [s.key for s in expected if not has_engine(s.key)]
           if missing:
               raise SystemExit("Missing prior engines: " + ", ".join(missing))
-          if not (src.engine_cache_path(ctx, "aemet_es").is_file() or aemet.progress_path(ctx.adapters_dir, ctx.cutoff).is_file()):
+          if not (has_engine("aemet_es") or any(aemet.progress_path(ctx.adapters_dir, c).is_file() for c in cutoffs)):
               raise SystemExit("Spain progress missing; refusing to restart from zero.")
           print("13 completed engines and Spain progress present.")
           if '[anomaly-baseline-b23-resume]' in os.environ.get('HEAD_MESSAGE', ''):
@@ -172,14 +184,14 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: .cache/europe-anomaly
-          key: europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: europe-anomaly-v1-cont-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Nur eigene ältere Anomalie-Caches aufräumen
         if: always() && !cancelled() && steps.save_cache.outcome == 'success'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PREFIX: europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-
-          NEW_KEY: europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-${{ github.run_id }}-${{ github.run_attempt }}
+          PREFIX: europe-anomaly-v1-
+          NEW_KEY: europe-anomaly-v1-cont-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
           caches=$(gh cache list --key "$PREFIX" --ref refs/heads/main --sort created_at --order desc --limit 100 --json id,key,ref,sizeInBytes)
@@ -190,7 +202,8 @@ jobs:
             exit 0
           fi
           jq -r '.[] | "\(.key): \(.sizeInBytes) Bytes"' <<< "$own"
-          # Keep the new snapshot and the newest previous snapshot. Never touch other workflow prefixes.
+          # Keep the new snapshot and the newest previous snapshot (old v1-<year>- and new v1-cont- keys alike).
+          # Never touch other workflow prefixes (europe-anomaly-stage-c-v1- does not start with europe-anomaly-v1-).
           obsolete=$(jq -r --arg key "$NEW_KEY" '[.[] | select(.key != $key)] | .[1:] | .[].id' <<< "$own")
           while IFS= read -r cache_id; do
             [[ -z "$cache_id" ]] && continue
@@ -202,7 +215,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          NEW_KEY: europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-${{ github.run_id }}-${{ github.run_attempt }}
+          NEW_KEY: europe-anomaly-v1-cont-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
           # Never enqueue B2.3 unless this run's progress was really persisted.
@@ -225,10 +238,18 @@ jobs:
           old_index = target / "index.json"
           if old_index.exists():
               old = json.loads(old_index.read_text(encoding="utf-8"))
+              if new["year"] < old["year"]:
+                  raise SystemExit("Veröffentlichung gestoppt: Exportjahr ist älter als bisher.")
+              # Jahreswechsel: Quellen dürfen anfangs noch ohne Werte des neuen Jahres sein (z. B. Monatsdateien);
+              # sie erscheinen als fehlend statt die ganze Karte im alten Jahr festzuhalten.
+              year_change = new["year"] == old["year"] + 1
               old_sources = {s["key"]: s for s in old["sources"] if s["status"] == "ok" and s["stations"] > 0}
               new_sources = {s["key"]: s for s in new["sources"] if s["status"] == "ok" and s["stations"] > 0}
               for key, prev in old_sources.items():
                   now = new_sources.get(key)
+                  if not now and year_change:
+                      print(f"::warning::Jahreswechsel {new['year']}: {key} noch ohne Werte des neuen Jahres.")
+                      continue
                   if not now or (now.get("latest_date") or "") < (prev.get("latest_date") or ""):
                       raise SystemExit(f"Veröffentlichung gestoppt: bisherige Quelle fehlt oder ist älter: {key}")
               if new["default_date"] < old["default_date"]:

@@ -1,0 +1,82 @@
+name: Simulate Europe anomaly year change
+
+# Probe-Jahreswechsel im Dezember: der erste Lauf des neuen Jahres mit echten Quellen und einer Kopie des Caches.
+# Nur lesen: kein Cache wird gesichert, nichts wird committet oder veröffentlicht.
+on:
+  push:
+    branches: [anomaly-year-rollover-review]
+    paths:
+      - '.github/workflows/simulate-europe-anomaly-year-change.yml'
+      - 'scripts/simulate_europe_anomaly_year_change.py'
+      - 'scripts/test_europe_anomaly.py'
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: "Stufen oder Quellenschlüssel (Standard: alle aufgebauten Stufen)"
+        required: true
+        default: "A,B1,B2.1,B2.2,B2.3"
+        type: string
+      sim_date:
+        description: "Simuliertes Datum des ersten Laufs im neuen Jahr (leer = 5. Januar)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: europe-anomaly-year-change-simulation
+  cancel-in-progress: false
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Alle Offline-Tests ohne Überspringen
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/europe_anomaly_sources.py scripts/simulate_europe_anomaly_year_change.py scripts/test_europe_anomaly.py
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "scripts")
+          import test_europe_anomaly as tests
+          tests.run_all()
+          if tests.SKIPPED or len(tests.PASSED) != len(tests.TESTS):
+              raise SystemExit("Nicht alle Anomalie-Tests wurden ausgeführt.")
+          PY
+      - name: Jüngsten Anomalie-Cache laden (ohne zurückzuschreiben)
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/europe-anomaly
+          key: europe-anomaly-v1-simulation-${{ github.run_id }}
+          restore-keys: |
+            europe-anomaly-v1-
+          fail-on-cache-miss: true
+      - name: Ersten Lauf des neuen Jahres simulieren
+        id: simulate
+        timeout-minutes: 240
+        shell: bash
+        env:
+          AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
+          FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
+          SOURCES: ${{ inputs.sources || 'A,B1,B2.1,B2.2,B2.3' }}
+          SIM_DATE: ${{ inputs.sim_date || '' }}
+        run: |
+          set -euo pipefail
+          args=(--cache-dir .cache/europe-anomaly --sources "$SOURCES" --workers 6 --max-runtime-minutes 45 --report "$RUNNER_TEMP/year_change_simulation.json")
+          if [[ -n "$SIM_DATE" ]]; then args+=(--sim-date "$SIM_DATE"); fi
+          python scripts/simulate_europe_anomaly_year_change.py "${args[@]}"
+      - name: Bericht sichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: europe-anomaly-year-change-simulation
+          path: ${{ runner.temp }}/year_change_simulation.json
+          if-no-files-found: warn

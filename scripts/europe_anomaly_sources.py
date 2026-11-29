@@ -21,6 +21,7 @@ Blockcaches enthalten die Reihe mit. Erst am Ende entsteht daraus der Engine-Sta
 from __future__ import annotations
 
 import calendar
+import contextlib
 import csv
 import datetime as dt
 import gzip
@@ -35,7 +36,8 @@ import sys
 import threading
 import time
 import zipfile
-from dataclasses import dataclass, field
+from array import array
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
@@ -655,31 +657,48 @@ def _load_pickle(path: Path) -> Any:
         return pickle.load(handle)
 
 
-def engine_cache_path(ctx: Ctx, key: str) -> Path:
-    return ctx.engines_dir / f"{key}_through_{ctx.cutoff}_e{E.ENGINE_VERSION}_h{HOOK_VERSION}.pkl.gz"
+def engine_cache_path(ctx: Ctx, key: str, cutoff: Optional[int] = None) -> Path:
+    cutoff = ctx.cutoff if cutoff is None else cutoff
+    return ctx.engines_dir / f"{key}_through_{cutoff}_e{E.ENGINE_VERSION}_h{HOOK_VERSION}.pkl.gz"
 
 
-def load_engine_cache(ctx: Ctx, key: str) -> Optional[dict]:
-    path = engine_cache_path(ctx, key)
-    if not path.exists() or ctx.forced(key):
+def read_engine_cache(ctx: Ctx, key: str, cutoff: int) -> Optional[dict]:
+    """Engine-Cache eines bestimmten Stichtags, ohne --force-baseline zu beachten (für den Jahresabschluss)."""
+    path = engine_cache_path(ctx, key, cutoff)
+    if not path.exists():
         return None
     try:
         payload = _load_pickle(path)
     except Exception as exc:
-        ctx.log(f"{key}: Engine-Cache unlesbar ({exc}); wird neu aufgebaut.")
+        ctx.log(f"{key}: Engine-Cache {path.name} unlesbar ({exc}).")
         return None
     if (payload.get("engine_version") != E.ENGINE_VERSION or payload.get("hook_version") != HOOK_VERSION
-            or payload.get("cutoff_year") != ctx.cutoff or not payload.get("engines")):
+            or payload.get("cutoff_year") != cutoff or not payload.get("engines")):
         return None
     return payload
 
 
-def save_engine_cache(ctx: Ctx, key: str, engines: dict, stations: dict, notes: List[str]) -> None:
-    _atomic_pickle(engine_cache_path(ctx, key), {
+def load_engine_cache(ctx: Ctx, key: str) -> Optional[dict]:
+    if ctx.forced(key):
+        return None
+    return read_engine_cache(ctx, key, ctx.cutoff)
+
+
+def building_marker_path(ctx: Ctx, key: str, cutoff: int) -> Path:
+    return ctx.engines_dir / f"{key}_building_through_{cutoff}.json"
+
+
+def save_engine_cache(ctx: Ctx, key: str, engines: dict, stations: dict, notes: List[str],
+                      closing: Optional[dict] = None) -> None:
+    payload = {
         "engine_version": E.ENGINE_VERSION, "hook_version": HOOK_VERSION, "cutoff_year": ctx.cutoff,
         "created_at": dt.datetime.now(dt.timezone.utc).isoformat(), "engines": engines,
         "stations": stations, "notes": notes,
-    })
+    }
+    if closing:
+        payload["closing"] = closing
+    _atomic_pickle(engine_cache_path(ctx, key), payload)
+    building_marker_path(ctx, key, ctx.cutoff).unlink(missing_ok=True)
 
 
 def _check_capture(label: str, with_records: int, with_series: int) -> None:
@@ -859,7 +878,8 @@ def run_chmi(ctx: Ctx, res: SourceResult) -> SourceResult:
         save_engine_cache(ctx, res.key, engines, stations, [])
     if ctx.baseline_only:
         return _finish(res, ctx, {s: e for s, e in engines.items() if s in stations}, stations, {}, [])
-    chmi_cur.build_current(ctx.adapters_dir, ctx.year, workers=max(1, ctx.workers))
+    with history_fallback(ctx, res.key, ctx.year):
+        chmi_cur.build_current(ctx.adapters_dir, ctx.year, workers=max(1, ctx.workers))
     cur_payload = chmi_cur.load_current(ctx.adapters_dir, ctx.year)
     stations.update(allsrc.chmi_inventory_to_meta(allsrc.chmi_payload_inventory({}, cur_payload)))
     current = allsrc.chmi_packed_to_core_current(cur_payload.get("stations", {}))
@@ -953,7 +973,8 @@ def run_aemet(ctx: Ctx, res: SourceResult) -> SourceResult:
     if ctx.baseline_only:
         return _finish(res, ctx, {s: e for s, e in engines.items() if s in stations}, stations, {}, [])
     uninstall_hooks()                                   # laufendes Jahr: unveränderte Adapter, keine Reihen-Erfassung
-    cur_path = cur_mod.build_current(api_key=api_key, year=ctx.year, cache_dir=ctx.adapters_dir)
+    with history_fallback(ctx, res.key, ctx.year):
+        cur_path = cur_mod.build_current(api_key=api_key, year=ctx.year, cache_dir=ctx.adapters_dir)
     cur_payload = aemet._load_pickle_gz(cur_path)
     inventory = dict(inventory)
     inventory.update(cur_payload.get("inventory", {}))
@@ -992,7 +1013,8 @@ def run_knmi(ctx: Ctx, res: SourceResult) -> SourceResult:
     if ctx.baseline_only:
         return _finish(res, ctx, {s: e for s, e in engines.items() if s in stations}, stations, {}, [])
     uninstall_hooks()                                   # laufendes Jahr: unveränderte Adapter, keine Reihen-Erfassung
-    cur_path = cur_mod.build_current(ctx.adapters_dir, ctx.year)
+    with history_fallback(ctx, res.key, ctx.year):
+        cur_path = cur_mod.build_current(ctx.adapters_dir, ctx.year)
     cur_payload = knmi.load_pickle_gzip(cur_path)
     inventory.update(cur_payload.get("inventory", {}))
     record_ids.update(str(x) for x in cur_payload.get("records", {}))
@@ -1031,7 +1053,8 @@ def run_belgium(ctx: Ctx, res: SourceResult) -> SourceResult:
     if ctx.baseline_only:
         return _finish(res, ctx, {s: e for s, e in engines.items() if s in stations}, stations, {}, [])
     uninstall_hooks()                                   # laufendes Jahr: unveränderte Adapter, keine Reihen-Erfassung
-    cur_path = cur_mod.build_current(ctx.adapters_dir, ctx.year)
+    with history_fallback(ctx, res.key, ctx.year):
+        cur_path = cur_mod.build_current(ctx.adapters_dir, ctx.year)
     cur_payload = belgium.load_pickle_gzip(cur_path)
     inventory.update(cur_payload.get("inventory", {}))
     stations.update(allsrc.belgium_inventory_to_meta(inventory))
@@ -1071,7 +1094,8 @@ def run_meteoswiss(ctx: Ctx, res: SourceResult) -> SourceResult:
     if ctx.baseline_only:
         return _finish(res, ctx, {s: e for s, e in engines.items() if s in stations}, stations, {}, [])
     uninstall_hooks()                                   # laufendes Jahr: unveränderte Adapter, keine Reihen-Erfassung
-    cur_path = cur_mod.build_current(ctx.adapters_dir, ctx.year)
+    with history_fallback(ctx, res.key, ctx.year):
+        cur_path = cur_mod.build_current(ctx.adapters_dir, ctx.year)
     cur_payload = swiss.load_pickle_gzip(cur_path)
     inventory.update(cur_payload.get("inventory", {}))
     stations.update(allsrc.swiss_inventory_to_meta(inventory))
@@ -1108,7 +1132,8 @@ def _run_compact_source(ctx: Ctx, res: SourceResult, *, label: str, prefix: str,
     if ctx.baseline_only:
         return _finish(res, ctx, {s: e for s, e in engines.items() if s in stations}, stations, {}, [])
     uninstall_hooks()                                   # laufendes Jahr: unveränderte Adapter, keine Reihen-Erfassung
-    cur_payload = build_current()
+    with history_fallback(ctx, res.key, ctx.year):                # Adapter-Baseline bis year-1 fehlt nach Jahresabschluss
+        cur_payload = build_current()
     inventory.update(cur_payload.get("inventory", {}))
     record_ids.update(str(x) for x in cur_payload.get("records", {}))
     stations.update(to_meta(inventory, record_ids))
@@ -1444,10 +1469,449 @@ def select_specs(selection: Optional[Iterable[str]], handover: Iterable[str] = (
 
 def classify_error(exc: BaseException) -> str:
     text = str(exc).lower()
+    if isinstance(exc, YearCloseFailed):
+        return "failed"
     if (isinstance(exc, BaselineIncomplete) or "unvollständig" in text or "setzt fort" in text
             or "laufzeitgrenze" in text or "zwischenstand gespeichert" in text):
         return "building"
     return "failed"
+
+
+# =========================================================================== Jahreswechsel ohne Neuberechnung
+# Alle Referenzperioden enden 2020. Ein späteres Jahr verändert im Engine-Stand nur die Zahl der Messjahre je Kalendertag
+# und die Rekordtabellen; beides liegt im Endstand roh vor. Deshalb entsteht der Stand "bis Y" exakt aus dem Stand
+# "bis Y-1" plus den Tageswerten von Y (E.append_year). Die Tageswerte von Y sammelt der Jahresvorrat aus den normalen
+# Läufen und dem unveränderten Quellenlauf mit ctx.year = Y (der den Engine-Cache bis Y-1 nutzt, ohne Historie neu zu laden).
+CLOSE_GRACE_DAYS = 31        # danach wird ein Jahr auch ohne Werte bis zum 31.12. endgültig abgeschlossen
+# Monatsweise veröffentlichende Quellen liefern den Dezember oft erst im Laufe des Januars: längere Frist, damit der
+# Abschluss nicht vor der Dezember-Lieferung endgültig wird (der Abruf des alten Jahres ist bei ihnen günstig).
+CLOSE_GRACE_DAYS_BY_KEY = {"imgw_pl": 62, "arso_si": 62, "meteolux_lu": 62}
+
+
+def close_deadline(key: str, year: int) -> dt.date:
+    """Ab diesem Tag wird der Abschluss von ``year`` auch ohne vollständiges Jahresende endgültig."""
+    return dt.date(year + 1, 1, 1) + dt.timedelta(days=CLOSE_GRACE_DAYS_BY_KEY.get(key, CLOSE_GRACE_DAYS))
+
+
+class YearCloseFailed(RuntimeError):
+    """Jahresabschluss aus dem Vorjahres-Cache gescheitert; kein automatischer Neuaufbau (nur mit --force-baseline)."""
+
+
+# Vollständigkeit: Ein Jahr gilt erst als vollständig geliefert, wenn mindestens 95 % der zum Jahresende aktiven Stationen
+# (ein Wert zwischen 1.11. und 24.12.) an jedem Tag vom 25. bis 31.12. einen Wert haben. Eine einzelne Station mit
+# einem Wert vom 31.12. reicht nicht mehr.
+CLOSE_COVERAGE_SHARE = 0.95
+CLOSE_ACTIVE_FROM, CLOSE_ACTIVE_TO = 1101, 1224
+CLOSE_TAIL_FROM = 1225
+YEAR_STORE_VERSION = 1
+HISTORY_MAX_AGE = 10         # so viele Jahre zurück wird eine Adapter-Baseline als Stationsverzeichnis gesucht
+
+
+def _today() -> dt.date:
+    return dt.datetime.now(dt.timezone.utc).date()
+
+
+def _stamp_iso(stamp: int) -> str:
+    return f"{stamp // 10000:04d}-{stamp // 100 % 100:02d}-{stamp % 100:02d}" if stamp else ""
+
+
+def _year_days(current: Dict[str, dict], year: int) -> Tuple[Dict[str, List[tuple]], int]:
+    """SourceResult.current -> {sid: [(Monat, Tag, tx, tn)]} nur für ``year``, dazu der jüngste Datumsstempel."""
+    out: Dict[str, List[tuple]] = {}
+    latest = 0
+    for sid, cur in current.items():
+        by_day: Dict[int, list] = {}
+        for idx, el in enumerate(("TMAX", "TMIN")):
+            for _mmdd, (value, stamp) in cur.get(el, {}).items():
+                if stamp // 10000 != year or value is None:
+                    continue
+                by_day.setdefault(stamp, [None, None])[idx] = int(value)
+                latest = max(latest, stamp)
+        if by_day:
+            out[sid] = [((s // 100) % 100, s % 100, v[0], v[1]) for s, v in sorted(by_day.items())]
+    return out, latest
+
+
+# ---- Jahresvorrat: alle Tageswerte des laufenden Jahres je Quelle, über alle Läufe gesammelt
+# Rollierende "recent"-Dateien (MeteoSwiss, HungaroMet) oder eine Abrufpanne im Januar können Werte des alten Jahres
+# verlieren. Der Vorrat verliert nie einen Wert: Ein neuer Wert ersetzt den alten (Korrektur der Quelle), ein im neuen
+# Abruf fehlender Wert lässt den bisherigen derselben Quelle stehen. Werte anderer Quellen kommen nie hinein.
+def year_store_path(ctx: Ctx, key: str, year: int) -> Path:
+    return ctx.engines_dir / f"{key}_days_{year}_s{YEAR_STORE_VERSION}.pkl.gz"
+
+
+def load_year_store(ctx: Ctx, key: str, year: int) -> dict:
+    path = year_store_path(ctx, key, year)
+    obj = None
+    if path.is_file():
+        try:
+            obj = _load_pickle(path)
+        except Exception as exc:
+            ctx.log(f"{key}: Jahresvorrat {year} unlesbar ({type(exc).__name__}); er wird neu begonnen.")
+    if isinstance(obj, dict) and obj.get("key") == key and obj.get("year") == year and obj.get("version") == YEAR_STORE_VERSION:
+        return obj
+    return {"key": key, "year": year, "version": YEAR_STORE_VERSION, "stations": {}, "fetches": 0}
+
+
+def merge_year_store(store: dict, current: Dict[str, dict]) -> Tuple[int, int]:
+    """Tageswerte eines Abrufs übernehmen; Rückgabe (neue Werte, geänderte Werte)."""
+    stations = store["stations"]
+    added = changed = 0
+    for sid, rows in _year_days(current, store["year"])[0].items():
+        arr = stations.get(sid)
+        if arr is None:
+            arr = stations[sid] = array("h", [E.NA]) * 732
+        for month, day, tx, tn in rows:
+            pos = E.pos_of(f"{month:02d}-{day:02d}")
+            if pos is None:
+                continue
+            for off, value in ((0, tx), (1, tn)):
+                if value is None:
+                    continue
+                old = arr[2 * pos + off]
+                if old == E.NA:
+                    added += 1
+                elif old != value:
+                    changed += 1
+                arr[2 * pos + off] = value
+    store["fetches"] = int(store.get("fetches", 0)) + 1
+    return added, changed
+
+
+def save_year_store(ctx: Ctx, store: dict) -> None:
+    store["updated_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    _atomic_pickle(year_store_path(ctx, store["key"], store["year"]), store)
+
+
+def update_year_store(ctx: Ctx, key: str, year: int, current: Dict[str, dict]) -> Tuple[int, int]:
+    store = load_year_store(ctx, key, year)
+    counts = merge_year_store(store, current)
+    save_year_store(ctx, store)
+    return counts
+
+
+def store_days(store: dict, sids: Iterable[str]) -> Tuple[Dict[str, List[tuple]], int]:
+    """Vorrat -> {sid: [(Monat, Tag, tx, tn)]} für die angegebenen Stationen, dazu der jüngste Datumsstempel."""
+    year = store["year"]
+    out: Dict[str, List[tuple]] = {}
+    latest = 0
+    for sid in sids:
+        arr = store["stations"].get(sid)
+        if arr is None:
+            continue
+        rows = []
+        for pos in range(366):
+            tx, tn = arr[2 * pos], arr[2 * pos + 1]
+            if tx == E.NA and tn == E.NA:
+                continue
+            month, day = int(E.CYCLE[pos][:2]), int(E.CYCLE[pos][3:])
+            rows.append((month, day, None if tx == E.NA else tx, None if tn == E.NA else tn))
+            latest = max(latest, year * 10000 + month * 100 + day)
+        if rows:
+            out[sid] = rows
+    return out, latest
+
+
+def drop_year_stores(ctx: Ctx, key: str, through: int) -> None:
+    """Jahresvorräte bis einschließlich ``through`` löschen (nach endgültigem Abschluss nicht mehr nötig)."""
+    pattern = re.compile(rf"^{re.escape(key)}_days_(\d{{4}})_s{YEAR_STORE_VERSION}\.pkl\.gz$")
+    for path in ctx.engines_dir.glob(f"{key}_days_*.pkl.gz"):
+        m = pattern.match(path.name)
+        if m and int(m.group(1)) <= through:
+            path.unlink(missing_ok=True)
+
+
+def year_coverage(days: Dict[str, List[tuple]], year: int) -> dict:
+    """Abdeckung des Jahresendes durch die zum Jahresende aktiven Stationen."""
+    lo, hi = year * 10000 + CLOSE_ACTIVE_FROM, year * 10000 + CLOSE_ACTIVE_TO
+    tail = [year * 10000 + 1200 + d for d in range(CLOSE_TAIL_FROM % 100, 32)]
+    hits = dict.fromkeys(tail, 0)
+    active = 0
+    for rows in days.values():
+        stamps = {year * 10000 + m * 100 + d for m, d, tx, tn in rows if tx is not None or tn is not None}
+        if not any(lo <= s <= hi for s in stamps):
+            continue
+        active += 1
+        for t in tail:
+            if t in stamps:
+                hits[t] += 1
+    share = min(hits.values()) / active if active else 0.0
+    return {"active_stations": active, "tail_min_share": round(share, 4),
+            "complete": active > 0 and share >= CLOSE_COVERAGE_SHARE}
+
+
+def day_counts(days: Dict[str, List[tuple]]) -> List[int]:
+    counts = [0] * 366
+    for rows in days.values():
+        for m, d, tx, tn in rows:
+            if tx is not None or tn is not None:
+                counts[E.pos_of(f"{m:02d}-{d:02d}")] += 1
+    return counts
+
+
+def _regressed(old: dict, latest_iso: str, counts: List[int], stations: int) -> Optional[str]:
+    """Gegenüber dem vorläufigen Abschluss weniger Daten? Datum, Stationen und jeder einzelne Tag werden geprüft."""
+    if latest_iso < (old.get("latest") or ""):
+        return f"Datenstand {latest_iso} statt {old.get('latest')}"
+    if stations < int(old.get("stations_appended", 0)):
+        return f"{stations} statt {old.get('stations_appended')} Stationen"
+    if sum(counts) < int(old.get("days_appended", 0)):
+        return f"{sum(counts)} statt {old.get('days_appended')} Stationstage"
+    prev_counts = old.get("day_counts")
+    if isinstance(prev_counts, list) and len(prev_counts) == 366:
+        fewer = [E.CYCLE[i] for i, (n, o) in enumerate(zip(counts, prev_counts)) if n < o]
+        if fewer:
+            return f"an {len(fewer)} Tagen weniger Stationswerte (ab {fewer[0]})"
+    return None
+
+
+# ---- Adapter-Historie im laufenden Jahr
+# Zehn Current-Adapter lesen ihre eigene Baseline "bis year-1" (Stationsverzeichnis, eigene Rekordereignisse). Nach einem
+# Jahresabschluss existiert für year-1 nur der Engine-Stand, keine neu gebaute Adapter-Baseline. Für den Abruf des
+# laufenden Jahres genügt die jüngste vorhandene Adapter-Baseline als Stationsverzeichnis: Engine-Stationen stammen alle
+# daraus, neue Kennungen ergänzen die Adapter ohnehin aus dem Live-Inventar. Ihre Rekordereignisse nutzt der Monitor nicht.
+# Es entsteht keine umbenannte Datei; ein späteres --force-baseline baut die echte Baseline bis year-1.
+HISTORY_MODULES = {
+    "aemet_es": "update_aemet_spain_station_cache",
+    "chmi_cz": "update_chmi_czechia_station_cache",
+    "dmi_dk": "update_dmi_denmark_station_cache",
+    "fmi_fi": "update_fmi_finland_station_cache",
+    "frost_no": "update_frost_norway_station_cache",
+    "ilmateenistus_ee": "update_ilmateenistus_estonia_station_cache",
+    "knmi_nl": "update_knmi_netherlands_station_cache",
+    "meteoswiss_ch": "update_meteoswiss_switzerland_station_cache",
+    "rmi_be": "update_rmi_belgium_station_cache",
+    "smhi_se": "update_smhi_sweden_station_cache",
+}
+HISTORY_FUNCS = ("baseline_path", "load_baseline", "valid_final", "valid_final_baseline", "valid_baseline")
+# Adapter mit eigenen Zwischenständen (für die Erkennung eines über Neujahr unterbrochenen Aufbaus)
+BUILD_MODULES = dict(HISTORY_MODULES, geosphere_at="update_geosphere_austria_station_cache",
+                     imgw_pl="update_imgw_poland_station_cache", hungaromet_hu="update_hungaromet_hungary_station_cache",
+                     meteireann_ie="update_met_eireann_ireland_station_cache", arso_si="update_arso_slovenia_station_cache")
+CORE_BUILD_PREFIXES = {"dwd_de": "dwd_kl_baseline", "meteofrance_fr": "meteofrance_baseline", "ghcn_rest": "ghcn_rest_baseline"}
+
+
+def _history_valid(hist: Any, path: Path, cutoff: int) -> bool:
+    if not path.is_file():
+        return False
+    for name in ("valid_final", "valid_final_baseline", "valid_baseline"):
+        check = getattr(hist, name, None)
+        if check is not None:
+            try:
+                return bool(check(path, cutoff))
+            except Exception:
+                return False
+    return True
+
+
+def adapter_history_cutoff(ctx: Ctx, key: str, wanted: int) -> Optional[int]:
+    """Jüngster Stichtag <= wanted, für den die Adapter-Baseline dieser Quelle vollständig vorliegt."""
+    name = HISTORY_MODULES.get(key)
+    if not name:
+        return None
+    hist = _import(name)
+    for cutoff in range(wanted, wanted - HISTORY_MAX_AGE, -1):
+        if _history_valid(hist, Path(hist.baseline_path(ctx.adapters_dir, cutoff)), cutoff):
+            return cutoff
+    return None
+
+
+def _remap_cutoff(fn: Callable, wanted: int, found: int) -> Callable:
+    def wrapper(*args, **kwargs):
+        if len(args) >= 2 and isinstance(args[1], int) and args[1] == wanted:
+            args = (args[0], found) + tuple(args[2:])
+        if kwargs.get("cutoff_year") == wanted:
+            kwargs["cutoff_year"] = found
+        return fn(*args, **kwargs)
+    wrapper.__wrapped__ = fn
+    return wrapper
+
+
+@contextlib.contextmanager
+def history_fallback(ctx: Ctx, key: str, year: int):
+    """Abruf des Jahres ``year``: fehlt die Adapter-Baseline bis year-1, liest der Adapter die jüngste ältere."""
+    name = HISTORY_MODULES.get(key)
+    wanted = year - 1
+    found = adapter_history_cutoff(ctx, key, wanted) if name else None
+    if not name or found is None or found == wanted:
+        yield found
+        return
+    hist = _import(name)
+    ctx.log(f"{key}: Adapter-Baseline bis {wanted} gibt es nicht (Jahresabschluss über den Engine-Stand); "
+            f"der Abruf {year} nutzt die Adapter-Baseline bis {found} als Stationsverzeichnis.")
+    saved: Dict[str, Callable] = {}
+    try:
+        for fn_name in HISTORY_FUNCS:
+            fn = getattr(hist, fn_name, None)
+            if fn is not None:
+                saved[fn_name] = fn
+                setattr(hist, fn_name, _remap_cutoff(fn, wanted, found))
+        yield found
+    finally:
+        for fn_name, fn in saved.items():
+            setattr(hist, fn_name, fn)
+
+
+def adapter_build_started(ctx: Ctx, key: str, cutoff: int) -> bool:
+    """Wurde für ``cutoff`` ein Baseline-Aufbau begonnen? Merker des Monitors oder Zwischenstände des Adapters selbst
+    (diese gibt es auch für Läufe, die vor Einführung des Merkers gestartet wurden, etwa der laufende Spanien-Aufbau)."""
+    if building_marker_path(ctx, key, cutoff).exists():
+        return True
+    name = BUILD_MODULES.get(key)
+    if name:
+        try:
+            mod = _import(name)
+        except Exception:
+            mod = None
+        for fn_name in ("progress_path", "status_path", "baseline_path", "resource_dir"):
+            fn = getattr(mod, fn_name, None) if mod is not None else None
+            if fn is None:
+                continue
+            try:
+                if Path(fn(ctx.adapters_dir, cutoff)).exists():
+                    return True
+            except Exception:
+                continue
+    prefix = CORE_BUILD_PREFIXES.get(key)
+    return bool(prefix and ctx.adapters_dir.is_dir() and any(ctx.adapters_dir.glob(f"{prefix}_through_{cutoff}_*")))
+
+
+def engine_cutoffs(ctx: Ctx, key: str) -> List[int]:
+    pattern = re.compile(rf"^{re.escape(key)}_through_(\d{{4}})_e{E.ENGINE_VERSION}_h{HOOK_VERSION}\.pkl\.gz$")
+    if not ctx.engines_dir.is_dir():
+        return []
+    return sorted(int(m.group(1)) for p in ctx.engines_dir.glob(f"{key}_through_*.pkl.gz") if (m := pattern.match(p.name)))
+
+
+def prune_engine_caches(ctx: Ctx, key: str, keep_from: int) -> None:
+    """Engine-Caches dieser Quelle mit Stichtag vor ``keep_from`` löschen (aktueller und Vorjahresstand bleiben)."""
+    for cutoff in engine_cutoffs(ctx, key):
+        if cutoff < keep_from:
+            engine_cache_path(ctx, key, cutoff).unlink(missing_ok=True)
+
+
+def _incomplete(message: str, cutoff: int) -> BaselineIncomplete:
+    exc = BaselineIncomplete(message)
+    exc.cutoff = cutoff                                   # Merker gilt dem Stichtag des unterbrochenen Aufbaus
+    return exc
+
+
+def close_year(ctx: Ctx, spec: Spec) -> Optional[str]:
+    """Engine-Cache bis ctx.cutoff aus dem Stand bis ctx.cutoff-1 und dem Jahresvorrat von ctx.cutoff bilden.
+
+    Rückgabe: Hinweis für den Index oder None (nichts zu tun: Stand vorhanden, erzwungener Neuaufbau, neue Quelle).
+    Ablauf: Der unveränderte Quellenlauf ruft das abgeschlossene Jahr ab, die Werte fließen in den Jahresvorrat (der seit
+    der Einführung in jedem Lauf mitgeschrieben wird), und das Jahr wird aus dem Vorrat an den Vorjahresstand angehängt.
+    Solange das Jahresende nicht vollständig geliefert ist (year_coverage) und die Frist läuft, bleibt der Abschluss
+    vorläufig und wird in jedem Lauf neu gebildet; er wird nie durch einen Stand mit weniger Daten ersetzt.
+    """
+    key, year = spec.key, ctx.cutoff
+    if spec.run is None or ctx.forced(key):
+        return None
+    existing = read_engine_cache(ctx, key, year)
+    if existing is not None and not (existing.get("closing") or {}).get("provisional"):
+        drop_year_stores(ctx, key, through=year)
+        return None
+    prev_ctx = replace(ctx, year=year, baseline_only=False, force=frozenset(), shadow=[], stage_c_report=None)
+    prev = read_engine_cache(ctx, key, year - 1)
+    if prev is None:
+        if existing is not None:
+            return None
+        if not adapter_build_started(ctx, key, year - 1):
+            older = [c for c in engine_cutoffs(ctx, key) if c < year - 1]
+            if older:
+                raise YearCloseFailed(f"Engine-Stand nur bis {older[-1]}; ein Abschluss über mehrere Jahre ist nicht vorgesehen. "
+                                      f"Neuaufbau mit --force-baseline {key}.")
+            return None                                    # neue Quelle: normaler Aufbau bis ctx.cutoff
+        ctx.log(f"{spec.label}: Jahreswechsel – setze den unterbrochenen Aufbau bis {year - 1} fort.")
+        res_b = SourceResult(spec.key, spec.label, spec.stage, spec.countries)
+        try:
+            spec.run(replace(prev_ctx, baseline_only=True), res_b)
+        except Exception as exc:
+            if classify_error(exc) == "building":
+                raise _incomplete(f"Baseline bis {year - 1} im Aufbau ({exc}); danach folgt der Abschluss {year}.", year - 1) from exc
+            raise YearCloseFailed(f"Fortsetzung des Aufbaus bis {year - 1} gescheitert: {type(exc).__name__}: {exc}") from exc
+        finally:
+            uninstall_hooks()
+        prev = read_engine_cache(ctx, key, year - 1)
+        if prev is None:
+            raise _incomplete(f"Baseline bis {year - 1} noch nicht vollständig; danach folgt der Abschluss {year}.", year - 1)
+
+    engines = prev["engines"]
+    already = [sid for sid, e in engines.items() if E.last_record_year(e) >= year]
+    if already:
+        raise YearCloseFailed(f"Engine-Stand bis {year - 1} enthält schon Werte aus {year} ({len(already)} Stationen).")
+
+    ctx.log(f"{spec.label}: Jahreswechsel – hänge {year} an den Engine-Stand bis {year - 1} an.")
+    store = load_year_store(ctx, key, year)
+    res_c = SourceResult(spec.key, spec.label, spec.stage, spec.countries)
+    fetch_error: Optional[BaseException] = None
+    fetched_values = 0
+    try:
+        res_c = spec.run(prev_ctx, res_c)
+    except Exception as exc:
+        fetch_error = exc
+    finally:
+        uninstall_hooks()
+    if fetch_error is None:
+        fetched_days, _ = _year_days(res_c.current, year)
+        fetched_values = sum(int(tx is not None) + int(tn is not None)
+                             for sid, rows in fetched_days.items() if sid in engines for _m, _d, tx, tn in rows)
+        merge_year_store(store, res_c.current)
+        save_year_store(ctx, store)
+
+    days, latest = store_days(store, engines)
+    if not days:
+        if fetch_error is not None:
+            raise YearCloseFailed(f"Abruf des Jahres {year} gescheitert: {type(fetch_error).__name__}: {fetch_error}") from fetch_error
+        raise YearCloseFailed(f"Für {year} liegen keine Tageswerte vorhandener Stationen vor.")
+    latest_iso = _stamp_iso(latest)
+    coverage = year_coverage(days, year)
+    counts = day_counts(days)
+    values = sum(int(tx is not None) + int(tn is not None) for rows in days.values() for _m, _d, tx, tn in rows)
+    retained = max(0, values - fetched_values)
+    provisional = not coverage["complete"] and _today() < close_deadline(key, year)
+    old = (existing or {}).get("closing") or {}
+    why = _regressed(old, latest_iso, counts, len(days)) if old.get("provisional") else None
+    if why:
+        # Sicherheitsnetz (der Vorrat wächst nur): fehlt er etwa nach einem älteren Cache-Stand, bleibt der bessere Abschluss.
+        ctx.log(f"{spec.label}: neuer Abschluss {year} hätte weniger Daten ({why}); der vorläufige Abschluss bleibt.")
+        if not provisional:
+            existing["closing"] = dict(old, provisional=False, finalized_at=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
+            _atomic_pickle(engine_cache_path(ctx, key), existing)
+            prune_engine_caches(ctx, key, keep_from=year - 1)
+            drop_year_stores(ctx, key, through=year)
+        return next((n for n in reversed(existing.get("notes", [])) if n.startswith(f"Jahr {year} an den Engine-Stand")), None)
+
+    new = dict(engines)
+    for sid, rows in days.items():
+        new[sid] = E.append_year(engines[sid], year, rows)
+    store_only = sum(1 for sid in store["stations"] if sid not in engines)
+    state = ("vollständig" if coverage["complete"] else
+             "vorläufig bis zur vollständigen Lieferung des Jahresendes" if provisional else "nach Ablauf der Frist abgeschlossen")
+    parts = [f"{len(days)} Stationen", f"Datenstand {latest_iso}",
+             f"Jahresende von {coverage['tail_min_share']:.0%} der {coverage['active_stations']} aktiven Stationen geliefert", state]
+    if retained:
+        parts.append(f"{retained} Werte aus früheren Abrufen derselben Quelle gehalten")
+    if fetch_error is not None:
+        parts.append(f"Abruf im neuen Jahr gescheitert ({type(fetch_error).__name__}), Stand aus dem Jahresvorrat")
+    if store_only:
+        parts.append(f"{store_only} Stationen ohne Vorgeschichte erst beim nächsten Neuaufbau")
+    note = f"Jahr {year} an den Engine-Stand bis {year - 1} angehängt ({'; '.join(parts)})."
+    stations = dict(prev.get("stations", {}))
+    stations.update({sid: m for sid, m in res_c.stations.items() if sid in stations})
+    notes = [n for n in prev.get("notes", []) if not n.startswith(f"Jahr {year} an den Engine-Stand")] + [note]
+    save_engine_cache(ctx, key, new, stations, notes, closing={
+        "year": year, "from_cutoff": year - 1, "provisional": provisional, "latest": latest_iso,
+        "stations_appended": len(days), "days_appended": sum(counts), "values": values, "values_retained": retained,
+        "coverage": coverage, "day_counts": counts,
+        "fetch_error": None if fetch_error is None else f"{type(fetch_error).__name__}: {fetch_error}",
+        "closed_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")})
+    if not provisional:
+        prune_engine_caches(ctx, key, keep_from=year - 1)
+        drop_year_stores(ctx, key, through=year)
+    ctx.log(f"{spec.label}: {note}")
+    return note
 
 
 def run_sources(ctx: Ctx, specs: List[Spec]) -> List[SourceResult]:
@@ -1473,15 +1937,33 @@ def run_sources(ctx: Ctx, specs: List[Spec]) -> List[SourceResult]:
         else:
             started = time.monotonic()
             ctx.log(f"=== {spec.label} ({spec.stage}) ===")
+            building_cutoff = ctx.cutoff
             try:
+                close_note = close_year(ctx, spec)                     # Jahreswechsel: Vorjahresstand + abgeschlossenes Jahr
                 res = spec.run(ctx, res)
+                if close_note:
+                    res.notes = list(res.notes) + [close_note]
             except Exception as exc:                                  # bewusst breit: ein Land darf die anderen nicht stoppen
                 res.status = classify_error(exc)
                 res.message = f"{type(exc).__name__}: {exc}"
+                building_cutoff = int(getattr(exc, "cutoff", ctx.cutoff))
+                if isinstance(exc, YearCloseFailed):
+                    res.message += " Nächster Lauf versucht es erneut; Neuaufbau nur mit --force-baseline."
                 res.stations, res.engines, res.current = {}, {}, {}
                 ctx.log(f"{spec.label}: {res.status.upper()} – {res.message}")
             finally:
                 uninstall_hooks()
+            if res.status == "ok" and res.current and not ctx.baseline_only:
+                try:                                                  # Jahresvorrat für den nächsten Jahreswechsel
+                    update_year_store(ctx, spec.key, ctx.year, res.current)
+                except Exception as exc:                              # der Vorrat ist Vorsorge, kein Grund für einen Abbruch
+                    ctx.log(f"{spec.label}: Jahresvorrat {ctx.year} nicht gespeichert ({type(exc).__name__}: {exc}).")
+            if res.status == "building":                              # Merker: am Jahreswechsel diesen Aufbau fortsetzen
+                marker = building_marker_path(ctx, spec.key, building_cutoff)
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.write_text(json.dumps({"key": spec.key, "cutoff": building_cutoff, "message": res.message,
+                                              "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")},
+                                             ensure_ascii=False), encoding="utf-8")
             ctx.log(f"{spec.label}: {res.status} ({time.monotonic() - started:.0f} s) {res.message}")
         if shadow:
             res.notes = ["Prüfmodus: nicht exportiert, GHCN liefert dieses Land bis zur Freigabe weiter."] + list(res.notes)

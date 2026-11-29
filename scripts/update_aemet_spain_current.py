@@ -113,11 +113,8 @@ def build_current(
     cache_dir: Path,
 ) -> Path:
     today = date.today()
-    if year != today.year:
-        raise RuntimeError(
-            f"Current-Workflow erwartet das laufende Jahr {today.year}; "
-            f"angefordert wurde {year}."
-        )
+    if year > today.year:
+        raise RuntimeError(f"Jahr {year} liegt in der Zukunft (heute {today.isoformat()}).")
 
     cutoff_year = year - 1
     historical = aemet.load_baseline(cache_dir, cutoff_year)
@@ -131,7 +128,8 @@ def build_current(
     current_records: dict[str, dict[str, Any]] = {}
 
     start = date(year, 1, 1)
-    end = today
+    # Abgeschlossenes Vorjahr (Jahreswechsel im Anomalie-Monitor): bis 31.12. statt bis heute.
+    end = today if year == today.year else date(year, 12, 31)
     total_windows = sum(1 for _ in aemet.windows(start, end))
 
     log("=== AEMET SPANIEN CURRENT ===")
