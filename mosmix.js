@@ -28,6 +28,8 @@
   let mapMode = "hourly";
   let extremaFrames = [];
   let statesGeo = null;
+  let extremaGeoRef=null;
+  const extremaStateCache=new Map();
   let selectedStationKey = null;
   let meteogramCharts = [];
   let currentDetail = null;
@@ -141,6 +143,7 @@
       ".mosmix-legend{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:center;margin-top:11px;font-size:11px;color:#64748b}",
       ".mosmix-legend span{display:inline-flex;align-items:center;gap:4px}.mosmix-legend i{display:inline-block;width:18px;height:10px;border:1px solid rgba(0,0,0,.16);border-radius:2px}",
       ".mosmix-note{margin:10px 0 0;color:#64748b;font-size:12px;line-height:1.5}",
+      ".mosmix-extrema-controls{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:0 0 10px;font-size:13px}.mosmix-extrema-controls label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.mosmix-extrema-controls input{accent-color:#172033}.mosmix-extrema-status{flex:1 1 100%;font-size:12px;color:inherit}.mosmix-extreme-icon{background:transparent!important;border:0!important}.mosmix-extreme-dot{box-sizing:border-box;border:3px solid #111;border-radius:50%;box-shadow:0 0 0 1.5px #fff;display:flex;align-items:center;justify-content:center;position:relative;font-size:10px;font-weight:900;line-height:1}.mosmix-extreme-dot.min{border-style:dashed}.mosmix-extreme-dot.national{outline:2px solid #111;outline-offset:2px}.mosmix-extreme-dot b{background:#fff;color:#111;border-radius:3px;padding:1px 3px;position:absolute;top:-9px;left:100%;white-space:nowrap;font-size:10px;box-shadow:0 0 0 1px #111}",
       ".mosmix-point-label{background:transparent!important;border:0!important}",
       ".mosmix-point-label>div{min-width:34px;padding:3px 5px;border:1px solid rgba(0,0,0,.35);border-radius:5px;font-size:11px;font-weight:800;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.22)}",
       ".mosmix-meteogram-card h3{margin:0 0 4px;font-size:20px}.mosmix-meteogram-card p{margin:0}",
@@ -203,6 +206,7 @@
       '<button id="mosmixAreaDownload" class="mosmix-button mosmix-download-button" type="button">⬇ Flächenkarte PNG</button>',
       '</div></div>',
       '<div class="mosmix-card">',
+      '<div class="mosmix-extrema-controls" role="group" aria-label="Stations-Extremwerte"><label><input id="mosmixExtremeDE" type="checkbox"> Deutschlandextreme</label><label><input id="mosmixExtremeStates" type="checkbox"> Bundeslandextreme</label><label>Markierung <select id="mosmixExtremeKind"><option value="both">Maximum und Minimum</option><option value="max">Nur Maximum</option><option value="min">Nur Minimum</option></select></label><span id="mosmixExtremeStatus" class="mosmix-extrema-status" aria-live="polite"></span></div>',
       '<div id="mosmixMap" class="mosmix-map"></div>',
       '<div id="mosmixLegend" class="mosmix-legend"></div>',
       '<p class="mosmix-note">Sichtweite (VV) wird in km gezeigt. Nebel und Gewitter sind Eintrittswahrscheinlichkeiten, Schneeniederschlag ist das Wasseräquivalent in mm – keine Schneehöhe. Signifikantes Wetter (ww) wird als kategorischer Code gezeigt (nicht interpoliert); Codes unter 40 sind nur eingeschränkt meteorologisch interpretierbar. Nicht vorhandene DWD-Originalwerte werden ausgeblendet.</p>',
@@ -366,7 +370,9 @@
       L.geoJSON(geo, {
         style: {color:"#55616d",weight:1,opacity:.85,fillOpacity:0}
       }).addTo(map);
+      if(data&&markerLayer)renderCurrentMap();
     } catch (err) {
+      const status=document.getElementById("mosmixExtremeStatus");if(status)status.textContent="Bundesländergrenzen nicht verfügbar; Extremwerte werden nicht geschätzt.";
       console.warn("MOSMIX Bundesländergrenzen:", err);
     }
   }
@@ -1627,6 +1633,82 @@
     return Number.isFinite(value) ? {value:value,index:frame.index} : null;
   }
 
+  // Classify the original station locations, not the current viewport or
+  // interpolated field. Cache by coordinate and by loaded boundary object.
+  function extremeRingContains(ring,x,y){
+    let inside=false;
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const [ax,ay]=ring[j],[bx,by]=ring[i];
+      if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside;
+    }
+    return inside;
+  }
+  function extremeGeometryContains(g,x,y){
+    const polygons=g?.type==="Polygon"?[g.coordinates]:g?.type==="MultiPolygon"?g.coordinates:[];
+    return polygons.some(p=>p.length&&extremeRingContains(p[0],x,y)&&!p.slice(1).some(r=>extremeRingContains(r,x,y)));
+  }
+  function stationExtremeState(station,geo){
+    if(extremaGeoRef!==geo){extremaStateCache.clear();extremaGeoRef=geo;}
+    const {lat,lon}=station,key=lat+":"+lon;
+    if(!extremaStateCache.has(key)){
+      const f=Number.isFinite(lat)&&Number.isFinite(lon)?geo?.features?.find(f=>extremeGeometryContains(f.geometry,lon,lat)):null;
+      extremaStateCache.set(key,f?.properties?.name||null);
+    }
+    return extremaStateCache.get(key);
+  }
+  function computeStationExtremes(points,geo,national,regional,kind){
+    const groups=new Map(),add=(area,p)=>{if(!groups.has(area))groups.set(area,[]);groups.get(area).push(p);};
+    for(const p of points){
+      if(!Number.isFinite(p.value))continue;
+      const area=stationExtremeState(p.station,geo);
+      if(!area)continue;
+      if(national)add("Deutschland",p);
+      if(regional)add(area,p);
+    }
+    const marks=new Map();let equal=0;
+    for(const [area,rows] of groups){
+      const min=Math.min(...rows.map(p=>p.value)),max=Math.max(...rows.map(p=>p.value));
+      if(min===max){equal++;continue;}
+      for(const type of ["max","min"]){
+        if(kind!=="both"&&kind!==type)continue;
+        const value=type==="max"?max:min;
+        const tied=rows.filter(p=>p.value===value).sort((a,b)=>String(a.station.key??a.station.id??a.station.name??"").localeCompare(String(b.station.key??b.station.id??b.station.name??"")));
+        const p=tied[0],key=p.station;
+        if(!marks.has(key))marks.set(key,{...p,roles:[]});
+        marks.get(key).roles.push({area,type,ties:tied.length});
+      }
+    }
+    return {marks:[...marks.values()],equal};
+  }
+  function extremeSettings(){
+    const national=!!document.getElementById("mosmixExtremeDE")?.checked,regional=!!document.getElementById("mosmixExtremeStates")?.checked;
+    return {national,regional,kind:document.getElementById("mosmixExtremeKind")?.value||"both",enabled:(national||regional)&&mapMode!=="weather"};
+  }
+  function extremeResult(points){
+    const settings=extremeSettings();
+    if(!settings.enabled||!statesGeo)return {marks:[],equal:0};
+    return computeStationExtremes(points,statesGeo,settings.national,settings.regional,settings.kind);
+  }
+  function renderStationExtremes(points,valid){
+    const status=document.getElementById("mosmixExtremeStatus"),settings=extremeSettings();
+    if(!status)return;
+    for(const id of ["mosmixExtremeDE","mosmixExtremeStates","mosmixExtremeKind"]){const e=document.getElementById(id);if(e)e.disabled=mapMode==="weather";}
+    if(mapMode==="weather"){status.textContent="Keine Extremwerte für kategorische Wettercodes.";return;}
+    if(!settings.enabled){status.textContent="";return;}
+    if(!statesGeo){status.textContent="Extremwerte benötigen die Bundesländergrenzen.";return;}
+    const {marks,equal}=extremeResult(points);
+    for(const m of marks){
+      const national=m.roles.some(r=>r.area==="Deutschland"),isMax=m.roles.some(r=>r.type==="max"),isMin=m.roles.some(r=>r.type==="min");
+      const d=national?22:17,color=colorForMap(m.value),label=isMax&&isMin?"±":isMax?"+":"−";
+      const html='<div class="mosmix-extreme-dot '+(isMax?'max':'min')+(national?' national':'')+'" style="width:'+d+'px;height:'+d+'px;background:'+color+'"><b>'+label+' '+m.value.toFixed(1).replace(".",",")+'</b></div>';
+      const description=m.roles.map(r=>esc(r.area)+" · "+(r.type==="max"?"Maximum":"Minimum")+(r.ties>1?" (gleichauf: "+r.ties+" Stationen)":"")).join("<br>");
+      L.marker([m.station.lat,m.station.lon],{icon:L.divIcon({className:"mosmix-extreme-icon",html,iconSize:[d,d],iconAnchor:[d/2,d/2]}),zIndexOffset:2000+(national?1000:0)})
+        .bindTooltip(description+"<br>"+esc(m.station.name)+" · "+m.value.toFixed(1).replace(".",",")+" "+esc(mapUnit()))
+        .bindPopup(description+"<hr>"+popupHtml(m.station,m.value,valid,mapMode))
+        .on("click",()=>void selectStation(m.station)).addTo(markerLayer);
+    }
+    status.textContent=marks.length+" markierte Stationen · + Maximum (durchgezogener schwarzer Rand), − Minimum (gestrichelt), Deutschland: Doppelrand"+(equal?" · "+equal+" Gebiete ohne unterschiedliche Werte":"")+" · Gleichstände: eine Station je Extremum.";
+  }
   function renderExtrema() {
     if (!data || !map || !markerLayer || !extremaFrames.length) return;
     const frame=extremaFrames[sliderIndex];
@@ -1695,6 +1777,7 @@
     if (Number.isFinite(min)) info+=' · '+min.toFixed(1).replace(".",",")+' bis '+max.toFixed(1).replace(".",",")+(mapMode==="sun"?' h Sonnenschein':' °C');
     if(mapMode==="tmax") info+=" · <strong>"+above20+" Stationen ≥ 20,0 °C</strong> (Kartenausschnitt)";
     document.getElementById("mosmixValidInfo").innerHTML=info;
+    renderStationExtremes(data.stations.map(station=>({station,value:extremaHit(station,frame)?.value})),mapMode==="sun"?frame.label:data.timesteps[frame.index]);
   }
 
   async function loadSplitFrame(frame){
@@ -1783,6 +1866,7 @@
       if(nums.length)message+=" · "+Math.min(...nums).toFixed(1).replace(".",",")+" bis "+
         Math.max(...nums).toFixed(1).replace(".",",")+" "+unit;
       if(info)info.textContent=message;
+      renderStationExtremes(data.stations.map((station,i)=>({station,value:values[i]})),frame.valid);
     }catch(error){
       if(request!==mapRequestSequence)return;
       markerLayer.clearLayers();
@@ -1979,21 +2063,21 @@
         label=frame.label;
         data.stations.forEach(function(station,i){
           const value=values[i];
-          if(Number.isFinite(value))points.push({lat:station.lat,lon:station.lon,value});
+          if(Number.isFinite(value))points.push({station,lat:station.lat,lon:station.lon,value});
         });
       } else if (mapMode==="hourly") {
         const index=sliderIndex;
         label=fmtTime(data.timesteps[index]);
         data.stations.forEach(function(station) {
           const value=station.values&&station.values[index];
-          if(Number.isFinite(value))points.push({lat:station.lat,lon:station.lon,value});
+          if(Number.isFinite(value))points.push({station,lat:station.lat,lon:station.lon,value});
         });
       } else {
         const frame=extremaFrames[sliderIndex];
         label=frame ? frame.label : "";
         data.stations.forEach(function(station) {
           const hit=frame ? extremaHit(station,frame) : null;
-          if(hit)points.push({lat:station.lat,lon:station.lon,value:hit.value});
+          if(hit)points.push({station,lat:station.lat,lon:station.lon,value:hit.value});
         });
       }
       if (points.length<100) throw new Error("Zu wenige MOSMIX-Punkte.");
@@ -2039,6 +2123,16 @@
       ctx.lineWidth=1.15;
       ctx.stroke();
 
+      // Mark the same original station extremes in the independent PNG export.
+      const exportExtremes=extremeResult(points).marks;
+      for(const m of exportExtremes){
+        const p=project(m.station.lon,m.station.lat),national=m.roles.some(r=>r.area==="Deutschland"),isMax=m.roles.some(r=>r.type==="max"),isMin=m.roles.some(r=>r.type==="min"),r=national?11:8;
+        ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=colorForMap(m.value);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=5;ctx.stroke();
+        ctx.setLineDash(isMax?[]:[4,3]);ctx.strokeStyle="#111";ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([]);
+        if(national){ctx.beginPath();ctx.arc(p.x,p.y,r+5,0,Math.PI*2);ctx.lineWidth=2;ctx.stroke();}
+        const label=(isMax&&isMin?"±":isMax?"+":"−")+" "+m.value.toFixed(1).replace(".",",");ctx.font="bold 12px Arial";const w=ctx.measureText(label).width+8;ctx.fillStyle="#fff";ctx.fillRect(p.x+r+4,p.y-18,w,18);ctx.strokeStyle="#111";ctx.lineWidth=1;ctx.strokeRect(p.x+r+4,p.y-18,w,18);ctx.fillStyle="#111";ctx.fillText(label,p.x+r+8,p.y-5);ctx.restore();
+      }
+
       const selectedVariant=(MAP_VARIANTS[mapMode]||[]).find(row=>row[0]===mapVariant);
       const intervalName=selectedVariant?selectedVariant[1]:"";
       const title=mapMode==="tmax" ? "DWD MOSMIX-L · Tagesmaximum" :
@@ -2074,6 +2168,7 @@
         ctx.fillStyle="#334155";ctx.font="12px Arial";ctx.fillText(v+" "+mapUnit(),x+2,legendY+35);
       });
       ctx.fillStyle="#64748b";ctx.font="12px Arial";
+      if(exportExtremes.length)ctx.fillText("+ Maximum · − Minimum · Doppelrand: Deutschland · markierte Originalstationen",margin.left,height-10);
       ctx.fillText("Interpoliert aus DWD-MOSMIX-L-Punktprognosen · keine amtliche DWD-Rasterkarte",margin.left,height-28);
 
       const blob=await new Promise(function(resolve){ canvas.toBlob(resolve,"image/png",1); });
@@ -2163,6 +2258,7 @@
       info += ' · ' + min.toFixed(1).replace(".", ",") + ' bis ' + max.toFixed(1).replace(".", ",") + (isSun?' min Sonnenschein':' °C');
     }
     document.getElementById("mosmixValidInfo").innerHTML = info;
+    renderStationExtremes(data.stations.map(station=>({station,value:station.values?.[i]})),valid);
   }
 
   function setIndex(index) {
@@ -2299,6 +2395,7 @@
         mapVariant=event.target.value;
         setMapMode(mapMode);
       });
+      for(const id of ["mosmixExtremeDE","mosmixExtremeStates","mosmixExtremeKind"])document.getElementById(id).addEventListener("change",renderCurrentMap);
       document.getElementById("mosmixAreaDownload").addEventListener("click", downloadAreaMap);
       document.getElementById("mosmixReload").addEventListener("click", refreshForecast);
       document.getElementById("mosmixStationButton").addEventListener("click", selectStationFromSearch);
