@@ -59,6 +59,16 @@ const DIRECTIONS = [
   { key: "tn_lo", label: "Kälteste Nacht", hi: "tn_lo", st: "tn_lo_status", yr: "tn_years", cur: "tn", warm: false }
 ];
 const NA_COLOR = "#aeb6bc";
+// Farben der neutralen Karte stehen in der CSS-Datei (--ea-map-*); der Export liest sie von dort, damit Seite und Datei nicht auseinanderlaufen.
+const MAP_DEFAULTS = { sea: "#dadee1", land: "#f1f2f3", line: "#8e979c" };
+function mapPalette() {
+  const cs = window.getComputedStyle ? getComputedStyle(document.documentElement) : null, out = {};
+  for (const k of Object.keys(MAP_DEFAULTS)) {
+    const v = cs ? cs.getPropertyValue("--ea-map-" + k).trim() : "";
+    out[k] = /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : MAP_DEFAULTS[k];
+  }
+  return out;
+}
 // Anomalieskala (K): 13 Klassen, gleich für Tmax, Tmean und Tmin. Randklassen offen (≤ −12, ≥ +12).
 // Negative Grenzen gehören zur kälteren Klasse (−1,0 K liegt in −3…−1), positive zur wärmeren (+1,0 K liegt in +1…+3); die Mitte ist (−1; +1).
 const ANOM_EDGES = [-12, -9, -7, -5, -3, -1, 1, 3, 5, 7, 9, 12];
@@ -149,6 +159,17 @@ async function loadIndex() {
   return next;
 }
 
+// „Aktiv“ gibt es nur, wenn der Export das Datum der letzten Messung je Station enthält; sonst ausdrücklich nicht verfügbar statt stillschweigend „alle“.
+function syncStationChoice() {
+  const sel = $("eaStations"), opt = sel && sel.querySelector('option[value="year"]'), hint = $("eaStationsHint");
+  if (!sel || !opt) return;
+  opt.disabled = !S.hasLast;
+  opt.textContent = "Aktiv (letzte 12 Monate)" + (S.hasLast ? "" : " – nicht im Export");
+  if (hint) { hint.hidden = !!S.hasLast; hint.textContent = S.hasLast ? "" : "Der Export enthält noch kein Datum der letzten Messung je Station. „Aktiv“ ist ab dem nächsten Export verfügbar."; }
+  if (!S.hasLast && sel.value === "year") sel.value = "all";
+  else if (S.hasLast && !S.stationsPicked) sel.value = "year";
+}
+
 async function loadStations() {
   if (S.stations) return S.stations;
   const v = encodeURIComponent(S.idx.stations_id);
@@ -156,9 +177,12 @@ async function loadStations() {
   if (payload.stations_id !== S.idx.stations_id) throw new Error("Stationsverzeichnis und Index gehören nicht zusammen.");
   const f = Object.fromEntries(payload.fields.map((n, i) => [n, i]));
   S.sources = payload.sources;
-  S.stations = payload.stations.map((s, i) => ({
-    i, id: s[f.id], name: s[f.name], lat: +s[f.lat], lon: +s[f.lon], elev: s[f.elev], country: s[f.country], source: S.sources[s[f.source]] || { key: "?", label: "unbekannte Quelle" }
-  }));
+  S.hasLast = payload.fields.includes("last_date");
+  S.stations = payload.stations.map((s, i) => {
+    const last = S.hasLast && /^\d{4}-\d{2}-\d{2}$/.test(String(s[f.last_date] || "")) ? s[f.last_date] : null;
+    return { i, id: s[f.id], name: s[f.name], lat: +s[f.lat], lon: +s[f.lon], elev: s[f.elev], country: s[f.country], source: S.sources[s[f.source]] || { key: "?", label: "unbekannte Quelle" }, last, lastTime: ymdTime(last) };
+  });
+  syncStationChoice();
   return S.stations;
 }
 
@@ -403,6 +427,24 @@ function colorFor(row, m) {
   return NA_COLOR;
 }
 
+// Stationsauswahl: „year“ = aktiv (letzte Messung höchstens 12 Monate vor dem Datenstand), „all“ = alle Stationen im Export,
+// „day“ = nur Stationen mit Wert am gewählten Tag. Eine Station mit Wert am gewählten Tag wird nie ausgeblendet; ohne Datum
+// der letzten Messung (ältere Exporte) wird nichts als historisch eingestuft.
+const ACTIVE_DAYS = 365;
+const stationMode = () => { const e = $("eaStations"); return e && ["year", "all", "day"].includes(e.value) ? e.value : "all"; };
+const ymdTime = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
+function isHistoric(st) {
+  if (!S.hasLast || st.lastTime === null || st.lastTime === undefined) return false;
+  const ref = ymdTime((S.idx && (S.idx.latest_date_any || S.idx.default_date)) || "");
+  return ref !== null && (ref - st.lastTime) / 86400000 > ACTIVE_DAYS;
+}
+function stationNote() {
+  const mode = stationMode(), n = num(S.hiddenInactive || 0);
+  if (mode === "day") return "nur Stationen mit Wert an diesem Tag: " + n + " ausgeblendet";
+  if (mode === "year") return "aktive Stationen (Messung in den letzten 12 Monaten): " + n + " ausgeblendet";
+  return "";
+}
+
 function legendModel(m) {
   let items, strip = null;
   if (m.kind === "anom") {
@@ -420,7 +462,7 @@ function legendModel(m) {
   else items = [["Warmrekord", REC_WARM], ["Kälterekord", REC_COLD], ["beides", REC_BOTH]];
   const notes = [];
   if (m.kind === "anom") notes.push({ label: "ohne Klimamittel", color: NA_COLOR, dashed: true });
-  notes.push({ label: "kein Wert an diesem Tag", color: NA_COLOR, faint: true });
+  if (stationMode() !== "day") notes.push({ label: "kein Wert an diesem Tag", color: NA_COLOR, faint: true });
   notes.push({ label: "Quelle fehlt oder ohne Werte an diesem Tag", color: "#c9b79c", square: true, border: "#8a6d3b" });
   return { items, strip, notes, text: m.kind !== "records" ? "Dicker dunkler Rand: Tagesrekord in der gewählten Richtung" : "" };
 }
@@ -457,13 +499,15 @@ function render(day, iso, light) {
   legend(m);
   S.layer.clearLayers();
   const noVal = [], noAnom = [], withVal = [], rec = [];
-  const sizeByAnom = $("eaSize").checked && m.kind === "anom";
+  const sizeByAnom = $("eaSize").checked && m.kind === "anom", mode = stationMode();
+  let hidden = 0;
   for (const st of S.stations) {
     if (!inSel(st) || !Number.isFinite(st.lat) || !Number.isFinite(st.lon)) continue;
     const row = S.rowByIdx.get(st.i);
     const flags = S.flagsByIdx.get(st.i) || [];
     let style;
     if (!row) {
+      if (mode === "day" || (mode === "year" && isHistoric(st))) { hidden++; continue; }
       style = { radius: 2.4, weight: .4, color: "#26313a", opacity: .3, fillColor: NA_COLOR, fillOpacity: .22 };
       noVal.push([st, row, style]);
       continue;
@@ -476,6 +520,7 @@ function render(day, iso, light) {
       continue;
     }
     const a = row[F[m.anom]], v = row[F[m.value]];
+    if (mode === "day" && v === null) { hidden++; continue; }                                                // Zeile vorhanden, aber ohne Messwert der gewählten Größe
     if (m.kind === "anom" && a === null) {
       style = { radius: 3.8, weight: 1, color: "#26313a", opacity: .75, fillColor: NA_COLOR, fillOpacity: .55, dashArray: "2 2" };
       noAnom.push([st, row, style]);
@@ -492,6 +537,8 @@ function render(day, iso, light) {
   }
   withVal.sort((x, y) => Math.abs(x[1][F[m.anom]] ?? 0) - Math.abs(y[1][F[m.anom]] ?? 0));       // Extremwerte zuletzt, also oben
   S.drawn = [...noVal, ...noAnom, ...withVal, ...rec];
+  S.hiddenInactive = hidden;
+  S.drawnIdx = new Set(S.drawn.map(d => d[0].i));
   S.view = { m, iso, rows, rowsAll, gaps };
   drawMissingCountries();
   for (const [st, row, style] of S.drawn) {
@@ -639,7 +686,8 @@ function select(i, pan) {
   if (!st) return;
   S.selected = i;
   S.selLayer.clearLayers();
-  L.circleMarker([st.lat, st.lon], { renderer: S.renderer, radius: 11, weight: 3, color: "#111", fillOpacity: 0, interactive: false }).addTo(S.selLayer);
+  if (!S.drawnIdx || S.drawnIdx.has(i))                                                            // Auswahlring nur um sichtbare Stationen (nicht um ausgeblendete)
+    L.circleMarker([st.lat, st.lon], { renderer: S.renderer, radius: 11, weight: 3, color: "#111", fillOpacity: 0, interactive: false }).addTo(S.selLayer);
   if (pan && S.map) S.map.setView([st.lat, st.lon], Math.max(S.map.getZoom(), 6), { animate: false });   // ohne Animation: Leaflet verwirft sonst den nächsten Kartenwechsel
   const row = S.rowByIdx.get(i);
   const head = "<h3>" + esc(st.name) + "</h3><p>" + esc(countryName(st.country)) + " · " + esc(st.source.label) + " · " + (st.elev === null || st.elev === undefined ? "Höhe unbekannt" : Math.round(st.elev) + " m") + " · " + dateText(iso) + "</p>";
@@ -674,6 +722,7 @@ function method() {
   add("Datenstand", esc(dateText(idx.data_through)) + " · letzter vorhandener Messtag " + esc(dateText(idx.latest_date_any)));
   add("Export erzeugt", esc(idx.generated_at ? new Date(idx.generated_at).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "unbekannt"));
   add("Einheiten", esc(idx.units || ""));
+  add("Stationsauswahl", "Aktiv: Station hat in den letzten 12 Monaten vor dem Datenstand mindestens einen Tmax- oder Tmin-Wert (Datum der letzten Messung aus dem Export); Stationen mit Wert am gewählten Tag werden nie ausgeblendet. Alle Stationen: alle Stationen des Exports, auch ohne Wert am gewählten Tag (blass, „kein Wert an diesem Tag“). Nur mit Wert am gewählten Tag: nur Stationen mit Messwert der gewählten Größe. Der Export enthält nur Stationen mit Werten im Exportjahr.");
   add("Klimamittel", esc(idx.normals_rule?.text || ""));
   add("Referenzen", esc(idx.references.map(r => r.label).join(" · ")));
   add("Rekorde", esc(idx.record_year_rule || ""));
@@ -930,6 +979,7 @@ async function exportModel() {
     exportBasis(m, iso) + (sel ? " · " + countryName(sel) : ""),
     kpi("eaKpiStations") + " Stationen mit Wert · " + kpi("eaKpiAnomaly") + " mit Anomalie · " + kpi("eaKpiNoRef") + " ohne Klimamittel · " + kpi("eaKpiRecords") + " Rekordstationen"
   ];
+  if (stationNote()) lines.push("Stationsauswahl: " + stationNote());
   const gapKeys = new Set(dayGapList.map(g => g.key));
   const okSources = (idx.sources || []).filter(x => x.status === "ok" && !gapKeys.has(x.key)).map(x => x.label);
   const footer = [
@@ -983,6 +1033,7 @@ function buildExport(model) {
   for (const line of model.footer) for (const t of wrap(line, 10.5, false, inner)) { y += 14; foot.push({ text: t, size: 10.5, color: "#536a7f", x: M, y }); }
   const H = Math.ceil(y + M);
 
+  const pal = mapPalette();
   const paint = p => {
     p.rect(0, 0, W, H, "#ffffff");
     if (BANNER) {
@@ -990,10 +1041,10 @@ function buildExport(model) {
       p.text("BEISPIELDATEN · SYNTHETISCH ERZEUGT · KEINE MESSWERTE", W / 2, 20, { size: 14, bold: true, color: "#4a3b00", align: "center" });
     }
     for (const t of texts) p.text(t.text, t.x, t.y, t);
-    p.rect(mx, my, mw, mh, "#dcebf2");
+    p.rect(mx, my, mw, mh, pal.sea);
     p.clip(mx, my, mw, mh);
     const shift = rings => rings.map(r => r.map(([x, yy]) => [x + mx, yy + my]));
-    for (const rings of model.base) p.rings(shift(rings), { fill: "#e7ebea", fillOpacity: .94, stroke: "#92a5ae", strokeOpacity: .95, width: 1.1 });
+    for (const rings of model.base.concat(model.gaps)) p.rings(shift(rings), { fill: pal.land, fillOpacity: .94, stroke: pal.line, strokeOpacity: .95, width: 1.1 });   // Land auch unter der Schraffur, wie auf der Seite
     for (const rings of model.gaps) p.rings(shift(rings), { fill: "#c9b79c", fillOpacity: .62, stroke: "#8a6d3b", strokeOpacity: 1, width: 1.4, dash: [6, 4] });
     for (const d of model.dots) p.circle(d.x + mx, d.y + my, d.r, d);
     if (model.sample) {
@@ -1003,7 +1054,7 @@ function buildExport(model) {
       p.text(label, cx - Math.cos(a) * w / 2, cy + Math.sin(a) * w / 2 + size * .3, { size, bold: true, color: "#b3261e", alpha: .24, angle: 25 });
     }
     p.unclip();
-    p.frame(mx, my, mw, mh, "#8aa0b2", 1);
+    p.frame(mx, my, mw, mh, pal.line, 1);
     if (bandLay) {
       const { x, y: by, sw, h } = bandLay, k = strip.colors.length;
       p.text(strip.caption, x, by - 6, { size: 11, bold: true, color: "#1b3045" });
@@ -1225,7 +1276,8 @@ async function draw(light) {
     const n = S.counts[iso.slice(5)] || 0, full = S.counts[S.idx.default_date.slice(5)] || 0;
     const partial = full && n < 0.5 * full ? " · Tag unvollständig: " + num(n) + " von " + num(full) + " Stationen" : "";
     const gapNote = S.view.gaps.length ? " · Quellen ohne Werte an diesem Tag: " + S.view.gaps.map(gapName).join(", ") : "";
-    setStatus(metric().label + " · " + dateText(iso) + " · " + num(day.rows.length) + " Stationen · " + basisText(metric(), iso) + partial + gapNote);
+    const activeNote = stationNote() ? " · " + stationNote() : "";
+    setStatus(metric().label + " · " + dateText(iso) + " · " + num(day.rows.length) + " Stationen · " + basisText(metric(), iso) + partial + gapNote + activeNote);
     $("eaMapTitle").textContent = metric().label + " · " + dateText(iso);
     return true;
   } catch (e) {
@@ -1262,10 +1314,11 @@ async function start(force) {
 }
 
 function bind() {
-  for (const id of ["eaMetric", "eaRef", "eaDirection", "eaYears", "eaCountry", "eaDate", "eaSize"]) $(id).addEventListener("change", () => {
+  for (const id of ["eaMetric", "eaRef", "eaDirection", "eaYears", "eaCountry", "eaDate", "eaSize", "eaStations"]) $(id).addEventListener("change", () => {
     if (!S.ready) return;
     if (id === "eaDate") { stopAnim(); animReset(); }
     if (id === "eaCountry") { S.selected = null; fitCountry(); }
+    if (id === "eaStations") S.stationsPicked = true;               // eigene Wahl bleibt bestehen (Standard „aktiv“ nur, solange nicht gewählt)
     draw(A.playing);                                                // während der Animation nur der leichte Durchlauf
   });
   $("eaRank").addEventListener("change", () => { if (S.ready && S.view) lists(S.view.rows, S.view.m, S.view.iso); });
@@ -1294,7 +1347,7 @@ function bind() {
   document.addEventListener("visibilitychange", () => { if (document.hidden && stopAnim()) draw(); });
   document.addEventListener("click", ev => {
     const btn = ev.target.closest(".ea-row[data-i]");
-    if (btn) { select(Number(btn.dataset.i), true); return; }
+    if (btn) { select(Number(btn.dataset.i), true); revealMap(); return; }
     const tr = ev.target.closest("#eaCountries tr[data-cc]");
     if (tr) {
       const code = tr.dataset.cc;
@@ -1302,6 +1355,17 @@ function bind() {
       S.selected = null; fitCountry(); draw(A.playing);
     }
   });
+}
+
+// Die Ranglisten liegen unter der Karte (Mobil, Tablet und jetzt auch am Desktop): nach einem Klick die Karte ins Bild holen, falls sie nicht sichtbar ist.
+function revealMap() {
+  const el = $("eaMap");
+  if (!el || !el.scrollIntoView) return;
+  const r = el.getBoundingClientRect(), vh = window.innerHeight || document.documentElement.clientHeight;
+  const visible = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+  if (visible >= .7 * Math.min(r.height, vh)) return;                                            // überwiegend sichtbar: nicht scrollen
+  const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
 }
 
 function fitCountry() {
@@ -1318,5 +1382,5 @@ syncControls();
 narrow.addEventListener("change", syncControls);
 bind();
 start(false);
-window.europaStationsanomalien = { state: S, acol };                 // nur für Prüfungen in der Browserkonsole
+window.europaStationsanomalien = { state: S, acol, syncStationChoice };                 // nur für Prüfungen in der Browserkonsole
 })();

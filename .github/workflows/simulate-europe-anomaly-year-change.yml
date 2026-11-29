@@ -66,7 +66,7 @@ jobs:
         env:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
           FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
-          SOURCES: ${{ inputs.sources || 'A,B1,B2.1,B2.2' }}
+          SOURCES: ${{ inputs.sources || 'A,B1,B2.1,B2.2,B2.3' }}
           SIM_DATE: ${{ inputs.sim_date || '' }}
         run: |
           set -euo pipefail

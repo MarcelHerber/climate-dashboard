@@ -1345,8 +1345,38 @@ def run_slovenia(ctx: Ctx, res: SourceResult) -> SourceResult:
         return _complete_or_raise(slo.load_pickle_gz(path), "ARSO Slowenien", ctx.year)
 
     def to_meta(inv, ids):
-        if not metadata:                                        # genau die 73 freigegebenen IDs, wie im bestehenden Skript
-            metadata.update(allsrc._load_slovenia_map_metadata())
+        if not metadata:
+            try:
+                metadata.update(allsrc._load_slovenia_map_metadata())
+            except json.JSONDecodeError as exc:
+                # The official GIS endpoint can return an HTML error with HTTP 200.
+                # Reuse only the already verified, same-source station coordinates
+                # from the committed Europe records export, never temperature data.
+                ctx.log(f"ARSO GIS lieferte ungültiges JSON ({exc}); prüfe vorhandene ARSO-Koordinaten.")
+                path = Path(__file__).resolve().parent.parent / "europe_stations" / "index.json"
+                payload = json.loads(path.read_text(encoding="utf-8"))
+                expected = set(str(x) for x in inv) - allsrc.SLOVENIA_IGNORED_IDS
+                if len(expected) != 73 or "346" in expected:
+                    raise RuntimeError("ARSO-Fallback: unerwartetes Quellinventar") from exc
+                verified = {}
+                for row in payload["stations"]:
+                    sid = str(row.get("id", ""))
+                    if not sid.startswith("ARSO:"):
+                        continue
+                    raw = sid.split(":", 1)[1]
+                    if (raw in verified or raw not in expected or row.get("country_code") != "SI"
+                            or row.get("source") != slo.SOURCE):
+                        raise RuntimeError("ARSO-Fallback: unerwartete Stationskennung oder Quelle: " + sid) from exc
+                    lat, lon = row.get("lat"), row.get("lon")
+                    if not (isinstance(lat, (int, float)) and isinstance(lon, (int, float))
+                            and 45.0 <= lat <= 47.2 and 13.0 <= lon <= 17.0):
+                        raise RuntimeError("ARSO-Fallback: ungültige Koordinate: " + sid) from exc
+                    verified[raw] = {"name": row["name"], "lat": lat, "lon": lon, "elevation_m": row.get("elevation")}
+                if set(verified) != expected:
+                    raise RuntimeError("ARSO-Fallback: nicht exakt die 73 freigegebenen IDs; fehlend: "
+                                       + ", ".join(sorted(expected - set(verified)))) from exc
+                metadata.update(verified)
+                ctx.log("ARSO: 73 verifizierte Koordinaten aus bestehendem Europa-Rekordexport übernommen.")
         return allsrc.slovenia_metadata_to_meta(metadata)
 
     return _run_compact_source(
