@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/simulate-europe-anomaly-year-change.yml'
       - 'scripts/simulate_europe_anomaly_year_change.py'
+      - 'scripts/test_europe_anomaly.py'
   workflow_dispatch:
     inputs:
       sources:
@@ -65,7 +66,7 @@ jobs:
         env:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
           FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
-          SOURCES: ${{ inputs.sources || 'A,B1,B2.1,B2.2,B2.3' }}
+          SOURCES: ${{ inputs.sources || 'A,B1,B2.1,B2.2' }}
           SIM_DATE: ${{ inputs.sim_date || '' }}
         run: |
           set -euo pipefail

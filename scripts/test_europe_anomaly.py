@@ -1997,7 +1997,7 @@ SOURCE_CURRENT_MODULES = {
 def _history_calls(module_name: str) -> set:
     """(Historienmodul, Funktion) aller Aufrufe eines Current-Adapters, die einen Stichtag year-1 übergeben."""
     import ast
-    tree = ast.parse(Path(f"{module_name}.py").read_text(encoding="utf-8"))
+    tree = ast.parse(Path(__file__).with_name(f"{module_name}.py").read_text(encoding="utf-8"))
     aliases = {a.asname or a.name: a.name for node in ast.walk(tree) if isinstance(node, ast.Import)
                for a in node.names if a.name.startswith("update_") and a.name.endswith("_station_cache")}
 
@@ -2031,7 +2031,7 @@ def test_adapter_history_inventory() -> None:
     assert len(found) == 10
     # Jeder Abruf eines Current-Adapters in den Quellenläufen liegt innerhalb von history_fallback(...)
     import ast
-    tree = ast.parse(Path("europe_anomaly_sources.py").read_text(encoding="utf-8"))
+    tree = ast.parse(Path(__file__).with_name("europe_anomaly_sources.py").read_text(encoding="utf-8"))
     for fn in (n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name.startswith("run_") or
                isinstance(n, ast.FunctionDef) and n.name == "_run_compact_source"):
         guarded = set()
