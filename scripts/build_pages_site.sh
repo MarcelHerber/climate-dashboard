@@ -598,24 +598,9 @@ PY
   fi
 fi
 
-# MOSMIX UI cache version: the main dashboard and the standalone view must
-# load the same newly published JS. Merely updating the standalone page is
-# insufficient when visitors reach MOSMIX from index.html.
-python - <<'PY'
-from pathlib import Path
-import re
-for name in ("index.html","mosmix.html"):
-    page=Path("_site")/name
-    html=page.read_text(encoding="utf-8")
-    updated,count=re.subn(r"mosmix\.js(?:\?v=[A-Za-z0-9_.-]+)?",
-                           "mosmix.js?v=20261117-export-visible",html)
-    if count:
-        page.write_text(updated,encoding="utf-8")
-        print(f"MOSMIX cache version in {name}: {count} reference(s)")
-    else:
-        print(f"MOSMIX: no direct script reference in {name}; dynamic loader unaffected.")
-PY
-
+# MOSMIX cache versions are assigned by tools/version_assets.py at the end
+# of this build, for both standalone HTML and the dynamic dashboard loader.
+# Do not overwrite them with a fixed historical release identifier.
 
 # Phase 2: keep ensemble and Gebietsmittel export builds in sync on Pages.
 # Rewrite versioned references in the generated artifact only, avoiding
