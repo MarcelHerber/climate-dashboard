@@ -12,9 +12,9 @@ const api = new Function(
   cut("const NA_COLOR =","const CACHE_MAX")+
   cut("const tenth =","const fmt1 =")+
   cut("function acol(v)","/* ------------------------------------------------------------------ Zustand */")+
-  'const S={F:{tx_anom:0,tn_anom:1,tm_anom:2,tx:3,tn:4,tm:5}};'+
+  'const S={F:{tx_anom:0,tn_anom:1,tm_anom:2,tx:3,tn:4,tm:5}}; let mode="all"; const $=id=>id==="eaStations"?{value:mode}:null;'+
   cut("function colorFor(","function stripHtml(")+
-  'return {METRICS,colorFor,legendModel,acol};'
+  'return {METRICS,colorFor,legendModel,acol,setMode:value=>{mode=value;}};'
 )();
 const edges = [-12,-9,-7,-5,-3,-1,1,3,5,7,9,12];
 const colors = ["#0a3670","#1d5ea2","#3984bb","#6eacd1","#a8d0e4","#d6e6ee","#ebe9e4","#faddcc","#f8b799","#e68367","#ca4c41","#ac162a","#8c0a24"];
@@ -52,4 +52,11 @@ for(const [name,count] of [["tx",6],["tn",6],["tm",7],["records",3]]){
   assert.equal(legend.items.length,count);
 }
 assert.equal(api.colorFor([0,0,0,300,0,0],api.METRICS.tx),"#d66f43");
+for (const mode of ["all","year","day"]) {
+  api.setMode(mode);
+  for (const m of Object.values(api.METRICS)) {
+    const notes=api.legendModel(m).notes;
+    assert.equal(notes.some(n=>n.label==="kein Wert an diesem Tag"), mode!=="day", mode+" "+m.label);
+  }
+}
 console.log("Europe shared ±12 K palette: 1803 marker color checks, legends and absolute modes passed.");
