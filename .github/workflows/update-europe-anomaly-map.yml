@@ -60,7 +60,7 @@ jobs:
 
   build:
     # Targeted pushes launch only the explicitly selected historical stage.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-a]') || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') || contains(github.event.head_commit.message, '[anomaly-baseline-b22]'))))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-a]') || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]'))))
     needs: self-test
     permissions:
       contents: write
@@ -115,6 +115,30 @@ jobs:
               raise SystemExit("Vorherige Engine-Caches fehlen: " + ", ".join(missing) + "; Erweiterung nicht gestartet.")
           print("Alle erwarteten Engine-Caches vorhanden:", ", ".join(sorted(stages)))
           PY
+      - name: Fortsetzung Spanien und B2.3 vor Cacheverlust schützen
+        if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-baseline-es-next]')) || (github.event_name == 'workflow_dispatch' && inputs.sources == 'B2.3')
+        shell: bash
+        env:
+          YEAR: ${{ steps.dates.outputs.year }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          import europe_anomaly_sources as src
+          import update_aemet_spain_station_cache as aemet
+          ctx = src.Ctx(year=int(os.environ["YEAR"]), cache_dir=Path(".cache/europe-anomaly"))
+          expected = [s for s in src.SPECS if s.stage in ("A", "B1", "B2.1", "B2.2") and s.key != "aemet_es"]
+          if len(expected) != 13:
+              raise SystemExit("Unexpected prior source selection")
+          missing = [s.key for s in expected if not src.engine_cache_path(ctx, s.key).is_file()]
+          if missing:
+              raise SystemExit("Missing prior engines: " + ", ".join(missing))
+          if not (src.engine_cache_path(ctx, "aemet_es").is_file() or aemet.progress_path(ctx.adapters_dir, ctx.cutoff).is_file()):
+              raise SystemExit("Spain progress missing; refusing to restart from zero.")
+          print("13 completed engines and Spain progress present.")
+          PY
       - name: Gewählte historische und aktuelle Daten abrufen
         id: generate
         timeout-minutes: 300
@@ -122,13 +146,14 @@ jobs:
         env:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
           FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
-          SOURCES: ${{ inputs.sources || (contains(github.event.head_commit.message, '[anomaly-baseline-b22]') && 'B2.2' || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') && 'B2.1' || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') && 'B1' || 'A') }}
+          SOURCES: ${{ inputs.sources || (contains(github.event.head_commit.message, '[anomaly-baseline-es-next]') && 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') && 'B2.2' || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') && 'B2.1' || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') && 'B1' || 'A') }}
           BASELINE_ONLY: ${{ github.event_name == 'push' || inputs.baseline_only }}
           FORCE_BASELINE: ${{ inputs.force_baseline }}
+          RUNTIME_MINUTES: ${{ (inputs.sources == 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]')) && '180' || '45' }}
           YEAR: ${{ steps.dates.outputs.year }}
         run: |
           set -euo pipefail
-          args=(--year "$YEAR" --sources "$SOURCES" --cache-dir .cache/europe-anomaly --workers 6 --max-runtime-minutes 45 --output "$RUNNER_TEMP/europe_anomaly")
+          args=(--year "$YEAR" --sources "$SOURCES" --cache-dir .cache/europe-anomaly --workers 6 --max-runtime-minutes "$RUNTIME_MINUTES" --output "$RUNNER_TEMP/europe_anomaly")
           if [[ -n "$FORCE_BASELINE" ]]; then args+=(--force-baseline "$FORCE_BASELINE"); fi
           if [[ "$BASELINE_ONLY" == "true" ]]; then args+=(--baseline-only --strict); fi
           python scripts/update_europe_anomaly_map.py "${args[@]}"
@@ -163,6 +188,17 @@ jobs:
             [[ "$cache_id" =~ ^[0-9]+$ ]] || exit 1
             gh cache delete "$cache_id"
           done <<< "$obsolete"
+      - name: B2.3 nach gesicherter Spanien-Fortsetzung starten
+        if: always() && !cancelled() && steps.save_cache.outcome == 'success' && github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-baseline-es-next]')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW_KEY: europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          # Never enqueue B2.3 unless this run's progress was really persisted.
+          gh cache list --key "$NEW_KEY" --ref refs/heads/main --json key,sizeInBytes | jq -e --arg key "$NEW_KEY" 'any(.[]; .key == $key and .sizeInBytes > 0)' >/dev/null
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/update-europe-anomaly-map.yml/dispatches" -f ref=main -f 'inputs[sources]=B2.3' -f 'inputs[baseline_only]=true'
       - name: Kartenexport prüfen und bisherige Quellen schützen
         if: github.event_name == 'workflow_dispatch' && inputs.baseline_only == false
         shell: bash
