@@ -15,9 +15,30 @@
 .kt-legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:.8rem;margin:10px 0}
 .kt-legend span{display:inline-flex;align-items:center;gap:5px}.kt-legend i{width:14px;height:14px;border:1px solid #536474;border-radius:50%}
 .kt-summary{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}
+:root{--kt-tx:#c2410c;--kt-tn:#1d63b8;--kt-hit:#b91c1c;--kt-cum:#7c2d92;--kt-bar:#2f6fb0;--kt-bar-low:#9db7d0;--kt-zone:rgba(194,65,12,.10);--kt-miss:#7f8d99}
+html[data-theme="dark"]{--kt-tx:#fb923c;--kt-tn:#7ab8ff;--kt-hit:#ff8a80;--kt-cum:#d8a6ff;--kt-bar:#72b7ff;--kt-bar-low:#46607c;--kt-zone:rgba(251,146,60,.14);--kt-miss:#9aabbb}
+.kt-station{margin-top:14px;border-top:1px solid var(--ea-border);padding-top:14px}.kt-station[hidden]{display:none}
+.kt-station-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}.kt-station h3{margin:0;font-size:1.05rem}
+.kt-chart-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:10px 0}.kt-chart-controls .ea-field{min-width:min(100%,300px)}
+.kt-chart{min-height:40px;max-width:980px}.kt-svg{display:block;width:100%;height:auto}
+.kt-grid{stroke:var(--ea-border);stroke-width:1}.kt-axis{stroke:var(--ea-field);stroke-width:1}.kt-tick,.kt-unit,.kt-threshold-label{font:11px Inter,"Segoe UI",Arial,sans-serif;fill:var(--ea-muted)}
+.kt-threshold{stroke:var(--kt-hit);stroke-width:1.4;stroke-dasharray:6 4}.kt-threshold-label{fill:var(--kt-hit);font-weight:600}.kt-zero{stroke:var(--ea-muted);stroke-width:1;stroke-dasharray:2 3}
+.kt-zone{fill:var(--kt-zone)}.kt-line{fill:none;stroke-width:1.7;stroke-linejoin:round}.kt-dot{stroke:none}
+.kt-line.kt-s-tx{stroke:var(--kt-tx)}.kt-dot.kt-s-tx{fill:var(--kt-tx)}.kt-line.kt-s-tn{stroke:var(--kt-tn)}.kt-dot.kt-s-tn{fill:var(--kt-tn)}.kt-line.kt-s-tm{stroke:var(--ea-muted)}.kt-dot.kt-s-tm{fill:var(--ea-muted)}.kt-line.kt-s-cum{stroke:var(--kt-cum);stroke-width:2.2}
+.kt-hit{fill:var(--kt-hit);stroke:var(--ea-card);stroke-width:1}
+.kt-missing-band{fill:var(--kt-miss);opacity:.16}.kt-missing{stroke:var(--kt-miss);stroke-width:1.4}.kt-none{stroke:var(--kt-miss);stroke-width:2}
+.kt-bar{fill:var(--kt-bar)}.kt-bar-low{fill:url(#ktHatch);stroke:var(--kt-bar);stroke-width:1}.kt-bar-partial{stroke:var(--ea-ink);stroke-width:1.2;stroke-dasharray:3 2}
+.kt-hatch-bg{fill:var(--kt-bar-low)}.kt-hatch-line{stroke:var(--kt-bar)}
+.kt-chart-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.8rem;margin:8px 0 0;color:var(--ea-muted)}.kt-chart-legend span{display:inline-flex;align-items:center;gap:6px}
+.kt-sw{display:inline-block;width:20px;height:10px;border-radius:3px;border:1px solid transparent}
+.kt-sw-tx{background:var(--kt-tx)}.kt-sw-tn{background:var(--kt-tn)}.kt-sw-tm{background:var(--ea-muted)}.kt-sw-cum{background:var(--kt-cum)}
+.kt-sw-hit{width:10px;border-radius:50%;background:var(--kt-hit)}.kt-sw-threshold{background:repeating-linear-gradient(90deg,var(--kt-hit) 0 6px,transparent 6px 10px);height:3px;border:0}
+.kt-sw-missing,.kt-sw-none{background:var(--kt-miss);height:6px;width:3px;border-radius:0}.kt-sw-bar{background:var(--kt-bar)}
+.kt-sw-bar-low{background:repeating-linear-gradient(45deg,var(--kt-bar-low) 0 3px,var(--kt-bar) 3px 5px);border-color:var(--kt-bar)}.kt-sw-bar-partial{background:var(--kt-bar);border:1px dashed var(--ea-ink)}
+.kt-station .kt-table{max-height:320px}
 </style>
 <script async id="dashboardLeafletScript" src="vendor/leaflet/1.9.4/dist/leaflet.js" onerror="this.dataset.failed='1'"></script>
-<script defer src="dashboard_theme.js"></script><script defer src="europe_station_basemap.js"></script><script defer src="europa_kenntage.js?v=1"></script>
+<script defer src="dashboard_theme.js"></script><script defer src="europe_station_basemap.js"></script><script defer src="europa_kenntage.js?v=2"></script>
 </head><body><header class="ea-header"><div class="ea-header-inner"><a class="ea-back" href="europa_stationsanomalien.html">← Europa-Anomalien &amp; Rekorde</a><div class="ea-eyebrow">Europa · Stationsbeobachtungen</div><h1>Kenntage und Schwellenwerte</h1><p>Temperaturkenntage und Anomaliehäufigkeiten aus den verfügbaren täglichen Stationsmessungen.</p></div></header>
 <main><section class="ea-panel"><h2>Auswertung</h2><div class="kt-controls">
 <div class="ea-field"><label for="ktKind">Kenntag / Schwelle</label><select id="ktKind"></select></div>
@@ -33,7 +54,13 @@
 <button class="ea-action" id="ktRun" disabled>Auswerten</button></div>
 <p class="ea-note" id="ktData">Datenstand wird geladen …</p><p class="ea-note">Fehlende Tage werden nicht als Nicht-Ereignisse gewertet; sie unterbrechen bestätigte Serien. Erstes/letztes Auftreten bezieht sich nur auf beobachtete Tage. Stationswerte, keine Flächenmittel.</p>
 <p id="ktStatus" class="ea-status" role="status" aria-live="polite"></p></section>
-<section class="ea-panel"><h2 id="ktTitle">Europakarte</h2><div id="ktMap" class="kt-map" aria-label="Stationskarte der Kenntage"></div><p id="europeStationBasemapStatus" class="ea-note" hidden></p><div id="ktLegend" class="kt-legend"></div><div id="ktSummary" class="kt-summary"></div><p id="ktDetail" class="ea-note">Station anklicken.</p><button id="ktCsv" class="ea-action" disabled>CSV Stationen</button></section>
+<section class="ea-panel"><h2 id="ktTitle">Europakarte</h2><div id="ktMap" class="kt-map" aria-label="Stationskarte der Kenntage"></div><p id="europeStationBasemapStatus" class="ea-note" hidden></p><div id="ktLegend" class="kt-legend"></div><div id="ktSummary" class="kt-summary"></div><p id="ktDetail" class="ea-note">Station anklicken.</p>
+<section id="ktStation" class="kt-station" hidden aria-labelledby="ktStationTitle">
+<div class="kt-station-head"><div><h3 id="ktStationTitle"></h3><p id="ktStationMeta" class="ea-note"></p></div><button type="button" id="ktStationClose" class="ea-action">Schließen</button></div>
+<div class="kt-chart-controls"><div class="ea-field"><label for="ktChart">Diagramm</label><select id="ktChart"><option value="course">Jahresverlauf: Tageswerte</option><option value="cum">Jahresverlauf: kumulierte Anzahl</option><option value="years">Kenntage pro Jahr seit Messbeginn (Balken)</option></select></div><button type="button" id="ktYear" class="ea-action" hidden>Ganzes Jahr bis Datenstand laden</button></div>
+<div id="ktChartBox" class="kt-chart"></div><div id="ktChartLegend" class="kt-chart-legend"></div><p id="ktChartNote" class="ea-note" role="status" aria-live="polite"></p>
+<details id="ktChartTableBox" class="ea-fold" hidden><summary>Werte als Tabelle</summary><div id="ktChartTable" class="kt-table"></div></details>
+</section><button id="ktCsv" class="ea-action" disabled>CSV Stationen</button></section>
 <section class="ea-panel"><h2>Stationsrangliste</h2><div id="ktStations" class="kt-table"></div></section>
 <section class="ea-panel"><h2>Länderübersicht</h2><p class="ea-note">Mittel der berücksichtigten Stationen, nicht flächengewichtet.</p><div id="ktCountries" class="kt-table"></div></section>
 <section class="ea-panel"><h2>Archiv und Klimavergleich</h2><p class="ea-note">Aktuell steht das im Europa-Anomaliemonitor veröffentlichte Datenjahr zur Verfügung. Historische Kenntage, Klimamittel der Häufigkeit und Jahresränge benötigen zusätzliche historische Tagesdaten. Diese werden hier nicht geschätzt.</p></section></main></body></html>
