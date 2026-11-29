@@ -36,7 +36,9 @@ DAY_FIELDS = [
     "tm", "tm_anom",
 ]
 REF_FIELDS = ["idx", "tx_anom", "tn_anom", "tm_anom"]
-STATION_FIELDS = ["id", "name", "lat", "lon", "elev", "country", "source"]
+STATION_FIELDS = ["id", "name", "lat", "lon", "elev", "country", "source", "last_date"]
+# last_date: letzter Tag mit einem Tmax- oder Tmin-Wert dieser Station im Exportjahr (ISO-Datum). Die Seite nutzt es für
+# „aktive Stationen“ (Messung in den letzten 12 Monaten vor dem Datenstand) und lässt es nie aus anderen Quellen auffüllen.
 ROW_WIDTH = len(DAY_FIELDS)
 REF_LABELS = {k: f"{a}–{b}" for k, (a, b) in zip(E.REF_KEYS, E.REFERENCES)}
 
@@ -68,6 +70,23 @@ def _record_pair(block: Optional[dict], which: str, pos: int, current: Optional[
     if rec is None:
         return None, 0
     return rec[0], E.record_status(current, rec, higher)
+
+
+def last_value_date(res: Any, sid: str, year: int) -> Optional[str]:
+    """Letzter Tag des Jahres, an dem die Station einen Tmax- oder Tmin-Wert hat; None, wenn sie in diesem Jahr keinen Wert hat."""
+    best: Optional[dt.date] = None
+    cur = res.current[sid]
+    for element in ("TMAX", "TMIN"):
+        for mmdd, entry in cur.get(element, {}).items():
+            if not entry or entry[0] is None:
+                continue
+            try:
+                day = dt.date(year, int(mmdd[:2]), int(mmdd[3:]))
+            except ValueError:
+                continue
+            if best is None or day > best:
+                best = day
+    return best.isoformat() if best else None
 
 
 def station_order(results: Iterable[Any]) -> Tuple[List[str], Dict[str, Any], Dict[str, Any], Dict[str, int]]:
@@ -191,7 +210,7 @@ def write_map(output_dir: Path, results: List[Any], year: int, *, generated_at: 
         "version": MAP_VERSION, "stations_id": stations_id, "fields": STATION_FIELDS,
         "sources": [{"key": r.key, "label": r.label} for r in results],
         "stations": [[sid, meta[sid].name, round(meta[sid].lat, 4), round(meta[sid].lon, 4), meta[sid].elev,
-                      meta[sid].country_code, source_idx[source_of[sid].key]] for sid in ids],
+                      meta[sid].country_code, source_idx[source_of[sid].key], last_value_date(source_of[sid], sid, year)] for sid in ids],
     }
     size_stations = _gz_json(output_dir / "stations.json.gz", stations_payload)
 
@@ -328,6 +347,16 @@ def validate_output(output_dir: Path) -> dict:
     n = len(stations["stations"])
     if stations["stations_id"] != index["stations_id"] or n != index["station_count"]:
         raise RuntimeError("Stationsverzeichnis passt nicht zum Index.")
+    if stations.get("fields") != STATION_FIELDS or index.get("station_fields") != STATION_FIELDS:
+        raise RuntimeError("Stationsfelder passen nicht zum Format.")
+    newest = str(index.get("latest_date_any") or "")
+    last_col = STATION_FIELDS.index("last_date")
+    for row in stations["stations"]:
+        if len(row) != len(STATION_FIELDS):
+            raise RuntimeError(f"Stationszeile hat {len(row)} statt {len(STATION_FIELDS)} Felder: {row[:2]}")
+        last = row[last_col]
+        if last is not None and (not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(last)) or (newest and last > newest)):
+            raise RuntimeError(f"Station {row[0]}: ungültiges Datum der letzten Messung {last!r}.")
     mmdd = index["default_date"][5:]
     day = _read_gz(output_dir / "calendar" / f"{mmdd}.json.gz")
     if day["stations_id"] != index["stations_id"]:

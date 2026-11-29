@@ -134,7 +134,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A -- europe_anomaly
-          git commit -m "Expand Europe anomaly observations to Spain [skip ci]"
+          git commit -m "Refresh European station activity dates [skip ci]"
           for attempt in 1 2 3; do
             git fetch origin main
             if [[ "$(git rev-parse origin/main:europe_anomaly/index.json)" != "$PREVIOUS_INDEX" ]]; then

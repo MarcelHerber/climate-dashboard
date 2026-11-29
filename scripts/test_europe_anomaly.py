@@ -1497,6 +1497,11 @@ def test_export() -> None:
         assert ids == sorted(ids) == [sid1, sid2, sid3, sid4]
         idx = {sid: i for i, sid in enumerate(ids)}
         assert stations["stations_id"] == index["stations_id"]
+        # Datum der letzten Messung je Station (unabhängig aus den Eingabeserien): S1–S3 bis 20.11., S4 nur am 21.11.
+        assert stations["fields"] == emap.STATION_FIELDS and index["station_fields"] == emap.STATION_FIELDS
+        last = {r[0]: r[emap.STATION_FIELDS.index("last_date")] for r in stations["stations"]}
+        assert last == {sid1: f"{year}-11-20", sid2: f"{year}-11-20", sid3: f"{year}-11-20", sid4: f"{year}-11-21"}, last
+        assert index["latest_date_any"] >= max(last.values())
         # Standarddatum: der 21.11. hat nur 1 von 4 Stationen (<50 %) -> der 20.11. ist der Datenstand
         assert index["default_date"] == f"{year}-11-20", index["default_date"]
         assert index["day_station_counts"]["11-21"] == 1 and index["day_station_counts"]["11-20"] == 3
@@ -1612,6 +1617,55 @@ def test_export() -> None:
         except RuntimeError as exc:
             assert "nichts zu exportieren" in str(exc)
     passed("Export: Zeilen = unabhängige Rechnung, Fehlend-Status ausdrücklich, deterministisch, Schutz vor Löschen")
+
+
+def test_validate_last_date() -> None:
+    """validate_output weist ein ungültiges oder in der Zukunft liegendes Datum der letzten Messung ab."""
+    import copy
+    year = 2026
+    results, fx = build_export_fixture(year)
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "anomaly_map"
+        emap.write_map(out, results, year, generated_at="2026-11-27T05:00:00+00:00", log=lambda m: None)
+        emap.validate_output(out)
+        good = read_gz_json(out / "stations.json.gz")
+        col = emap.STATION_FIELDS.index("last_date")
+        def attempt(mutate) -> bool:
+            payload = copy.deepcopy(good)
+            mutate(payload)
+            emap._gz_json(out / "stations.json.gz", payload)
+            try:
+                emap.validate_output(out)
+                return False
+            except RuntimeError:
+                return True
+        assert attempt(lambda p: p["stations"][0].__setitem__(col, "kein-datum"))                 # Format (sortiert hinter den Datenstand)
+        assert attempt(lambda p: p["stations"][0].__setitem__(col, "2026-1-5"))                   # Format (sortiert vor dem Datenstand)
+        assert attempt(lambda p: p["stations"][0].__setitem__(col, "2026-02-03T00:00"))           # Format mit Uhrzeit
+        assert attempt(lambda p: p["stations"][0].__setitem__(col, "2027-01-01"))                 # nach dem Datenstand
+        assert attempt(lambda p: p["stations"][0].pop())                                          # Zeile zu kurz
+        assert attempt(lambda p: p.__setitem__("fields", p["fields"][:-1]))                       # Feldliste ohne last_date
+        emap._gz_json(out / "stations.json.gz", good)
+        emap.validate_output(out)                                                               # unverändert gültig
+        payload = copy.deepcopy(good); payload["stations"][0][col] = None                       # unbekannt ist erlaubt
+        emap._gz_json(out / "stations.json.gz", payload)
+        emap.validate_output(out)
+    passed("Validierung: Datum der letzten Messung (Format, Zukunft, Zeilenbreite, Feldliste, unbekannt erlaubt)")
+
+
+def test_last_value_date() -> None:
+    """Datum der letzten Messung: letzter Tag mit Wert, Lücken und Platzhalter ohne Wert zählen nicht, Schalttag in Nichtschaltjahr wird ignoriert."""
+    from types import SimpleNamespace
+    def res(cur):
+        return SimpleNamespace(current={"s": cur})
+    f = emap.last_value_date
+    assert f(res({"TMAX": {"03-05": (100, 1), "09-30": (150, 1)}, "TMIN": {"10-02": (20, 1)}}), "s", 2026) == "2026-10-02"
+    assert f(res({"TMAX": {"03-05": (100, 1), "09-30": (None, 1)}}), "s", 2026) == "2026-03-05"           # Platzhalter ohne Wert
+    assert f(res({"TMAX": {"03-05": (100, 1), "11-30": None}, "TMIN": {"12-31": (None, 0)}}), "s", 2026) == "2026-03-05"
+    assert f(res({"TMAX": {"02-29": (100, 1)}}), "s", 2026) is None                                       # 2026 hat keinen 29.02.
+    assert f(res({"TMAX": {"02-29": (100, 1), "02-28": (90, 1)}}), "s", 2024) == "2024-02-29"
+    assert f(res({}), "s", 2026) is None and f(res({"TMAX": {}, "TMIN": {}}), "s", 2026) is None
+    passed("Datum der letzten Messung je Station")
 
 
 def test_export_leap_day() -> None:
@@ -2123,7 +2177,7 @@ TESTS = [
     test_aemet, test_knmi, test_belgium, test_meteoswiss, test_dmi, test_smhi, test_frost, test_fmi, test_compact_runner,
     test_hungary, test_ireland, test_estonia, test_slovenia, test_slovenia_runner,
     test_chmi_packed,
-    test_export, test_export_leap_day, test_runner, test_run_knmi_integration, test_cli,
+    test_export, test_last_value_date, test_validate_last_date, test_export_leap_day, test_runner, test_run_knmi_integration, test_cli,
     test_stage_c_history, test_meteolux, test_uk_overlap, test_metoffice_uk, test_stage_c_cli,
 ]
 
