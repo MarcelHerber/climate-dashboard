@@ -59,6 +59,16 @@ const DIRECTIONS = [
   { key: "tn_lo", label: "Kälteste Nacht", hi: "tn_lo", st: "tn_lo_status", yr: "tn_years", cur: "tn", warm: false }
 ];
 const NA_COLOR = "#aeb6bc";
+// Farben der neutralen Karte stehen in der CSS-Datei (--ea-map-*); der Export liest sie von dort, damit Seite und Datei nicht auseinanderlaufen.
+const MAP_DEFAULTS = { sea: "#dadee1", land: "#f1f2f3", line: "#8e979c" };
+function mapPalette() {
+  const cs = window.getComputedStyle ? getComputedStyle(document.documentElement) : null, out = {};
+  for (const k of Object.keys(MAP_DEFAULTS)) {
+    const v = cs ? cs.getPropertyValue("--ea-map-" + k).trim() : "";
+    out[k] = /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : MAP_DEFAULTS[k];
+  }
+  return out;
+}
 // Anomalieskala (K): 13 Klassen, gleich für Tmax, Tmean und Tmin. Randklassen offen (≤ −12, ≥ +12).
 // Negative Grenzen gehören zur kälteren Klasse (−1,0 K liegt in −3…−1), positive zur wärmeren (+1,0 K liegt in +1…+3); die Mitte ist (−1; +1).
 const ANOM_EDGES = [-12, -9, -7, -5, -3, -1, 1, 3, 5, 7, 9, 12];
@@ -983,6 +993,7 @@ function buildExport(model) {
   for (const line of model.footer) for (const t of wrap(line, 10.5, false, inner)) { y += 14; foot.push({ text: t, size: 10.5, color: "#536a7f", x: M, y }); }
   const H = Math.ceil(y + M);
 
+  const pal = mapPalette();
   const paint = p => {
     p.rect(0, 0, W, H, "#ffffff");
     if (BANNER) {
@@ -990,10 +1001,10 @@ function buildExport(model) {
       p.text("BEISPIELDATEN · SYNTHETISCH ERZEUGT · KEINE MESSWERTE", W / 2, 20, { size: 14, bold: true, color: "#4a3b00", align: "center" });
     }
     for (const t of texts) p.text(t.text, t.x, t.y, t);
-    p.rect(mx, my, mw, mh, "#dcebf2");
+    p.rect(mx, my, mw, mh, pal.sea);
     p.clip(mx, my, mw, mh);
     const shift = rings => rings.map(r => r.map(([x, yy]) => [x + mx, yy + my]));
-    for (const rings of model.base) p.rings(shift(rings), { fill: "#e7ebea", fillOpacity: .94, stroke: "#92a5ae", strokeOpacity: .95, width: 1.1 });
+    for (const rings of model.base.concat(model.gaps)) p.rings(shift(rings), { fill: pal.land, fillOpacity: .94, stroke: pal.line, strokeOpacity: .95, width: 1.1 });   // Land auch unter der Schraffur, wie auf der Seite
     for (const rings of model.gaps) p.rings(shift(rings), { fill: "#c9b79c", fillOpacity: .62, stroke: "#8a6d3b", strokeOpacity: 1, width: 1.4, dash: [6, 4] });
     for (const d of model.dots) p.circle(d.x + mx, d.y + my, d.r, d);
     if (model.sample) {
@@ -1003,7 +1014,7 @@ function buildExport(model) {
       p.text(label, cx - Math.cos(a) * w / 2, cy + Math.sin(a) * w / 2 + size * .3, { size, bold: true, color: "#b3261e", alpha: .24, angle: 25 });
     }
     p.unclip();
-    p.frame(mx, my, mw, mh, "#8aa0b2", 1);
+    p.frame(mx, my, mw, mh, pal.line, 1);
     if (bandLay) {
       const { x, y: by, sw, h } = bandLay, k = strip.colors.length;
       p.text(strip.caption, x, by - 6, { size: 11, bold: true, color: "#1b3045" });
@@ -1294,7 +1305,7 @@ function bind() {
   document.addEventListener("visibilitychange", () => { if (document.hidden && stopAnim()) draw(); });
   document.addEventListener("click", ev => {
     const btn = ev.target.closest(".ea-row[data-i]");
-    if (btn) { select(Number(btn.dataset.i), true); return; }
+    if (btn) { select(Number(btn.dataset.i), true); revealMap(); return; }
     const tr = ev.target.closest("#eaCountries tr[data-cc]");
     if (tr) {
       const code = tr.dataset.cc;
@@ -1302,6 +1313,17 @@ function bind() {
       S.selected = null; fitCountry(); draw(A.playing);
     }
   });
+}
+
+// Die Ranglisten liegen unter der Karte (Mobil, Tablet und jetzt auch am Desktop): nach einem Klick die Karte ins Bild holen, falls sie nicht sichtbar ist.
+function revealMap() {
+  const el = $("eaMap");
+  if (!el || !el.scrollIntoView) return;
+  const r = el.getBoundingClientRect(), vh = window.innerHeight || document.documentElement.clientHeight;
+  const visible = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+  if (visible >= .7 * Math.min(r.height, vh)) return;                                            // überwiegend sichtbar: nicht scrollen
+  const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
 }
 
 function fitCountry() {
