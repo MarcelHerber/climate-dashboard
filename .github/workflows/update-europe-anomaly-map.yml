@@ -60,7 +60,7 @@ jobs:
 
   build:
     # Targeted pushes launch only the explicitly selected historical stage.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-a]') || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]'))))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-a]') || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]') || contains(github.event.head_commit.message, '[anomaly-baseline-b23-resume]'))))
     needs: self-test
     permissions:
       contents: write
@@ -116,9 +116,10 @@ jobs:
           print("Alle erwarteten Engine-Caches vorhanden:", ", ".join(sorted(stages)))
           PY
       - name: Fortsetzung Spanien und B2.3 vor Cacheverlust schützen
-        if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-baseline-es-next]')) || (github.event_name == 'workflow_dispatch' && inputs.sources == 'B2.3')
+        if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-baseline-es-next]')) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-baseline-b23-resume]')) || (github.event_name == 'workflow_dispatch' && inputs.sources == 'B2.3')
         shell: bash
         env:
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
           YEAR: ${{ steps.dates.outputs.year }}
         run: |
           set -euo pipefail
@@ -138,6 +139,14 @@ jobs:
           if not (src.engine_cache_path(ctx, "aemet_es").is_file() or aemet.progress_path(ctx.adapters_dir, ctx.cutoff).is_file()):
               raise SystemExit("Spain progress missing; refusing to restart from zero.")
           print("13 completed engines and Spain progress present.")
+          if '[anomaly-baseline-b23-resume]' in os.environ.get('HEAD_MESSAGE', ''):
+              import update_arso_slovenia_station_cache as arso
+              prior = [spec.key for spec in src.SPECS if spec.stage in ('A','B1','B2.1','B2.2','B2.3') and spec.key != 'arso_si']
+              if len(prior) != 17 or any(not src.load_engine_cache(ctx, key) for key in prior):
+                  raise SystemExit('17 completed engines missing; refusing to resume')
+              if not arso.valid_baseline(arso.baseline_path(ctx.adapters_dir, ctx.cutoff), ctx.cutoff):
+                  raise SystemExit('Completed ARSO baseline missing; refusing to rebuild')
+              print('17 engines and completed ARSO native baseline verified.')
           PY
       - name: Gewählte historische und aktuelle Daten abrufen
         id: generate
@@ -146,7 +155,7 @@ jobs:
         env:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
           FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
-          SOURCES: ${{ inputs.sources || (contains(github.event.head_commit.message, '[anomaly-baseline-es-next]') && 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') && 'B2.2' || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') && 'B2.1' || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') && 'B1' || 'A') }}
+          SOURCES: ${{ inputs.sources || (contains(github.event.head_commit.message, '[anomaly-baseline-b23-resume]') && 'B2.3' || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]') && 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') && 'B2.2' || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') && 'B2.1' || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') && 'B1' || 'A') }}
           BASELINE_ONLY: ${{ github.event_name == 'push' || inputs.baseline_only }}
           FORCE_BASELINE: ${{ inputs.force_baseline }}
           RUNTIME_MINUTES: ${{ (inputs.sources == 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]')) && '180' || '45' }}
