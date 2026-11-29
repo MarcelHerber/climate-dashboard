@@ -3,6 +3,11 @@ name: Simulate Europe anomaly year change
 # Probe-Jahreswechsel im Dezember: der erste Lauf des neuen Jahres mit echten Quellen und einer Kopie des Caches.
 # Nur lesen: kein Cache wird gesichert, nichts wird committet oder veröffentlicht.
 on:
+  push:
+    branches: [anomaly-year-rollover-review]
+    paths:
+      - '.github/workflows/simulate-europe-anomaly-year-change.yml'
+      - 'scripts/simulate_europe_anomaly_year_change.py'
   workflow_dispatch:
     inputs:
       sources:
@@ -60,8 +65,8 @@ jobs:
         env:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
           FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
-          SOURCES: ${{ inputs.sources }}
-          SIM_DATE: ${{ inputs.sim_date }}
+          SOURCES: ${{ inputs.sources || 'A,B1,B2.1,B2.2,B2.3' }}
+          SIM_DATE: ${{ inputs.sim_date || '' }}
         run: |
           set -euo pipefail
           args=(--cache-dir .cache/europe-anomaly --sources "$SOURCES" --workers 6 --max-runtime-minutes 45 --report "$RUNNER_TEMP/year_change_simulation.json")
