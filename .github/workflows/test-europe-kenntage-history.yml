@@ -1,0 +1,59 @@
+name: Europa-Kenntage Historie · Offline- und Cache-Prüfung
+on:
+  push:
+    branches: [kenntage-history-review]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Offline-Prüfungen
+        run: |
+          set -euo pipefail
+          node --check europa_kenntage.js
+          node tests/test_europa_kenntage.cjs
+          python scripts/test_europe_kenntage_history.py
+          python -m py_compile scripts/europe_anomaly_sources.py scripts/update_europe_anomaly_map.py
+          python scripts/update_europe_anomaly_map.py --self-test
+      - name: Historischen Originalcache nur lesen
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/europe-anomaly
+          key: kenntage-validation-${{ github.run_id }}
+          restore-keys: |
+            europe-anomaly-v1-
+          fail-on-cache-miss: true
+      - name: Echte Jahreszahlen aus dem vorhandenen Export prüfen
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          import europe_anomaly_sources as src
+          import europe_kenntage_history as k
+          root=Path("europe_anomaly")
+          old=json.loads((root/"index.json").read_text())
+          ctx=src.Ctx(year=old["year"],cache_dir=Path(".cache/europe-anomaly"))
+          result=k.write_export(root,ctx)
+          print(json.dumps(result,ensure_ascii=False,indent=2))
+          Path("kenntage-validation.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
+          if any(v["available"] == 0 for v in result["coverage"].values()):
+              raise SystemExit("Mindestens eine aktive Quelle hat keine historische Reihe")
+          if result["historical_stations"] < old["station_count"] * .8:
+              raise SystemExit("Weniger als 80 Prozent der aktuell exportierten Stationen haben Historie")
+          PY
+      - name: Prüfbericht sichern
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: kenntage-validation
+          path: kenntage-validation.json
+          if-no-files-found: warn

@@ -134,6 +134,8 @@ def main(argv=None) -> int:
     output_dir = Path(args.output)
     index = emap.write_map(output_dir, results, args.year)
     emap.validate_output(output_dir)
+    import europe_kenntage_history as kenntage
+    kenntage.try_export(output_dir, ctx)
     if args.strict and len(ok) != len(chosen_results):
         print("STRICT: mindestens eine ausgewählte Quelle ist nicht ok.", file=sys.stderr)
         return 1

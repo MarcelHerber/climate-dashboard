@@ -1907,6 +1907,12 @@ def close_year(ctx: Ctx, spec: Spec) -> Optional[str]:
         "coverage": coverage, "day_counts": counts,
         "fetch_error": None if fetch_error is None else f"{type(fetch_error).__name__}: {fetch_error}",
         "closed_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")})
+    # The optional annual count cache must be written before the daily year store is dropped.
+    try:
+        import europe_kenntage_history as kenntage
+        kenntage.append_closed_year(ctx, key, year, days, provisional)
+    except Exception as exc:
+        ctx.log(f"{spec.label}: Kenntage-Jahresabschluss nicht gespeichert ({exc}).")
     if not provisional:
         prune_engine_caches(ctx, key, keep_from=year - 1)
         drop_year_stores(ctx, key, through=year)
@@ -1953,6 +1959,12 @@ def run_sources(ctx: Ctx, specs: List[Spec]) -> List[SourceResult]:
                 ctx.log(f"{spec.label}: {res.status.upper()} – {res.message}")
             finally:
                 uninstall_hooks()
+            if res.status == "ok" and ctx.baseline_only:
+                try:
+                    import europe_kenntage_history as kenntage
+                    kenntage.load_history(ctx, spec.key, ctx.cutoff)
+                except Exception as exc:
+                    ctx.log(f"{spec.label}: Kenntage-Historie nicht berechnet ({exc}).")
             if res.status == "ok" and res.current and not ctx.baseline_only:
                 try:                                                  # Jahresvorrat für den nächsten Jahreswechsel
                     update_year_store(ctx, spec.key, ctx.year, res.current)
