@@ -26,7 +26,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 from array import array
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Iterable, Optional, Tuple
 
 ENGINE_VERSION = 1
 
@@ -335,6 +335,72 @@ def finalize_block(b: dict) -> Optional[dict]:
 def finalize_eng(eng: dict) -> Optional[dict]:
     """Rohstand -> kompakter Endstand (ohne Summen/Masken). Leere Elemente werden None."""
     out = {el: finalize_block(eng[el]) if eng.get(el) is not None else None for el in ELEMENTS}
+    return out if any(v is not None for v in out.values()) else None
+
+
+# --------------------------------------------------------------------------- Jahresabschluss am Endstand
+def _empty_final_block(with_records: bool) -> dict:
+    out = {"fin": True, "ok": [array("B", [0]) * 366 for _ in REFERENCES],
+           "nrm": [array("h", [NA]) * 366 for _ in REFERENCES], "n": array("H", [0]) * 366}
+    if with_records:
+        out["hi"], out["lo"] = _rec(), _rec()
+    return out
+
+
+def last_record_year(final: Optional[dict]) -> int:
+    """Jüngstes Jahr, das in den Rekordtabellen eines Endstands vorkommt (0 ohne Rekorde)."""
+    best = 0
+    for el in ("TMAX", "TMIN"):
+        b = (final or {}).get(el)
+        if b and "hi" in b:
+            best = max(best, max(b["hi"][1]) // 10000, max(b["lo"][1]) // 10000)
+    return best
+
+
+def append_year(final: Optional[dict], year: int, days: Iterable[Tuple[int, int, Optional[int], Optional[int]]]) -> Optional[dict]:
+    """Ein abgeschlossenes Jahr nach der letzten Referenzperiode (> YEAR1) an einen Endstand anhängen.
+
+    Exakt gleichwertig zu einem Neuaufbau mit diesem Jahr: Jahre nach YEAR1 fließen in keine Referenz ein
+    (Summen, Anzahlen und Jahresmasken bleiben unverändert), sondern nur in die Zahl der Messjahre je Kalendertag
+    und in die Rekordtabellen. Beides ist im Endstand roh enthalten. days = (Monat, Tag, tx, tn) in Zehntelgrad,
+    jeder Tag höchstens einmal. Das Jahr darf im Endstand noch nicht enthalten sein (Aufrufer prüft den Stichtag).
+    """
+    if year <= YEAR1:
+        raise ValueError(f"Jahr {year} liegt in einer Referenzperiode; nur Jahre nach {YEAR1} lassen sich anhängen.")
+    out = dict(final) if final else {el: None for el in ELEMENTS}
+    copied = set()                                    # der übergebene Endstand bleibt unverändert
+
+    def block(el: str) -> dict:
+        b = out.get(el)
+        if b is None:
+            b = out[el] = _empty_final_block(el != "TMEAN")
+        elif el not in copied:
+            b = out[el] = dict(b, n=array("H", b["n"]))
+            if "hi" in b:
+                b["hi"] = [array(r.typecode, r) for r in b["hi"]]
+                b["lo"] = [array(r.typecode, r) for r in b["lo"]]
+        copied.add(el)
+        return b
+
+    seen = set()
+    for month, day, tx, tn in days:
+        if tx is None and tn is None:
+            continue
+        pos = _POS_TABLE[month * 32 + day] if 1 <= month <= 12 and 1 <= day <= 31 else -1
+        if pos < 0 or pos in seen:
+            if pos >= 0:
+                raise ValueError(f"Tag {year}-{month:02d}-{day:02d} doppelt gemeldet.")
+            continue
+        seen.add(pos)
+        d = year * 10000 + month * 100 + day
+        for el, v in (("TMAX", tx), ("TMIN", tn), ("TMEAN", None if tx is None or tn is None else tx + tn)):
+            if v is None:
+                continue
+            b = block(el)
+            b["n"][pos] += 1
+            if "hi" in b:
+                _upd_hi(b["hi"], pos, v, d)
+                _upd_lo(b["lo"], pos, v, d)
     return out if any(v is not None for v in out.values()) else None
 
 

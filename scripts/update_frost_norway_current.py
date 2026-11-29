@@ -158,13 +158,14 @@ def build_current(client_id: str, cache_dir: Path, year: int) -> Path:
     historical = load_pickle_gzip(hist_path)
     today = date.today()
 
-    if year != today.year:
-        raise RuntimeError(f"Current-Workflow erwartet {today.year}, angefordert wurde {year}.")
+    if year > today.year:
+        raise RuntimeError(f"Jahr {year} liegt in der Zukunft (heute {today.isoformat()}).")
 
     start = date(year, 1, 1)
     # Frost intervals are end-exclusive; tomorrow includes today's reference date
-    # if the daily aggregate is already available.
-    end_exclusive = today + timedelta(days=1)
+    # if the daily aggregate is already available. A closed past year (year change in the
+    # anomaly monitor) ends on 31 December.
+    end_exclusive = (today if year == today.year else date(year, 12, 31)) + timedelta(days=1)
 
     inventory = fetch_current_inventory(client_id, year, end_exclusive)
     rows = fetch_current_rows(client_id, list(inventory), start, end_exclusive)

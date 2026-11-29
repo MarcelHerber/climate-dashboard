@@ -35,7 +35,7 @@ import sys
 import threading
 import time
 import zipfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
@@ -655,31 +655,48 @@ def _load_pickle(path: Path) -> Any:
         return pickle.load(handle)
 
 
-def engine_cache_path(ctx: Ctx, key: str) -> Path:
-    return ctx.engines_dir / f"{key}_through_{ctx.cutoff}_e{E.ENGINE_VERSION}_h{HOOK_VERSION}.pkl.gz"
+def engine_cache_path(ctx: Ctx, key: str, cutoff: Optional[int] = None) -> Path:
+    cutoff = ctx.cutoff if cutoff is None else cutoff
+    return ctx.engines_dir / f"{key}_through_{cutoff}_e{E.ENGINE_VERSION}_h{HOOK_VERSION}.pkl.gz"
 
 
-def load_engine_cache(ctx: Ctx, key: str) -> Optional[dict]:
-    path = engine_cache_path(ctx, key)
-    if not path.exists() or ctx.forced(key):
+def read_engine_cache(ctx: Ctx, key: str, cutoff: int) -> Optional[dict]:
+    """Engine-Cache eines bestimmten Stichtags, ohne --force-baseline zu beachten (für den Jahresabschluss)."""
+    path = engine_cache_path(ctx, key, cutoff)
+    if not path.exists():
         return None
     try:
         payload = _load_pickle(path)
     except Exception as exc:
-        ctx.log(f"{key}: Engine-Cache unlesbar ({exc}); wird neu aufgebaut.")
+        ctx.log(f"{key}: Engine-Cache {path.name} unlesbar ({exc}).")
         return None
     if (payload.get("engine_version") != E.ENGINE_VERSION or payload.get("hook_version") != HOOK_VERSION
-            or payload.get("cutoff_year") != ctx.cutoff or not payload.get("engines")):
+            or payload.get("cutoff_year") != cutoff or not payload.get("engines")):
         return None
     return payload
 
 
-def save_engine_cache(ctx: Ctx, key: str, engines: dict, stations: dict, notes: List[str]) -> None:
-    _atomic_pickle(engine_cache_path(ctx, key), {
+def load_engine_cache(ctx: Ctx, key: str) -> Optional[dict]:
+    if ctx.forced(key):
+        return None
+    return read_engine_cache(ctx, key, ctx.cutoff)
+
+
+def building_marker_path(ctx: Ctx, key: str, cutoff: int) -> Path:
+    return ctx.engines_dir / f"{key}_building_through_{cutoff}.json"
+
+
+def save_engine_cache(ctx: Ctx, key: str, engines: dict, stations: dict, notes: List[str],
+                      closing: Optional[dict] = None) -> None:
+    payload = {
         "engine_version": E.ENGINE_VERSION, "hook_version": HOOK_VERSION, "cutoff_year": ctx.cutoff,
         "created_at": dt.datetime.now(dt.timezone.utc).isoformat(), "engines": engines,
         "stations": stations, "notes": notes,
-    })
+    }
+    if closing:
+        payload["closing"] = closing
+    _atomic_pickle(engine_cache_path(ctx, key), payload)
+    building_marker_path(ctx, key, ctx.cutoff).unlink(missing_ok=True)
 
 
 def _check_capture(label: str, with_records: int, with_series: int) -> None:
@@ -1414,10 +1431,137 @@ def select_specs(selection: Optional[Iterable[str]], handover: Iterable[str] = (
 
 def classify_error(exc: BaseException) -> str:
     text = str(exc).lower()
+    if isinstance(exc, YearCloseFailed):
+        return "failed"
     if (isinstance(exc, BaselineIncomplete) or "unvollständig" in text or "setzt fort" in text
             or "laufzeitgrenze" in text or "zwischenstand gespeichert" in text):
         return "building"
     return "failed"
+
+
+# =========================================================================== Jahreswechsel ohne Neuberechnung
+# Alle Referenzperioden enden 2020. Ein späteres Jahr verändert im Engine-Stand nur die Zahl der Messjahre je Kalendertag
+# und die Rekordtabellen; beides liegt im Endstand roh vor. Deshalb entsteht der Stand "bis Y" exakt aus dem Stand
+# "bis Y-1" plus den Tageswerten von Y (E.append_year). Die Tageswerte von Y liefert der unveränderte Quellenlauf
+# mit ctx.year = Y; er nutzt den vorhandenen Engine-Cache bis Y-1 und lädt keine Historie neu.
+CLOSE_GRACE_DAYS = 31        # danach wird ein Jahr auch ohne Werte bis zum 31.12. endgültig abgeschlossen
+
+
+class YearCloseFailed(RuntimeError):
+    """Jahresabschluss aus dem Vorjahres-Cache gescheitert; kein automatischer Neuaufbau (nur mit --force-baseline)."""
+
+
+def _today() -> dt.date:
+    return dt.datetime.now(dt.timezone.utc).date()
+
+
+def _year_days(current: Dict[str, dict], year: int) -> Tuple[Dict[str, List[tuple]], int]:
+    """SourceResult.current -> {sid: [(Monat, Tag, tx, tn)]} nur für ``year``, dazu der jüngste Datumsstempel."""
+    out: Dict[str, List[tuple]] = {}
+    latest = 0
+    for sid, cur in current.items():
+        by_day: Dict[int, list] = {}
+        for idx, el in enumerate(("TMAX", "TMIN")):
+            for _mmdd, (value, stamp) in cur.get(el, {}).items():
+                if stamp // 10000 != year or value is None:
+                    continue
+                by_day.setdefault(stamp, [None, None])[idx] = value
+                latest = max(latest, stamp)
+        if by_day:
+            out[sid] = [((s // 100) % 100, s % 100, v[0], v[1]) for s, v in sorted(by_day.items())]
+    return out, latest
+
+
+def prune_engine_caches(ctx: Ctx, key: str, keep_from: int) -> None:
+    """Engine-Caches dieser Quelle mit Stichtag vor ``keep_from`` löschen (aktueller und Vorjahresstand bleiben)."""
+    pattern = re.compile(rf"^{re.escape(key)}_through_(\d{{4}})_e{E.ENGINE_VERSION}_h{HOOK_VERSION}\.pkl\.gz$")
+    for path in ctx.engines_dir.glob(f"{key}_through_*.pkl.gz"):
+        m = pattern.match(path.name)
+        if m and int(m.group(1)) < keep_from:
+            path.unlink(missing_ok=True)
+
+
+def close_year(ctx: Ctx, spec: Spec) -> Optional[str]:
+    """Engine-Cache bis ctx.cutoff aus dem Stand bis ctx.cutoff-1 und dem abgeschlossenen Jahr ctx.cutoff bilden.
+
+    Rückgabe: Hinweis für den Index oder None (nichts zu tun: Stand vorhanden, erzwungener Neuaufbau, kein Vorjahresstand).
+    Solange die Quelle den 31.12. noch nicht geliefert hat (und die Frist läuft), wird der Abschluss als vorläufig
+    gespeichert und in jedem Lauf aus dem Vorjahresstand neu gebildet. Ein im Vorjahr unterbrochener Baseline-Aufbau
+    wird zuerst für das Vorjahr fortgesetzt, statt für das neue Jahr von vorn zu beginnen.
+    """
+    key, year = spec.key, ctx.cutoff
+    if spec.run is None or ctx.forced(key):
+        return None
+    existing = read_engine_cache(ctx, key, year)
+    if existing is not None and not (existing.get("closing") or {}).get("provisional"):
+        return None
+    prev_ctx = replace(ctx, year=year, baseline_only=False, force=frozenset(), shadow=[], stage_c_report=None)
+    prev = read_engine_cache(ctx, key, year - 1)
+    if prev is None:
+        if existing is not None or not building_marker_path(ctx, key, year - 1).exists():
+            return None
+        ctx.log(f"{spec.label}: Jahreswechsel – setze den unterbrochenen Aufbau bis {year - 1} fort.")
+        res_b = SourceResult(spec.key, spec.label, spec.stage, spec.countries)
+        try:
+            spec.run(replace(prev_ctx, baseline_only=True), res_b)
+        except Exception as exc:
+            if classify_error(exc) == "building":
+                raise BaselineIncomplete(f"Baseline bis {year - 1} im Aufbau ({exc}); danach folgt der Abschluss {year}.") from exc
+            raise YearCloseFailed(f"Fortsetzung des Aufbaus bis {year - 1} gescheitert: {type(exc).__name__}: {exc}") from exc
+        finally:
+            uninstall_hooks()
+        prev = read_engine_cache(ctx, key, year - 1)
+        if prev is None:
+            raise BaselineIncomplete(f"Baseline bis {year - 1} noch nicht vollständig; danach folgt der Abschluss {year}.")
+
+    ctx.log(f"{spec.label}: Jahreswechsel – hänge {year} an den Engine-Stand bis {year - 1} an.")
+    res_c = SourceResult(spec.key, spec.label, spec.stage, spec.countries)
+    try:
+        res_c = spec.run(prev_ctx, res_c)
+    except Exception as exc:
+        raise YearCloseFailed(f"Abruf des Jahres {year} gescheitert: {type(exc).__name__}: {exc}") from exc
+    finally:
+        uninstall_hooks()
+    engines = prev["engines"]
+    already = [sid for sid, e in engines.items() if E.last_record_year(e) >= year]
+    if already:
+        raise YearCloseFailed(f"Engine-Stand bis {year - 1} enthält schon Werte aus {year} ({len(already)} Stationen).")
+    days, latest = _year_days(res_c.current, year)
+    appended = sorted(sid for sid in days if sid in engines)
+    if not appended:
+        raise YearCloseFailed(f"Der Quellenlauf für {year} lieferte keine Tageswerte vorhandener Stationen.")
+    latest_iso = f"{latest // 10000:04d}-{latest // 100 % 100:02d}-{latest % 100:02d}"
+    complete = latest >= year * 10000 + 1231
+    deadline = dt.date(year + 1, 1, 1) + dt.timedelta(days=CLOSE_GRACE_DAYS)
+    provisional = not complete and _today() < deadline
+    day_total = sum(len(days[sid]) for sid in appended)
+    old = (existing or {}).get("closing") or {}
+    if old.get("provisional") and (latest_iso, day_total) < (old.get("latest", ""), old.get("days_appended", 0)):
+        # Neuer Abruf liefert weniger vom alten Jahr (z. B. rollierende "recent"-Dateien): der bessere Stand bleibt.
+        ctx.log(f"{spec.label}: Abruf {year} liefert weniger Daten ({latest_iso}, {day_total} Tage) als der vorläufige "
+                f"Abschluss ({old.get('latest')}, {old.get('days_appended')} Tage); dieser bleibt.")
+        if not provisional:
+            existing["closing"] = dict(old, provisional=False, finalized_at=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
+            _atomic_pickle(engine_cache_path(ctx, key), existing)
+            prune_engine_caches(ctx, key, keep_from=year - 1)
+        return next((n for n in reversed(existing.get("notes", [])) if n.startswith(f"Jahr {year} an den Engine-Stand")), None)
+    new = dict(engines)
+    for sid in appended:
+        new[sid] = E.append_year(engines[sid], year, days[sid])
+    new_only = len(days) - len(appended)
+    note = (f"Jahr {year} an den Engine-Stand bis {year - 1} angehängt ({len(appended)} Stationen, Datenstand {latest_iso}"
+            + ("" if complete else ", vorläufig bis zur Lieferung des 31.12." if provisional else ", nach Ablauf der Frist abgeschlossen")
+            + (f"; {new_only} Stationen ohne Vorgeschichte erst beim nächsten Neuaufbau" if new_only else "") + ").")
+    stations = dict(prev.get("stations", {}))
+    stations.update({sid: m for sid, m in res_c.stations.items() if sid in stations})
+    notes = [n for n in prev.get("notes", []) if not n.startswith(f"Jahr {year} an den Engine-Stand")] + [note]
+    save_engine_cache(ctx, key, new, stations, notes, closing={
+        "year": year, "from_cutoff": year - 1, "provisional": provisional, "latest": latest_iso,
+        "stations_appended": len(appended), "days_appended": day_total, "closed_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")})
+    if not provisional:
+        prune_engine_caches(ctx, key, keep_from=year - 1)
+    ctx.log(f"{spec.label}: {note}")
+    return note
 
 
 def run_sources(ctx: Ctx, specs: List[Spec]) -> List[SourceResult]:
@@ -1444,14 +1588,25 @@ def run_sources(ctx: Ctx, specs: List[Spec]) -> List[SourceResult]:
             started = time.monotonic()
             ctx.log(f"=== {spec.label} ({spec.stage}) ===")
             try:
+                close_note = close_year(ctx, spec)                     # Jahreswechsel: Vorjahresstand + abgeschlossenes Jahr
                 res = spec.run(ctx, res)
+                if close_note:
+                    res.notes = list(res.notes) + [close_note]
             except Exception as exc:                                  # bewusst breit: ein Land darf die anderen nicht stoppen
                 res.status = classify_error(exc)
                 res.message = f"{type(exc).__name__}: {exc}"
+                if isinstance(exc, YearCloseFailed):
+                    res.message += " Nächster Lauf versucht es erneut; Neuaufbau nur mit --force-baseline."
                 res.stations, res.engines, res.current = {}, {}, {}
                 ctx.log(f"{spec.label}: {res.status.upper()} – {res.message}")
             finally:
                 uninstall_hooks()
+            if res.status == "building":                              # Merker: am Jahreswechsel diesen Aufbau fortsetzen
+                marker = building_marker_path(ctx, spec.key, ctx.cutoff)
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.write_text(json.dumps({"key": spec.key, "cutoff": ctx.cutoff, "message": res.message,
+                                              "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")},
+                                             ensure_ascii=False), encoding="utf-8")
             ctx.log(f"{spec.label}: {res.status} ({time.monotonic() - started:.0f} s) {res.message}")
         if shadow:
             res.notes = ["Prüfmodus: nicht exportiert, GHCN liefert dieses Land bis zur Freigabe weiter."] + list(res.notes)

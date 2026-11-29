@@ -44,9 +44,11 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .cache/europe-anomaly
-          key: europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-preview-${{ github.run_id }}
+          key: europe-anomaly-v2-preview-${{ github.run_id }}
+          # Erst der fest geprüfte Stand (passt nur 2026), dann der jahresunabhängige v2-Cache, dann der alte v1-Cache.
           restore-keys: |
             europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-46184934336-2
+            europe-anomaly-v2-
             europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-
           fail-on-cache-miss: true
       - name: Verify all thirteen historical engines and run offline tests
@@ -70,9 +72,13 @@ jobs:
           if len(specs) != 13:
               raise SystemExit("Unexpected source selection")
           for spec in specs:
-              if not src.load_engine_cache(ctx, spec.key):
+              if src.load_engine_cache(ctx, spec.key):
+                  print("Verified engine:", spec.key)
+              elif src.read_engine_cache(ctx, spec.key, ctx.cutoff - 1):
+                  # Jahreswechsel: der Lauf hängt das abgeschlossene Jahr an den Vorjahresstand an.
+                  print("Verified engine (Vorjahresstand, Jahresabschluss im Lauf):", spec.key)
+              else:
                   raise SystemExit("Missing or invalid historical engine: " + spec.key)
-              print("Verified engine:", spec.key)
           PY
       - name: Fetch current-year observations and export
         env:
@@ -99,25 +105,36 @@ jobs:
               raise SystemExit("Synthetic stations forbidden")
           old = json.loads(Path("europe_anomaly/index.json").read_text(encoding="utf-8"))
           by_key = {s["key"]: s for s in index["sources"]}
+          if index["year"] < old["year"]:
+              raise SystemExit("Export year regressed")
+          # Year change: new-year data starts sparse (MM-DD day counts, station counts, monthly sources).
+          # Missing sources are warned about instead of freezing the map in the old year.
+          year_change = index["year"] == old["year"] + 1
           required = {s["key"] for s in old["sources"] if s["status"] == "ok" and s["stations"] > 0}
           required.update(("dmi_dk", "smhi_se", "frost_no", "fmi_fi"))
           for key in sorted(required):
               source = by_key.get(key, {})
               if source.get("status") != "ok" or not source.get("stations"):
+                  if year_change:
+                      print(f"::warning::Year change {index['year']}: {key} has no new-year observations yet")
+                      continue
                   raise SystemExit("Required source missing or has no observations: " + key)
           for prev in old["sources"]:
               if prev["status"] != "ok" or not prev["stations"]:
                   continue
-              now = by_key[prev["key"]]
+              now = by_key.get(prev["key"], {})
+              if year_change and (now.get("status") != "ok" or not now.get("stations")):
+                  continue
               if (now.get("latest_date") or "") < (prev.get("latest_date") or ""):
                   raise SystemExit("Source data date regressed: " + prev["key"])
-              if now["stations"] < prev["stations"]:
+              if not year_change and now["stations"] < prev["stations"]:
                   raise SystemExit("Source station count regressed: " + prev["key"])
           if index["default_date"] < old["default_date"]:
               raise SystemExit("Default date regressed")
-          for day, count in old["day_station_counts"].items():
-              if index["day_station_counts"].get(day, 0) < count:
-                  raise SystemExit("Published daily station coverage regressed: " + day)
+          if not year_change:
+              for day, count in old["day_station_counts"].items():
+                  if index["day_station_counts"].get(day, 0) < count:
+                      raise SystemExit("Published daily station coverage regressed: " + day)
           for source in index["sources"]:
               print(source["key"], source["status"], source.get("stations"), source.get("latest_date"))
           emap.ensure_cleanable(Path("europe_anomaly"))
