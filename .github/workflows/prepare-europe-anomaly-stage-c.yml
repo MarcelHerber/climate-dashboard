@@ -1,0 +1,158 @@
+name: Prepare Europe anomaly stage C (Prüfmodus)
+
+# Stufe C (Luxemburg, Vereinigtes Königreich) im Prüfmodus: Baselines aufbauen, laufendes Jahr laden, Prüfbericht
+# erzeugen. Es wird NICHTS veröffentlicht und GHCN bleibt für LU/GB zuständig (--ghcn-handover none).
+# Eigener Cache und eigene Concurrency-Gruppe: läuft parallel zum historischen Aufbau der Stufen A-B2.3,
+# ohne dessen Cache zu lesen oder zu schreiben. Der Cache-Schlüssel ist bewusst jahresunabhängig, damit der
+# Jahreswechsel die Historie inkrementell fortschreibt statt neu zu berechnen.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/prepare-europe-anomaly-stage-c.yml'
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: "Stufe-C-Quellen: C, meteolux_lu oder metoffice_uk"
+        required: true
+        default: "C"
+        type: string
+      baseline_only:
+        description: "Nur Baselines aufbauen (true) oder auch laufendes Jahr + Prüfbericht (false)"
+        required: true
+        default: false
+        type: boolean
+      force_baseline:
+        description: "Normal leer; nur explizit neu zu berechnende Quellenschlüssel"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: europe-anomaly-stage-c
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[anomaly-stage-c-check]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Offline-Tests ohne Überspringen
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/europe_anomaly_sources.py scripts/europe_anomaly_stage_c.py scripts/update_meteolux_luxembourg_daily.py scripts/update_europe_anomaly_map.py scripts/test_europe_anomaly.py
+          python scripts/update_meteolux_luxembourg_daily.py --self-test
+          python scripts/update_metoffice_uk_midas_station_cache.py --self-test
+          python scripts/update_metoffice_uk_ecad_current.py --self-test
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "scripts")
+          import test_europe_anomaly as tests
+          tests.run_all()
+          if tests.SKIPPED or len(tests.PASSED) != len(tests.TESTS):
+              raise SystemExit("Nicht alle Anomalie-Tests wurden ausgeführt.")
+          PY
+      - name: Laufparameter
+        id: dates
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "year=$(date -u +%Y)" >> "$GITHUB_OUTPUT"
+          mkdir -p .cache/europe-anomaly-stage-c
+      - name: Stufe-C-Cache laden
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/europe-anomaly-stage-c
+          key: europe-anomaly-stage-c-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            europe-anomaly-stage-c-v1-
+      - name: Stufe C im Prüfmodus ausführen
+        id: generate
+        timeout-minutes: 320
+        shell: bash
+        env:
+          CEDA_ACCESS_TOKEN: ${{ secrets.CEDA_ACCESS_TOKEN }}
+          CEDA_USERNAME: ${{ secrets.CEDA_USERNAME }}
+          CEDA_PASSWORD: ${{ secrets.CEDA_PASSWORD }}
+          SOURCES: ${{ inputs.sources || 'C' }}
+          BASELINE_ONLY: ${{ inputs.baseline_only }}
+          FORCE_BASELINE: ${{ inputs.force_baseline }}
+          YEAR: ${{ steps.dates.outputs.year }}
+        run: |
+          set -euo pipefail
+          args=(--year "$YEAR" --sources "$SOURCES" --cache-dir .cache/europe-anomaly-stage-c --workers 8 --max-runtime-minutes 280 --output "$RUNNER_TEMP/unused" --ghcn-handover none --strict)
+          if [[ -n "$FORCE_BASELINE" ]]; then args+=(--force-baseline "$FORCE_BASELINE"); fi
+          if [[ "$BASELINE_ONLY" == "true" ]]; then args+=(--baseline-only); fi
+          python scripts/update_europe_anomaly_map.py "${args[@]}"
+      - name: Prüfbericht in die Zusammenfassung
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          set -euo pipefail
+          report=.cache/europe-anomaly-stage-c/stage_c/pruefbericht.json
+          if [[ -f "$report" ]]; then
+            python - "$report" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          r = json.load(open(sys.argv[1], encoding="utf-8"))
+          print("## Stufe C · Prüfbericht\n")
+          for s in r.get("sources", []):
+              print(f"### {s['label']} – {'bereit zur Übergabe' if s.get('ready_for_handover') else 'noch nicht bereit'}")
+              print(f"Status {s['status']}: {s['message']}\n")
+              for p in s.get("open_points", []):
+                  print(f"- offen: {p}")
+              if s.get("timeliness_warning"):
+                  print(f"- Hinweis: {s['timeliness_warning']}")
+              for p in s.get("ghcn_comparison", {}).get("pairs", []):
+                  print(f"- {p['name']} ↔ {p['ghcn']} ({p['match']}, {p['distance_km']} km): Tmax {p['tmax']}, Tmin {p['tmin']}")
+              print()
+          PY
+          else
+            echo "Kein Prüfbericht (reiner Baseline-Lauf oder Abbruch)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Prüfbericht und UK-Überlappungstest als Artefakt
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: europe-anomaly-stage-c-pruefung
+          path: |
+            .cache/europe-anomaly-stage-c/stage_c/*.json
+          if-no-files-found: ignore
+      - name: Auch unvollständige Zwischenstände sichern
+        id: save_cache
+        if: always() && !cancelled() && steps.generate.outcome != 'skipped'
+        uses: actions/cache/save@v5
+        with:
+          path: .cache/europe-anomaly-stage-c
+          key: europe-anomaly-stage-c-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Nur eigene ältere Stufe-C-Caches aufräumen
+        if: always() && !cancelled() && steps.save_cache.outcome == 'success'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIX: europe-anomaly-stage-c-v1-
+          NEW_KEY: europe-anomaly-stage-c-v1-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          caches=$(gh cache list --key "$PREFIX" --ref refs/heads/main --sort created_at --order desc --limit 100 --json id,key,ref,sizeInBytes)
+          own=$(jq -c --arg prefix "$PREFIX" '[.[] | select(.ref == "refs/heads/main" and (.key | startswith($prefix)))]' <<< "$caches")
+          if ! jq -e --arg key "$NEW_KEY" 'any(.[]; .key == $key and .sizeInBytes > 0)' <<< "$own" >/dev/null; then
+            echo "::warning::Neuer Cache nicht eindeutig nachweisbar; es wird kein Cache gelöscht."
+            exit 0
+          fi
+          obsolete=$(jq -r --arg key "$NEW_KEY" '[.[] | select(.key != $key)] | .[1:] | .[].id' <<< "$own")
+          while IFS= read -r cache_id; do
+            [[ -z "$cache_id" ]] && continue
+            [[ "$cache_id" =~ ^[0-9]+$ ]] || exit 1
+            gh cache delete "$cache_id"
+          done <<< "$obsolete"

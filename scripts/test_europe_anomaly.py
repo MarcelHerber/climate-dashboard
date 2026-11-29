@@ -21,6 +21,7 @@ import gzip
 import importlib
 import importlib.util
 import io
+import json
 import math
 import pickle
 import random
@@ -1797,6 +1798,312 @@ def test_cli() -> None:
     passed("Kommandozeile: Exit-Codes, --strict, nichts exportieren ohne Daten, --baseline-only")
 
 
+# =========================================================================== Stufe C: Luxemburg, Vereinigtes Königreich
+def meteolux_csv(series: dict) -> str:
+    lines = ["DATE,DXT (°C),DNT (°C),DRR06_06 (mm),DINS (Hours)"]
+    for d in sorted(series):
+        tx, tn = series[d]
+        f = lambda v: "" if v is None else f"{v / 10:.1f}"
+        lines.append(f"{d:%d.%m.%Y},{f(tx)},{f(tn)},0,0")
+    return "\n".join(lines) + "\n"
+
+
+def finals_equal(a: dict, b: dict) -> None:
+    """Zwei Engine-Endstände: Klimamittel aller fünf Referenzen, Messjahre und alle vier Rekordrichtungen identisch."""
+    for name in ("TMAX", "TMIN", "TMEAN"):
+        for p in range(366):
+            assert E.observed_years_at(a[name], p) == E.observed_years_at(b[name], p), (name, p)
+            for ri in range(len(E.REFERENCES)):
+                assert E.normal_hundredths(a[name], ri, p) == E.normal_hundredths(b[name], ri, p), (name, ri, p)
+            if name != "TMEAN":
+                for which in ("hi", "lo"):
+                    assert E.record_at(a[name], which, p) == E.record_at(b[name], which, p), (name, which, p)
+
+
+class Patched:
+    """Attribute für die Dauer eines Tests ersetzen und sicher zurücksetzen."""
+    def __init__(self):
+        self.saved = []
+
+    def set(self, obj, name, value):
+        self.saved.append((obj, name, getattr(obj, name)))
+        setattr(obj, name, value)
+
+    def restore(self):
+        for obj, name, value in reversed(self.saved):
+            setattr(obj, name, value)
+        self.saved.clear()
+
+
+def test_stage_c_history() -> None:
+    import europe_anomaly_stage_c as sc
+    calls = {"full": 0, "close": []}
+    ser_for = lambda y0, y1: {"S:1": (lambda s: (s, [s.add(y, 1, 1, 10 * y % 300, 0) for y in range(y0, y1 + 1)])[0])(E.Series())}
+
+    def full(target):
+        calls["full"] += 1
+        return sc.new_history(target, ser_for(1950, target), {}, {})
+
+    def close(year, hist):
+        calls["close"].append(year)
+        if year == 2028:
+            raise src.BaselineIncomplete("2028 noch nicht veröffentlicht")
+        return {"series": {"S:1": ser_for(year - 3, year)["S:1"]}, "info": {"note": "x"}}   # Vorjahre im Abschluss werden ignoriert
+
+    with tempfile.TemporaryDirectory() as tmp:
+        mk = lambda y, force=frozenset(): src.Ctx(year=y, cache_dir=Path(tmp), log=lambda m: None, force=force)
+        h = sc.ensure_history(mk(2026), "k", build_full=full, close_year=close)
+        assert calls == {"full": 1, "close": []} and h["through"] == 2025
+        h = sc.ensure_history(mk(2026), "k", build_full=full, close_year=close)            # vorhanden: nichts neu
+        assert calls["full"] == 1
+        h = sc.ensure_history(mk(2028), "k", build_full=full, close_year=close)            # zwei Jahreswechsel nachtragen
+        assert calls == {"full": 1, "close": [2026, 2027]} and h["through"] == 2027 and sorted(h["closed"]) == [2026, 2027]
+        assert sorted(h["series"]["S:1"].y) == list(range(1950, 2028))
+        assert sc.load_history(mk(2027), "k", 2026)["through"] == 2026                      # jeder Schritt gespeichert
+        try:
+            sc.ensure_history(mk(2029), "k", build_full=full, close_year=close)
+            raise AssertionError("unvollständiges Jahr darf nicht abgeschlossen werden")
+        except src.BaselineIncomplete:
+            pass
+        assert sc.load_history(mk(2029), "k", 2028) is None and calls["full"] == 1
+        sc.ensure_history(mk(2026, frozenset({"k"})), "k", build_full=full, close_year=close)
+        assert calls["full"] == 2                                                            # --force-baseline baut neu
+        far = src.Ctx(year=2026 + sc.MAX_CLOSE_YEARS + 2, cache_dir=Path(tmp) / "x", log=lambda m: None)
+        sc.save_history(far, "k", sc.new_history(2020, ser_for(1950, 2020), {}, {}))
+        sc.ensure_history(far, "k", build_full=full, close_year=close)
+        assert calls["full"] == 3                                                            # zu alter Stand: Neuaufbau
+    passed("Stufe C: Historie mit Jahresabschluss (inkrementell, gespeichert je Jahr, unvollständiges Jahr bleibt offen)")
+
+
+def test_meteolux() -> None:
+    import europe_anomaly_stage_c as sc
+    lu = importlib.import_module("update_meteolux_luxembourg_daily")
+    lu.self_test()
+    series = {d: v for d, v in synth(1947, 2026, 501, gap=0.003, half_missing=0.003).items() if d <= date(2026, 10, 31)}
+    data = {"text": meteolux_csv(series)}
+    ghcn_meta = core.StationMeta("LU000006590", 49.6167, 6.2167, 376.0, "LUXEMBOURG AIRPORT", "LU", "Luxembourg", "GHCN", "x")
+    ghcn_cur = {"LU000006590": current_from_series(series, 2026, date(2026, 11, 20))}
+    ghcn_cur["LU000006590"]["TMAX"]["11-20"] = (55, 20261120)                                 # GHCN ist aktueller
+    p = Patched()
+    p.set(lu, "download_csv", lambda: (data["text"], {"url": "https://example.invalid/lu.csv", "last_modified": "2026-11-09"}))
+    p.set(lu, "utc_today", lambda: date(2026, 11, 29))
+    p.set(sc, "fetch_ghcn_current", lambda ctx, codes: ({"LU000006590": ghcn_meta}, ghcn_cur))
+    logs: list = []
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = src.SPEC_BY_KEY["meteolux_lu"]
+            ctx = src.Ctx(year=2026, cache_dir=Path(tmp), log=logs.append)
+            results = src.run_sources(ctx, [spec])
+            assert "meteolux_lu" not in {r.key for r in results}                              # Prüfmodus: weder Quelle noch "fehlt"
+            assert all(r.key != "meteolux_lu" for r in results) and len(ctx.shadow) == 1
+            res = ctx.shadow[0]
+            assert res.status == "ok", res.message
+            sid = "METEOLUX:06590"
+            assert set(res.stations) == {sid} and res.stations[sid].country_code == "LU"
+            check_engine_against_series(res.engines[sid], upto(series, 2025), step=17)
+            for ri in range(len(E.REFERENCES)):
+                check_engine_against_series(res.engines[sid], upto(series, 2025), ri, step=61)
+            assert res.current[sid] == current_from_series(series, 2026, date(2026, 12, 31))
+            rep = ctx.stage_c_report["sources"][0]
+            pair = rep["ghcn_comparison"]["pairs"][0]
+            assert pair["ghcn"] == "LU000006590" and pair["match"] == "WMO" and pair["distance_km"] > 2.0
+            assert pair["tmax"]["share_within_0_1"] == 1.0 and pair["tmax"]["only_ghcn"] == 1
+            assert rep["ready_for_handover"] and "2026-10-31" in rep["timeliness_warning"]
+            # Freigabe: Quelle wird exportiert, GHCN gibt LU ab
+            live = src.Ctx(year=2026, cache_dir=Path(tmp), log=lambda m: None, ghcn_handover=frozenset({"LU"}))
+            assert "meteolux_lu" in [s.key for s in src.select_specs(None, live.ghcn_handover)]
+            assert "metoffice_uk" not in [s.key for s in src.select_specs(None, live.ghcn_handover)]
+            out = src.run_sources(live, [spec])
+            assert {r.key: r.status for r in out}["meteolux_lu"] == "ok" and not live.shadow
+            assert "metoffice_uk" not in {r.key for r in out}                                 # UK bleibt im Prüfmodus (nicht ausgewählt)
+            allg = {"A": ghcn_meta, "B": core.StationMeta("UK000003772", 51.5, -0.4, 25.0, "HEATHROW", "UK", "UK", "GHCN", "x")}
+            assert set(src.ghcn_rest_stations(allg, {"LU"})) == {"B"} and set(src.ghcn_rest_stations(allg)) == {"A", "B"}
+            assert "An nationale Quellen übergeben: LU" in src.ghcn_rest_note({"LU"})
+            assert "GB, LU, PT, RO" in src.ghcn_rest_note(())
+            # Jahreswechsel: 2026 erst abschließen, wenn der 31.12. veröffentlicht ist
+            p.set(lu, "utc_today", lambda: date(2027, 2, 10))
+            y27 = src.Ctx(year=2027, cache_dir=Path(tmp), log=logs.append, ghcn_handover=frozenset({"LU"}))
+            assert {r.key: r for r in src.run_sources(y27, [spec])}["meteolux_lu"].status == "building"
+            more = synth(2026, 2027, 502, gap=0.0, half_missing=0.0)
+            series.update({d: v for d, v in more.items() if date(2026, 11, 1) <= d <= date(2027, 1, 31)})
+            data["text"] = meteolux_csv(series)
+            logs.clear()
+            res27 = {r.key: r for r in src.run_sources(y27, [spec])}["meteolux_lu"]
+            assert res27.status == "ok", res27.message
+            assert any("Jahreswechsel" in m and "bis 2025" in m for m in logs)              # kein Neuaufbau, nur 2026 angehängt
+            finals_equal(res27.engines[sid], src_finalize(upto(series, 2026)))
+            assert set(res27.current[sid]["TMAX"]) == {d.strftime("%m-%d") for d in series if d.year == 2027 and series[d][0] is not None}
+    finally:
+        p.restore()
+    passed("Stufe C · MeteoLux: Prüfmodus ohne Export, GHCN-Vergleich, Freigabe, 5 Referenzen, Jahreswechsel inkrementell")
+
+
+def test_uk_overlap() -> None:
+    import europe_anomaly_stage_c as sc
+    s = synth(2025, 2025, 601, gap=0.0, half_missing=0.0)
+    mk = lambda f: (lambda ser: ([ser.add(d.year, d.month, d.day, *f(d, v)) for d, v in s.items()], ser)[1])(E.Series())
+    midas = mk(lambda d, v: v)
+    same = sc.overlap_check(midas, mk(lambda d, v: v), 2025)
+    assert same["accepted"] and same["tmax"]["share_within_0_1"] == 1.0 and same["tmax"]["best_lag"] == 0
+    shifted = E.Series()
+    for d, (tx, tn) in s.items():
+        e = d + dt.timedelta(days=1)
+        if e.year == 2025:
+            shifted.add(e.year, e.month, e.day, tx, tn)
+    lag = sc.overlap_check(midas, shifted, 2025)
+    assert not lag["accepted"] and lag["tmax"]["best_lag"] == 1 and any("Versatz" in r for r in lag["reasons"])
+    noisy = sc.overlap_check(midas, mk(lambda d, v: (v[0] + (3 if d.day % 4 == 0 else 0), v[1])), 2025)
+    assert not noisy["accepted"] and any("innerhalb" in r for r in noisy["reasons"])
+    short = E.Series()
+    for d, (tx, tn) in s.items():
+        if d.month <= 3:
+            short.add(d.year, d.month, d.day, tx, tn)
+    few = sc.overlap_check(midas, short, 2025)
+    assert not few["accepted"] and any("gemeinsame Tage" in r for r in few["reasons"])
+    assert not sc.overlap_check(midas, None, 2025)["accepted"]
+    passed("Stufe C · UK-Überlappungstest: gleich -> angenommen; Datumsversatz, Abweichungen, zu kurze Überlappung -> abgelehnt")
+
+
+def test_metoffice_uk() -> None:
+    import europe_anomaly_stage_c as sc
+    if not allsrc_or_none():
+        return skipped("Stufe C · UK", "update_europe_station_records_all_sources fehlt")
+    hist = importlib.import_module("update_metoffice_uk_midas_station_cache")
+    ecad = importlib.import_module("update_metoffice_uk_ecad_current")
+    probe = importlib.import_module("test_ecad_uk_2026")
+    keys = ("00001_heathrow", "00002_shiftville")
+    hist_series = {k: synth(1951, 2025, 700 + i, gap=0.01) for i, k in enumerate(keys)}
+    ecad_series = {k: synth(2025, 2027, 710 + i, gap=0.0, half_missing=0.0) for i, k in enumerate(keys)}
+    ecad_series[keys[0]].update({d: v for d, v in hist_series[keys[0]].items() if d.year == 2025})   # Station 1: identisch zu MIDAS
+    ecad_series[keys[1]].update({d + dt.timedelta(days=1): v for d, v in hist_series[keys[1]].items()
+                                 if d.year == 2025 and (d + dt.timedelta(days=1)).year == 2025})    # Station 2: ein Tag Versatz
+    state = {"midas_builds": 0, "allow_midas": True, "last_date": {}}
+
+    def fake_build_baseline(cache_dir, cutoff_year, *, force, workers, max_runtime_minutes):
+        assert state["allow_midas"], "MIDAS darf beim Jahreswechsel nicht neu gebaut werden"
+        state["midas_builds"] += 1
+        records, details = {}, {}
+        for i, k in enumerate(keys):
+            rec = hist.empty_record()
+            for d, (tx, tn) in sorted(hist_series[k].items()):
+                if d.year <= cutoff_year:
+                    hist.consume_day(rec, d, None if tn is None else tn / 10, None if tx is None else tx / 10, ["TEST"])
+            records[k] = rec
+            details[k] = {"name": k.split("_", 1)[1].title(), "dataset_metadata": {
+                "station_latitude": str(51.5 + i), "station_longitude": str(-0.4 - i), "station_elevation": "25"}}
+        path = hist.baseline_path(cache_dir, cutoff_year)
+        hist.atomic_pickle_gzip(path, {"format_version": hist.FORMAT_VERSION, "cutoff_year": cutoff_year, "complete": True,
+                                       "records": records, "station_details": details, "dataset_version": hist.DATASET_VERSION})
+        return path
+
+    def fake_build_current(cache_dir):
+        year = ecad.YEAR
+        assert Path(probe.MIDAS_CACHE).exists() and probe.YEAR_START == year * 10000 + 101
+        last = state["last_date"].get(year, f"{year}-12-31")
+        records, details = {}, {}
+        for i, k in enumerate(keys):
+            rec = hist.empty_record()
+            for d, (tx, tn) in sorted(ecad_series[k].items()):
+                if d.year == year and d.isoformat() <= last:
+                    hist.consume_day(rec, d, None if tn is None else tn / 10, None if tx is None else tx / 10, ["ECAD"])
+            records[k] = rec
+            details[k] = {"eca_staid": 100 + i, "crosswalk": {"matched": True, "method": "COORD_STRICT", "distance_km": 0.1}}
+        out = Path(cache_dir) / ecad.OUTPUT_NAME
+        ecad.atomic_pickle_gzip(out, {"complete": True, "year": year, "records": records, "station_details": details,
+                                      "last_date": last})
+        return out
+
+    heathrow = core.StationMeta("UK000003772", 51.5, -0.4, 25.0, "HEATHROW", "UK", "UK", "GHCN", "x")
+    p = Patched()
+    p.set(hist, "build_baseline", fake_build_baseline)
+    p.set(ecad, "build_current", fake_build_current)
+    p.set(hist, "DATASET_VERSION", "202607")
+    p.set(sc, "fetch_ghcn_current", lambda ctx, codes: ({"UK000003772": heathrow},
+                                                        {"UK000003772": current_from_series(ecad_series[keys[0]], ctx.year, date(ctx.year, 12, 31))}))
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = src.SPEC_BY_KEY["metoffice_uk"]
+            ctx = src.Ctx(year=2026, cache_dir=Path(tmp), log=lambda m: None)
+            src.run_sources(ctx, [spec])
+            res = ctx.shadow[0]
+            assert res.status == "ok", res.message
+            s1, s2 = (f"MIDAS:{k}" for k in keys)
+            assert set(res.engines) == {s1, s2} and set(res.current) == {s1}                 # Station 2 ohne bestandenen Test
+            assert res.stations[s1].country_code == "UK" and res.stations[s1].elev == 25.0
+            check_engine_against_series(res.engines[s1], hist_series[keys[0]], step=37)
+            assert res.current[s1] == current_from_series(ecad_series[keys[0]], 2026, date(2026, 12, 31))
+            val = json.loads(sc.uk_validation_path(ctx, 2025).read_text(encoding="utf-8"))
+            assert val["accepted"] == [keys[0]] and val["stations"][keys[1]]["tmax"]["best_lag"] == 1
+            assert ecad.YEAR == 2026 and str(probe.MIDAS_CACHE).endswith("through_2025_v1.pkl.gz")  # Konstanten zurückgesetzt
+            assert any("1 ohne bestandenen Test" in n for n in res.notes)
+            pair = ctx.stage_c_report["sources"][0]["ghcn_comparison"]["pairs"][0]
+            assert pair["ghcn"] == "UK000003772" and pair["match"] == "Entfernung" and pair["tmax"]["share_within_0_1"] == 1.0
+            # Jahreswechsel 2027: MIDAS bleibt bei 2025, 2026 kommt als Abschlussjahr aus ECA&D (nur geprüfte Station)
+            state["allow_midas"] = False
+            state["last_date"][2026] = "2026-12-20"
+            y27 = src.Ctx(year=2027, cache_dir=Path(tmp), log=lambda m: None)
+            src.run_sources(y27, [spec])
+            assert y27.shadow[0].status == "building", y27.shadow[0].message
+            del state["last_date"][2026]
+            src.run_sources(y27, [spec])
+            r27 = y27.shadow[0]
+            assert r27.status == "ok", r27.message
+            assert state["midas_builds"] == 1                                                # MIDAS nur einmal gebaut
+            expect = dict(hist_series[keys[0]])
+            expect.update({d: v for d, v in ecad_series[keys[0]].items() if d.year == 2026})
+            finals_equal(r27.engines[s1], src_finalize(expect))
+            check_engine_against_series(r27.engines[s2], hist_series[keys[1]], step=73)    # ungeprüfte Station: keine ECA&D-Jahre
+            assert set(r27.current) == {s1} and all(v[1] // 10000 == 2027 for v in r27.current[s1]["TMAX"].values())
+            assert any("2026: Jahr aus ECA&D" in n for n in r27.notes)
+    finally:
+        p.restore()
+        src.uninstall_hooks()
+    passed("Stufe C · UK: MIDAS-Historie + ECA&D nur nach Überlappungstest, Konstanten zurückgesetzt, Jahreswechsel ohne MIDAS-Neuaufbau")
+
+
+def test_stage_c_cli() -> None:
+    import europe_anomaly_stage_c as sc
+    import update_europe_anomaly_map as cli
+    lu = importlib.import_module("update_meteolux_luxembourg_daily")
+    series = {d: v for d, v in synth(1960, 2026, 801, gap=0.0, half_missing=0.0).items() if d <= date(2026, 10, 31)}
+    ghcn_meta = core.StationMeta("LU000006590", 49.6167, 6.2167, 376.0, "LUXEMBOURG AIRPORT", "LU", "Luxembourg", "GHCN", "x")
+    p = Patched()
+    p.set(lu, "download_csv", lambda: (meteolux_csv(series), {"url": "https://example.invalid/lu.csv", "last_modified": "2026-11-09"}))
+    p.set(lu, "utc_today", lambda: date(2026, 11, 29))
+    p.set(sc, "fetch_ghcn_current", lambda ctx, codes: ({"LU000006590": ghcn_meta},
+                                                        {"LU000006590": current_from_series(series, 2026, date(2026, 12, 31))}))
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = ["--year", "2026", "--cache-dir", str(Path(tmp) / "c"), "--sources", "meteolux_lu"]
+            assert cli.main(base + ["--output", str(Path(tmp) / "m1"), "--ghcn-handover", "none"]) == 0
+            assert not (Path(tmp) / "m1").exists()                                           # reiner Prüflauf: kein Export
+            report = json.loads((Path(tmp) / "c" / "stage_c" / "pruefbericht.json").read_text(encoding="utf-8"))
+            assert report["sources"][0]["key"] == "meteolux_lu" and report["sources"][0]["ready_for_handover"]
+            assert cli.main(base + ["--output", str(Path(tmp) / "m2"), "--ghcn-handover", "LU"]) == 0
+            idx = json.loads((Path(tmp) / "m2" / "index.json").read_text(encoding="utf-8"))
+            by = {s["key"]: s for s in idx["sources"]}
+            assert by["meteolux_lu"]["status"] == "ok" and by["meteolux_lu"]["stations"] == 1
+            assert "metoffice_uk" not in by and "metoffice_uk" not in {m["source"] for m in idx["missing"]}
+            try:
+                cli.main(base + ["--output", str(Path(tmp) / "m3"), "--ghcn-handover", "XX"])
+                raise AssertionError("unbekannter Code muss abgelehnt werden")
+            except SystemExit:
+                pass
+            hf = Path(tmp) / "h.json"
+            hf.write_text(json.dumps({"countries": {"LU": {"source": "meteolux_lu"}}}), encoding="utf-8")
+            assert sc.load_handover(hf) == frozenset({"LU"})
+            hf.write_text(json.dumps({"countries": {"LU": {"source": "metoffice_uk"}}}), encoding="utf-8")
+            try:
+                sc.load_handover(hf)
+                raise AssertionError("falsche Quelle muss abgelehnt werden")
+            except ValueError:
+                pass
+            assert sc.load_handover(Path(__file__).with_name("europe_anomaly_ghcn_handover.json")) == frozenset()
+    finally:
+        p.restore()
+    passed("Stufe C · Kommandozeile: Prüflauf ohne Export mit Bericht, Freigabe exportiert, Freigabedatei wird geprüft")
+
+
 # =========================================================================== Ablauf
 def setup_paths() -> None:
     here = Path(__file__).resolve().parent
@@ -1817,6 +2124,7 @@ TESTS = [
     test_hungary, test_ireland, test_estonia, test_slovenia, test_slovenia_runner,
     test_chmi_packed,
     test_export, test_export_leap_day, test_runner, test_run_knmi_integration, test_cli,
+    test_stage_c_history, test_meteolux, test_uk_overlap, test_metoffice_uk, test_stage_c_cli,
 ]
 
 

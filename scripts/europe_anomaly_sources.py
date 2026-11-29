@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Quellen des Europa-Anomalie- und Rekordmonitors (Stufe A, B1, B2.1).
+"""Quellen des Europa-Anomalie- und Rekordmonitors (Stufen A, B1, B2.x und C).
 
 Grundidee
 ---------
@@ -85,6 +85,11 @@ class Ctx:
     chmi_cache_dir: Optional[Path] = None
     baseline_only: bool = False
     log: Callable[[str], None] = default_log
+    # Stufe C: GHCN-Ländercodes (FIPS), deren nationale Quelle nach erfolgreicher Prüfung freigegeben ist.
+    # Nur diese Länder werden aus "GHCN Rest-Europa" herausgenommen; alle anderen Stufe-C-Quellen laufen im Prüfmodus.
+    ghcn_handover: frozenset = frozenset()
+    shadow: List["SourceResult"] = field(default_factory=list)   # Ergebnisse des Prüfmodus (werden nicht exportiert)
+    stage_c_report: Optional[dict] = None
     _ghcn_all: Optional[dict] = None
 
     @property
@@ -779,12 +784,30 @@ def run_meteofrance(ctx: Ctx, res: SourceResult) -> SourceResult:
 
 
 # ---- Rest-Europa (GHCN-Daily)
-def ghcn_rest_stations(all_stations: Dict[str, Any]) -> Dict[str, Any]:
-    return {sid: meta for sid, meta in all_stations.items() if meta.country_code not in GHCN_EXCLUDED_CODES}
+def ghcn_rest_stations(all_stations: Dict[str, Any], handover: Iterable[str] = ()) -> Dict[str, Any]:
+    excluded = GHCN_EXCLUDED_CODES | set(handover)
+    return {sid: meta for sid, meta in all_stations.items() if meta.country_code not in excluded}
+
+
+def ghcn_rest_note(handover: Iterable[str]) -> str:
+    """Hinweis im Index, welche Stufe-C-Länder GHCN noch liefert (ISO-Codes wie in den Quellenangaben)."""
+    handed = set(handover)
+    pending, done = set(), set()
+    for spec in SPECS:
+        if spec.stage == "C" and spec.ghcn_codes:
+            (done if stage_c_live(spec, handed) else pending).update(spec.countries)
+    pending.update(iso for fips, iso in STAGE_C_GHCN_ONLY if fips not in handed)
+    parts = []
+    if pending:
+        parts.append(f"Enthält derzeit auch {', '.join(sorted(pending))} "
+                     "(Stufe C ersetzt diese nach erfolgreicher Prüfung durch nationale Quellen).")
+    if done:
+        parts.append(f"An nationale Quellen übergeben: {', '.join(sorted(done))}.")
+    return " ".join(parts)
 
 
 def run_ghcn_rest(ctx: Ctx, res: SourceResult) -> SourceResult:
-    stations = ghcn_rest_stations(ctx.ghcn_all())
+    stations = ghcn_rest_stations(ctx.ghcn_all(), ctx.ghcn_handover)
     if not stations:
         raise RuntimeError("Keine GHCN-Stationen für Rest-Europa gefunden.")
     cached = load_engine_cache(ctx, res.key)
@@ -800,8 +823,8 @@ def run_ghcn_rest(ctx: Ctx, res: SourceResult) -> SourceResult:
     if ctx.baseline_only:
         return _finish(res, ctx, {s: e for s, e in engines.items() if s in stations}, stations, {}, [])
     current = core.parse_current_ghcn_year(ctx.year, stations)
-    notes = ["Enthält derzeit auch GB, RO, PT, LU (Stufe C ersetzt diese später durch nationale Quellen)."]
-    return _finish(res, ctx, {s: e for s, e in engines.items() if s in stations}, stations, current, notes)
+    note = ghcn_rest_note(ctx.ghcn_handover)
+    return _finish(res, ctx, {s: e for s, e in engines.items() if s in stations}, stations, current, [note] if note else [])
 
 
 # ---- Tschechien (CHMI; der vorhandene Cache enthält die vollständigen Tagesreihen)
@@ -1309,6 +1332,16 @@ def run_slovenia(ctx: Ctx, res: SourceResult) -> SourceResult:
         notes=["73 von 74 ARSO-Stationen: ID 346 (Turški Vrh) ist wegen fehlender verifizierter Koordinate ausgeschlossen."])
 
 
+# =========================================================================== Stufe C: Luxemburg, Vereinigtes Königreich
+# Die Abläufe liegen in europe_anomaly_stage_c.py (Historie mit Jahresabschluss, UK-Überlappungstest, Prüfbericht).
+def run_meteolux(ctx: Ctx, res: SourceResult) -> SourceResult:
+    return _import("europe_anomaly_stage_c").run_meteolux(ctx, res)
+
+
+def run_metoffice_uk(ctx: Ctx, res: SourceResult) -> SourceResult:
+    return _import("europe_anomaly_stage_c").run_metoffice_uk(ctx, res)
+
+
 # =========================================================================== Registry
 @dataclass(frozen=True)
 class Spec:
@@ -1317,6 +1350,7 @@ class Spec:
     stage: str
     countries: Tuple[str, ...]
     run: Optional[Callable[[Ctx, SourceResult], SourceResult]] = None
+    ghcn_codes: Tuple[str, ...] = ()          # Stufe C: GHCN-Ländercodes (FIPS), die diese Quelle nach Freigabe ersetzt
 
 
 SPECS: Tuple[Spec, ...] = (
@@ -1338,15 +1372,27 @@ SPECS: Tuple[Spec, ...] = (
     Spec("meteireann_ie", "Met Éireann Irland", "B2.3", ("IE",), run_ireland),
     Spec("ilmateenistus_ee", "Ilmateenistus Estland", "B2.3", ("EE",), run_estonia),
     Spec("arso_si", "ARSO Slowenien", "B2.3", ("SI",), run_slovenia),
+    Spec("meteolux_lu", "MeteoLux Luxemburg", "C", ("LU",), run_meteolux, ghcn_codes=("LU",)),
+    Spec("metoffice_uk", "Met Office Vereinigtes Königreich", "C", ("GB",), run_metoffice_uk, ghcn_codes=("UK",)),
 )
 SPEC_BY_KEY = {s.key: s for s in SPECS}
 STAGE_ORDER = ("A", "B1", "B2.1", "B2.2", "B2.3", "C")
 DEFAULT_STAGES = ("A", "B1", "B2.1", "B2.2", "B2.3")
+STAGE_C_GHCN_ONLY = (("RO", "RO"), ("PO", "PT"))   # Stufe C ohne nationalen Adapter: (GHCN/FIPS-Code, ISO-Code)
 
 
-def select_specs(selection: Optional[Iterable[str]]) -> List[Spec]:
-    """Auswahl nach Stufen (A, B1, B2.1 …) oder Quellenschlüsseln; Standard = A, B1, B2.1."""
-    wanted = list(selection) if selection else list(DEFAULT_STAGES)
+def stage_c_live(spec: Spec, handover: Iterable[str]) -> bool:
+    """Eine Stufe-C-Quelle wird nur exportiert, wenn alle ihre GHCN-Länder freigegeben sind (sonst Prüfmodus)."""
+    handed = set(handover)
+    return spec.stage == "C" and bool(spec.ghcn_codes) and set(spec.ghcn_codes) <= handed
+
+
+def select_specs(selection: Optional[Iterable[str]], handover: Iterable[str] = ()) -> List[Spec]:
+    """Auswahl nach Stufen (A, B1, B2.1 …) oder Quellenschlüsseln.
+
+    Standard = A bis B2.3 plus die freigegebenen Stufe-C-Quellen (deren Länder liefert GHCN dann nicht mehr)."""
+    handover = frozenset(handover)
+    wanted = list(selection) if selection else list(DEFAULT_STAGES) + [s.key for s in SPECS if stage_c_live(s, handover)]
     out: List[Spec] = []
     for token in wanted:
         token = token.strip()
@@ -1376,10 +1422,17 @@ def classify_error(exc: BaseException) -> str:
 
 def run_sources(ctx: Ctx, specs: List[Spec]) -> List[SourceResult]:
     """Alle bekannten Quellen. Ausgewählte werden ausgeführt; Fehler eines Landes stoppen die anderen nicht.
-    Nicht ausgewählte oder noch nicht angebundene Quellen bleiben als 'planned' sichtbar (fehlt, nicht ersetzt)."""
+    Nicht ausgewählte oder noch nicht angebundene Quellen bleiben als 'planned' sichtbar (fehlt, nicht ersetzt).
+
+    Stufe C ohne Freigabe (Prüfmodus): Die Quelle läuft nur, wenn sie ausgewählt ist, und landet in ``ctx.shadow``
+    statt in der Ergebnisliste. Sie erscheint weder als Quelle noch als fehlend, weil GHCN ihr Land weiter liefert."""
     chosen = {s.key for s in specs}
     results: List[SourceResult] = []
+    ctx.shadow = []
     for spec in SPECS:
+        shadow = spec.stage == "C" and bool(spec.ghcn_codes) and not stage_c_live(spec, ctx.ghcn_handover)
+        if shadow and spec.key not in chosen:
+            continue
         res = SourceResult(spec.key, spec.label, spec.stage, spec.countries)
         if spec.key not in chosen:
             res.status = "planned"
@@ -1400,5 +1453,16 @@ def run_sources(ctx: Ctx, specs: List[Spec]) -> List[SourceResult]:
             finally:
                 uninstall_hooks()
             ctx.log(f"{spec.label}: {res.status} ({time.monotonic() - started:.0f} s) {res.message}")
+        if shadow:
+            res.notes = ["Prüfmodus: nicht exportiert, GHCN liefert dieses Land bis zur Freigabe weiter."] + list(res.notes)
+            ctx.shadow.append(res)
+            continue
         results.append(res)
+    if ctx.shadow:
+        ghcn = next((r for r in results if r.key == "ghcn_rest"), None)
+        try:
+            ctx.stage_c_report = _import("europe_anomaly_stage_c").stage_c_report(ctx, ctx.shadow, ghcn)
+        except Exception as exc:                                      # Bericht ist Information, kein Abbruchgrund
+            ctx.stage_c_report = {"error": f"{type(exc).__name__}: {exc}"}
+            ctx.log(f"Stufe-C-Prüfbericht nicht erstellt: {exc}")
     return results
