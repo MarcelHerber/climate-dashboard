@@ -44,12 +44,11 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .cache/europe-anomaly
-          key: europe-anomaly-v2-preview-${{ github.run_id }}
-          # Erst der fest geprüfte Stand (passt nur 2026), dann der jahresunabhängige v2-Cache, dann der alte v1-Cache.
+          key: europe-anomaly-v1-preview-${{ github.run_id }}
+          # Erst der fest geprüfte Stand (passt nur 2026), dann der jüngste Stand aller v1-Schlüssel (alt und jahresunabhängig).
           restore-keys: |
             europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-46184934336-2
-            europe-anomaly-v2-
-            europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-
+            europe-anomaly-v1-
           fail-on-cache-miss: true
       - name: Verify all thirteen historical engines and run offline tests
         env:

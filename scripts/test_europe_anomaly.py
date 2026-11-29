@@ -1821,8 +1821,16 @@ def test_append_year_exact() -> None:
 
 
 def test_year_close_all_sources() -> None:
-    s = synth(1945, 2027, 950, gap=0.01, half_missing=0.01)
-    state = {"builds": [], "last": {}, "fail_year": None, "building_until": 0}
+    s = synth(1945, 2029, 950, gap=0.01, half_missing=0.01)
+    sids = [f"T:{i}" for i in range(1, 21)]                      # 20 Stationen: Vollständigkeit über die Abdeckung
+    meta = {sid: fake_meta(sid) for sid in sids + ["NEU:1"]}
+    state = {"builds": [], "first": {}, "last": {}, "fail_year": None, "building_until": 0}
+
+    def window(year, first, last):
+        return {"TMAX": {d.strftime("%m-%d"): (v[0], int(d.strftime("%Y%m%d"))) for d, v in s.items()
+                         if d.year == year and first <= d <= last and v[0] is not None},
+                "TMIN": {d.strftime("%m-%d"): (v[1], int(d.strftime("%Y%m%d"))) for d, v in s.items()
+                         if d.year == year and first <= d <= last and v[1] is not None}}
 
     def runner(ctx, res):
         cached = src.load_engine_cache(ctx, res.key)
@@ -1832,15 +1840,21 @@ def test_year_close_all_sources() -> None:
             if ctx.cutoff < state["building_until"]:
                 raise src.BaselineIncomplete(f"Aufbau bis {ctx.cutoff}: Zwischenstand gespeichert")
             state["builds"].append((res.key, ctx.cutoff))
-            engines = {"T:1": src_finalize(upto(s, ctx.cutoff))}
-            src.save_engine_cache(ctx, res.key, engines, {"T:1": fake_meta("T:1")}, ["Basis"])
+            fin = src_finalize(upto(s, ctx.cutoff))
+            engines = {sid: fin for sid in sids}
+            src.save_engine_cache(ctx, res.key, engines, {sid: meta[sid] for sid in sids}, ["Basis"])
         if ctx.baseline_only:
-            return src._finish(res, ctx, engines, {"T:1": fake_meta("T:1")}, {}, [])
+            return src._finish(res, ctx, engines, {sid: meta[sid] for sid in sids}, {}, [])
         if state["fail_year"] == ctx.year:
             raise RuntimeError("HTTP 503")
-        last = state["last"].get(ctx.year, date(ctx.year, 12, 31))
-        cur = {"T:1": current_from_series(s, ctx.year, last), "NEU:1": current_from_series(s, ctx.year, last)}
-        return src._finish(res, ctx, engines, {"T:1": fake_meta("T:1"), "NEU:1": fake_meta("NEU:1")}, cur, ["Lauf"])
+        first = state["first"].get(ctx.year, date(ctx.year, 1, 1))
+        lasts = state["last"].get(ctx.year, date(ctx.year, 12, 31))
+        lasts = lasts if isinstance(lasts, dict) else {"*": lasts}
+        cur = {sid: window(ctx.year, first, lasts.get(sid, lasts["*"])) for sid in sids + ["NEU:1"]}
+        return src._finish(res, ctx, engines, meta, cur, ["Lauf"])
+
+    def through(day):
+        return src_finalize({d: v for d, v in s.items() if d <= day})
 
     spec = src.Spec("tq", "Testquelle", "A", ("XX",), runner)
     real, p = src.SPECS, Patched()
@@ -1848,40 +1862,64 @@ def test_year_close_all_sources() -> None:
     try:
         with tempfile.TemporaryDirectory() as tmp:
             mk = lambda y, **kw: src.Ctx(year=y, cache_dir=Path(tmp), log=lambda m: None, **kw)
-            p.set(src, "_today", lambda: date(2027, 1, 5))
+            # 0) Lauf Ende November 2026: Engine bis 2025 und Jahresvorrat 2026 bis 28.11.
+            state["last"].update({2026: date(2026, 11, 28), 2027: date(2027, 1, 4)})
             assert src.run_sources(mk(2026), [spec])[0].status == "ok" and state["builds"] == [("tq", 2025)]
+            store = src.load_year_store(mk(2026), "tq", 2026)
+            assert set(store["stations"]) == set(sids) | {"NEU:1"} and store["fetches"] == 1
             src.save_engine_cache(mk(2024), "tq", {"T:1": {}}, {}, [])                      # alter Stand zum Aufräumen
-            # 1) Jahreswechsel, 31.12. noch nicht geliefert: vorläufig, ohne Neuaufbau
-            state["last"][2026] = date(2026, 12, 20)
+            p.set(src, "_today", lambda: date(2027, 1, 5))
+            # 1) Nur eine Station hat den 31.12. geliefert: nicht vollständig, vorläufig, ohne Neuaufbau
+            state["last"][2026] = {"T:1": date(2026, 12, 31), "*": date(2026, 12, 20)}
             r = src.run_sources(mk(2027), [spec])[0]
             assert r.status == "ok" and state["builds"] == [("tq", 2025)], r.message
             c = src.read_engine_cache(mk(2027), "tq", 2026)["closing"]
-            assert c["provisional"] and c["latest"] == "2026-12-20" and c["stations_appended"] == 1
-            assert any("vorläufig" in n and "1 Stationen ohne Vorgeschichte" in n for n in r.notes)
+            assert c["provisional"] and c["latest"] == "2026-12-31" and c["stations_appended"] == 20, c
+            assert c["coverage"] == {"active_stations": 20, "tail_min_share": 0.05, "complete": False}, c["coverage"]
+            assert any("vorläufig" in n and "1 Stationen ohne Vorgeschichte" in n for n in r.notes), r.notes
             assert src.engine_cache_path(mk(2027), "tq", 2023).exists()                       # vorläufig: nichts gelöscht
-            # 1b) späterer Abruf liefert weniger (rollierende recent-Datei): der bessere vorläufige Stand bleibt
-            state["last"][2026] = date(2026, 11, 30)
+            # 1b) rollierende Datei: 1.-4.1. fallen heraus, T:1 endet jetzt früher, die anderen später.
+            #     Früher galt "neueres Datum" als besser; jetzt verliert der Jahresvorrat keinen Wert.
+            state["first"][2026] = date(2026, 1, 5)
+            state["last"][2026] = date(2026, 12, 27)
             r = src.run_sources(mk(2027), [spec])[0]
-            assert r.status == "ok" and src.read_engine_cache(mk(2027), "tq", 2026)["closing"]["latest"] == "2026-12-20"
-            # 2) 31.12. geliefert: endgültig aus dem Vorjahresstand neu gebildet, alte Stände aufgeräumt
-            del state["last"][2026]
+            final = src.read_engine_cache(mk(2027), "tq", 2026)
+            c = final["closing"]
+            assert r.status == "ok" and c["provisional"] and c["latest"] == "2026-12-31" and c["values_retained"] > 0, c
+            finals_equal(final["engines"]["T:1"], src_finalize(upto(s, 2026)))              # T:1 vollständig erhalten
+            finals_equal(final["engines"]["T:2"], through(date(2026, 12, 27)))               # 1.-4.1. aus dem Vorrat
+            assert any("aus früheren Abrufen derselben Quelle gehalten" in n for n in r.notes)
+            # 2) alle aktiven Stationen liefern bis 31.12.: vollständig, endgültig, Vorrat und alte Stände aufgeräumt
+            state["last"][2026] = date(2026, 12, 31)
             r = src.run_sources(mk(2027), [spec])[0]
             final = src.read_engine_cache(mk(2027), "tq", 2026)
             assert r.status == "ok" and not final["closing"]["provisional"] and state["builds"] == [("tq", 2025)]
-            finals_equal(final["engines"]["T:1"], src_finalize(upto(s, 2026)))
-            assert set(final["engines"]) == {"T:1"}                                          # neue Station erst beim Neuaufbau
+            assert final["closing"]["coverage"]["complete"] and any("vollständig" in n for n in r.notes)
+            for sid in ("T:1", "T:2", "T:20"):
+                finals_equal(final["engines"][sid], src_finalize(upto(s, 2026)))
+            assert set(final["engines"]) == set(sids)                                         # neue Station erst beim Neuaufbau
             assert not src.engine_cache_path(mk(2027), "tq", 2023).exists() and src.engine_cache_path(mk(2027), "tq", 2025).exists()
+            assert not src.year_store_path(mk(2027), "tq", 2026).exists() and src.year_store_path(mk(2027), "tq", 2027).exists()
             assert sum(n.startswith("Jahr 2026 an den Engine-Stand") for n in final["notes"]) == 1
             r = src.run_sources(mk(2027), [spec])[0]                                          # danach: nichts mehr zu tun
             assert r.status == "ok" and not any(n.startswith("Jahr 2026") for n in r.notes)
-            # 3) Frist abgelaufen: auch ohne 31.12. endgültig
+            # 3) Frist abgelaufen: endgültig auch ohne 30./31.12.; Januar-Werte stammen aus dem Vorrat der Läufe 2027
             p.set(src, "_today", lambda: date(2028, 2, 5))
-            state["last"][2027] = date(2027, 12, 29)
+            state["first"][2027] = date(2027, 1, 5)                                         # 1.-4.1. nur noch im Vorrat
+            state["last"].update({2027: date(2027, 12, 29), 2028: date(2028, 1, 3)})
             r = src.run_sources(mk(2028), [spec])[0]
-            c = src.read_engine_cache(mk(2028), "tq", 2027)["closing"]
-            assert r.status == "ok" and not c["provisional"] and any("nach Ablauf der Frist" in n for n in r.notes)
-            # 4) Abruf des alten Jahres scheitert: Fehler, kein automatischer Neuaufbau
+            final = src.read_engine_cache(mk(2028), "tq", 2027)
+            assert r.status == "ok" and not final["closing"]["provisional"] and any("nach Ablauf der Frist" in n for n in r.notes)
+            finals_equal(final["engines"]["T:3"], through(date(2027, 12, 29)))
+            # 4a) Abruf des alten Jahres scheitert, Vorrat vorhanden: vorläufiger Abschluss aus dem Vorrat, Hinweis
             state["fail_year"] = 2028
+            r = src.run_sources(mk(2029), [spec])[0]
+            c = src.read_engine_cache(mk(2029), "tq", 2028)["closing"]
+            assert r.status == "ok" and c["provisional"] and c["latest"] == "2028-01-03" and "HTTP 503" in c["fetch_error"]
+            assert any("Abruf im neuen Jahr gescheitert" in n for n in r.notes)
+            # 4b) ohne Vorrat: Fehler, kein automatischer Neuaufbau
+            src.engine_cache_path(mk(2029), "tq", 2028).unlink()
+            src.year_store_path(mk(2029), "tq", 2028).unlink()
             r = src.run_sources(mk(2029), [spec])[0]
             assert r.status == "failed" and "Abruf des Jahres 2028" in r.message and "--force-baseline" in r.message
             assert ("tq", 2028) not in state["builds"] and src.read_engine_cache(mk(2029), "tq", 2028) is None
@@ -1889,25 +1927,274 @@ def test_year_close_all_sources() -> None:
             state["fail_year"] = None
             r = src.run_sources(mk(2029, force=frozenset({"tq"})), [spec])[0]
             assert r.status == "ok" and state["builds"][-1] == ("tq", 2028)
+        # Frist: monatsweise veröffentlichende Quellen warten länger auf den Dezember
+        assert src.close_deadline("tq", 2026) == date(2027, 2, 1) and src.close_deadline("imgw_pl", 2026) == date(2027, 3, 4)
+        assert src.close_deadline("arso_si", 2026) == date(2027, 3, 4) and src.close_deadline("dwd_de", 2026) == date(2027, 2, 1)
+        # Sicherheitsnetz: weniger Daten als der vorläufige Abschluss (Datum, Stationen, einzelne Tage)
+        old = {"latest": "2026-12-31", "stations_appended": 20, "days_appended": 7300, "day_counts": [20] * 365 + [0]}
+        assert src._regressed(old, "2026-12-31", [20] * 365 + [0], 20) is None
+        assert "Datenstand" in src._regressed(old, "2026-12-30", [20] * 365 + [0], 20)
+        assert "weniger Stationswerte" in src._regressed(old, "2026-12-31", [19] + [20] * 364 + [1], 20)
+        assert "Stationen" in src._regressed(old, "2026-12-31", [20] * 365 + [0], 19)
         with tempfile.TemporaryDirectory() as tmp:
             # 6) Aufbau am Jahreswechsel unterbrochen: erst Vorjahresstand fertigstellen, dann anhängen
             mk = lambda y, **kw: src.Ctx(year=y, cache_dir=Path(tmp), log=lambda m: None, **kw)
-            state.update(builds=[], last={}, building_until=2026)
+            state.update(builds=[], first={}, last={2026: date(2026, 11, 28)}, building_until=2026)
             p.set(src, "_today", lambda: date(2027, 1, 5))
             assert src.run_sources(mk(2026), [spec])[0].status == "building"
             assert src.building_marker_path(mk(2026), "tq", 2025).exists()
             r = src.run_sources(mk(2027), [spec])[0]
             assert r.status == "building" and "Baseline bis 2025 im Aufbau" in r.message and state["builds"] == []
             assert not src.engine_cache_path(mk(2027), "tq", 2026).exists()                  # kein Neustart für 2026
+            assert not src.building_marker_path(mk(2027), "tq", 2026).exists()               # Merker gilt weiter 2025
             state["building_until"] = 0
+            state["last"][2026] = date(2026, 12, 31)
             r = src.run_sources(mk(2027), [spec])[0]
             assert r.status == "ok" and state["builds"] == [("tq", 2025)], (r.message, state["builds"])
             finals_equal(src.read_engine_cache(mk(2027), "tq", 2026)["engines"]["T:1"], src_finalize(upto(s, 2026)))
             assert not src.building_marker_path(mk(2027), "tq", 2025).exists()
+        with tempfile.TemporaryDirectory() as tmp:
+            # 6b) Spanien: Aufbau vor Einführung des Merkers begonnen -> erkannt an den Zwischenständen des Adapters
+            ctx = src.Ctx(year=2027, cache_dir=Path(tmp), log=lambda m: None)
+            aemet = importlib.import_module("update_aemet_spain_station_cache")
+            assert not src.adapter_build_started(ctx, "aemet_es", 2025)
+            path = aemet.progress_path(ctx.adapters_dir, 2025)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("{}", encoding="utf-8")
+            assert src.adapter_build_started(ctx, "aemet_es", 2025) and not src.adapter_build_started(ctx, "aemet_es", 2026)
+            es = src.Spec("aemet_es", "AEMET Test", "B2.1", ("ES",), runner)
+            src.SPECS = (es,)
+            state.update(builds=[], first={}, last={}, building_until=2026)
+            r = src.run_sources(ctx, [es])[0]
+            assert r.status == "building" and "Baseline bis 2025 im Aufbau" in r.message and state["builds"] == [], r.message
+            assert src.building_marker_path(ctx, "aemet_es", 2025).exists()
+        with tempfile.TemporaryDirectory() as tmp:
+            # 7) Engine-Stand mehrere Jahre alt: kein stiller Neuaufbau, klare Meldung
+            src.SPECS = (spec,)
+            mk = lambda y, **kw: src.Ctx(year=y, cache_dir=Path(tmp), log=lambda m: None, **kw)
+            src.save_engine_cache(mk(2025), "tq", {sid: src_finalize(upto(s, 2024)) for sid in sids[:1]}, {}, [])
+            state.update(builds=[], building_until=0)
+            r = src.run_sources(mk(2027), [spec])[0]
+            assert r.status == "failed" and "Engine-Stand nur bis 2024" in r.message and state["builds"] == [], r.message
     finally:
         src.SPECS = real
         p.restore()
-    passed("Jahreswechsel aller Quellen: vorläufig/endgültig, Frist, kein Neuaufbau bei Fehlern, Force, unterbrochener Aufbau")
+    passed("Jahreswechsel aller Quellen: Abdeckung statt Einzelstation, Jahresvorrat ohne Rückschritt, Frist, "
+           "Abrufpanne, kein stiller Neuaufbau, unterbrochener Aufbau (auch ohne Merker)")
+
+
+# ---- Adapter-Abhängigkeiten am Jahreswechsel
+SOURCE_CURRENT_MODULES = {
+    "aemet_es": "update_aemet_spain_current", "chmi_cz": "update_chmi_czechia_current",
+    "knmi_nl": "update_knmi_netherlands_current", "rmi_be": "update_rmi_belgium_current",
+    "meteoswiss_ch": "update_meteoswiss_switzerland_current", "dmi_dk": "update_dmi_denmark_current",
+    "smhi_se": "update_smhi_sweden_current", "frost_no": "update_frost_norway_current", "fmi_fi": "update_fmi_finland_current",
+    "hungaromet_hu": "update_hungaromet_hungary_current", "meteireann_ie": "update_met_eireann_ireland_current",
+    "ilmateenistus_ee": "update_ilmateenistus_estonia_current", "arso_si": "update_arso_slovenia_current",
+}
+
+
+def _history_calls(module_name: str) -> set:
+    """(Historienmodul, Funktion) aller Aufrufe eines Current-Adapters, die einen Stichtag year-1 übergeben."""
+    import ast
+    tree = ast.parse(Path(f"{module_name}.py").read_text(encoding="utf-8"))
+    aliases = {a.asname or a.name: a.name for node in ast.walk(tree) if isinstance(node, ast.Import)
+               for a in node.names if a.name.startswith("update_") and a.name.endswith("_station_cache")}
+
+    def cutoff_like(expr) -> bool:
+        if isinstance(expr, ast.Name):
+            return expr.id in ("cutoff_year", "cutoff", "hist_cutoff")
+        if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Sub) and isinstance(expr.right, ast.Constant) and expr.right.value == 1:
+            return any(isinstance(n, ast.Name) and "year" in n.id for n in ast.walk(expr.left))
+        return False
+
+    calls = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name)
+                and node.func.value.id in aliases):
+            if any(cutoff_like(a) for a in list(node.args) + [k.value for k in node.keywords]):
+                calls.add((aliases[node.func.value.id], node.func.attr))
+    return calls
+
+
+def test_adapter_history_inventory() -> None:
+    # Jeder Current-Adapter, der Historie "bis year-1" liest, ist im Fallback erfasst, und zwar nur über erfasste Funktionen.
+    found = {}
+    for key, name in SOURCE_CURRENT_MODULES.items():
+        calls = _history_calls(name)
+        if calls:
+            found[key] = calls
+            mods = {m for m, _f in calls}
+            assert mods == {src.HISTORY_MODULES.get(key)}, (key, mods)
+            assert {f for _m, f in calls} <= set(src.HISTORY_FUNCS), (key, calls)
+    assert set(found) == set(src.HISTORY_MODULES), (sorted(found), sorted(src.HISTORY_MODULES))
+    assert len(found) == 10
+    # Jeder Abruf eines Current-Adapters in den Quellenläufen liegt innerhalb von history_fallback(...)
+    import ast
+    tree = ast.parse(Path("europe_anomaly_sources.py").read_text(encoding="utf-8"))
+    for fn in (n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name.startswith("run_") or
+               isinstance(n, ast.FunctionDef) and n.name == "_run_compact_source"):
+        guarded = set()
+        for w in ast.walk(fn):
+            if isinstance(w, ast.With) and any(isinstance(i.context_expr, ast.Call) and getattr(i.context_expr.func, "id", "") == "history_fallback"
+                                               for i in w.items):
+                guarded.update(id(n) for n in ast.walk(w))
+        for c in ast.walk(fn):
+            if not isinstance(c, ast.Call):
+                continue
+            name = c.func.attr if isinstance(c.func, ast.Attribute) else getattr(c.func, "id", "")
+            direct = name == "build_current" and isinstance(c.func, ast.Attribute)
+            compact = fn.name == "_run_compact_source" and name == "build_current"
+            if (direct and fn.name in ("run_chmi", "run_aemet", "run_knmi", "run_belgium", "run_meteoswiss")) or compact:
+                assert id(c) in guarded, (fn.name, c.lineno)
+    passed("Adapter-Inventar: alle 10 Current-Adapter mit Historie 'bis year-1' erfasst und im Fallback aufgerufen")
+
+
+def _minimal_adapter_baseline(mod, cutoff: int, inventory: dict = None) -> dict:
+    codes = [str(c) for c in getattr(mod, "ACTIVE_STATION_CODES", ["06180"])]
+    inventory = inventory or {c: {"name": f"Station {c}", "lat": 55.6, "lon": 12.6, "elevation_m": 5.0} for c in codes}
+    return {"format_version": getattr(mod, "BASELINE_FORMAT_VERSION", getattr(mod, "FORMAT_VERSION", None)),
+            "cutoff_year": cutoff, "complete": True, "records": {c: {} for c in codes}, "station_count": len(codes),
+            "stations": {c: {"meta": {}} for c in codes}, "inventory": inventory}
+
+
+def _write_gz_pickle(path: Path, obj) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(path, "wb") as f:
+        pickle.dump(obj, f)
+
+
+def test_adapter_history_fallback() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        ctx = src.Ctx(year=2027, cache_dir=Path(tmp), log=lambda m: None)
+        for key, name in src.HISTORY_MODULES.items():
+            hist = importlib.import_module(name)
+            orig = {f: getattr(hist, f) for f in src.HISTORY_FUNCS if hasattr(hist, f)}
+            path25 = Path(hist.baseline_path(ctx.adapters_dir, 2025))
+            _write_gz_pickle(path25, _minimal_adapter_baseline(hist, 2025))
+            assert src.adapter_history_cutoff(ctx, key, 2026) == 2025, key               # echte Prüffunktion des Adapters
+            with src.history_fallback(ctx, key, 2027) as used:
+                assert used == 2025, key
+                assert Path(hist.baseline_path(ctx.adapters_dir, 2026)) == path25, key
+                for v in ("valid_final", "valid_final_baseline", "valid_baseline"):
+                    if hasattr(hist, v):
+                        assert getattr(hist, v)(path25, 2026), (key, v)
+                if hasattr(hist, "load_baseline"):
+                    assert hist.load_baseline(ctx.adapters_dir, 2026)["cutoff_year"] == 2025, key
+            assert all(getattr(hist, f) is fn for f, fn in orig.items()), key           # nach dem Abruf zurückgesetzt
+            assert Path(hist.baseline_path(ctx.adapters_dir, 2026)) != path25
+            with src.history_fallback(ctx, key, 2026) as used:                          # Baseline bis year-1 vorhanden
+                assert used == 2025 and all(getattr(hist, f) is fn for f, fn in orig.items()), key
+        # Current-Adapter mit eigener Ladefunktion: außerhalb des Fallbacks Fehler, innerhalb die Baseline bis 2025
+        for key, cur_name, call in (("ilmateenistus_ee", "update_ilmateenistus_estonia_current", "load_baseline"),
+                                    ("knmi_nl", "update_knmi_netherlands_current", "load_historical")):
+            cur = importlib.import_module(cur_name)
+            try:
+                getattr(cur, call)(ctx.adapters_dir, 2027)
+                raise AssertionError(f"{cur_name}: ohne Fallback hätte die Baseline bis 2026 fehlen müssen")
+            except RuntimeError:
+                pass
+            with src.history_fallback(ctx, key, 2027):
+                assert getattr(cur, call)(ctx.adapters_dir, 2027)["cutoff_year"] == 2025
+    passed("Adapter-Historie: alle 10 echten Baseline-Module lesen im Jahr nach dem Abschluss die Baseline bis 2025, danach zurückgesetzt")
+
+
+def test_dmi_current_after_year_close() -> None:
+    # Echter DMI-Quellenlauf und echter Current-Adapter am 5.1.2027: Engine bis 2026 aus dem Jahresabschluss,
+    # Adapter-Baseline nur bis 2025, nur die beiden Netzabrufe sind ersetzt. Kein Neuaufbau.
+    dmi = importlib.import_module("update_dmi_denmark_station_cache")
+    cur = importlib.import_module("update_dmi_denmark_current")
+    s = synth(1950, 2027, 61, gap=0.0, half_missing=0.0)
+
+    class Jan2027(date):
+        @classmethod
+        def today(cls):
+            return date(2027, 1, 5)
+
+    rows = [("06180", d, s[d][1] / 10, s[d][0] / 10) for d in sorted(s) if d.year == 2027 and d <= date(2027, 1, 4)]
+    p = Patched()
+    p.set(cur, "date", Jan2027)
+    p.set(dmi, "fetch_dmi_inventory", lambda: {})                       # Live-Inventar leer: Metadaten aus der Baseline bis 2025
+    p.set(dmi, "climate_year_rows", lambda year, inventory: [r for r in rows if r[1].year == year])
+    p.set(dmi, "build_baseline", lambda *a, **k: (_ for _ in ()).throw(AssertionError("kein Neuaufbau erwartet")))
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = src.Ctx(year=2027, cache_dir=Path(tmp), log=lambda m: None)
+            ctx._ghcn_all = {}
+            _write_gz_pickle(Path(dmi.baseline_path(ctx.adapters_dir, 2025)), _minimal_adapter_baseline(
+                dmi, 2025, {"06180": {"name": "Kastrup", "lat": 55.61, "lon": 12.65, "elevation_m": 5.0}}))
+            meta = fake_meta("DMI:06180", "DK")
+            src.save_engine_cache(ctx, "dmi_dk", {"DMI:06180": src_finalize(upto(s, 2026))}, {"DMI:06180": meta}, [],
+                                  closing={"year": 2026, "provisional": False})
+            try:
+                cur.build_current(ctx.adapters_dir, 2027)                     # ohne Fallback: Baseline bis 2026 fehlt
+                raise AssertionError("DMI-Current hätte ohne Fallback scheitern müssen")
+            except (RuntimeError, FileNotFoundError, OSError):
+                pass
+            res = src.run_dmi(ctx, src.SourceResult("dmi_dk", "DMI", "B2.2", ("DK",)))
+            assert res.status == "ok", res.message
+            assert set(res.current) == {"DMI:06180"} and len(res.current["DMI:06180"]["TMAX"]) == 4
+            assert all(v[1] // 10000 == 2027 for v in res.current["DMI:06180"]["TMAX"].values())
+            assert set(res.engines) == {"DMI:06180"}
+    finally:
+        p.restore()
+        src.uninstall_hooks()
+    passed("DMI am 5.1.2027: echter Quellenlauf mit Engine bis 2026 und Adapter-Baseline bis 2025, ohne Neuaufbau")
+
+
+def test_year_change_simulation() -> None:
+    # Probe-Jahreswechsel im Dezember: Abschluss vorläufig, Historien-Fallback geprüft, Probleme führen zu Exit-Code 1.
+    sim = importlib.import_module("simulate_europe_anomaly_year_change")
+    knmi = importlib.import_module("update_knmi_netherlands_station_cache")
+    s = synth(1950, 2026, 77, gap=0.0, half_missing=0.0)
+    builds = []
+
+    def runner_for(prefix, fail=False):
+        def runner(ctx, res):
+            cached = src.load_engine_cache(ctx, res.key)
+            if not cached:
+                builds.append((res.key, ctx.cutoff))
+                raise AssertionError("kein Neuaufbau in der Simulation")
+            if fail:
+                raise RuntimeError("HTTP 500")
+            sid = f"{prefix}:06180"
+            cur = {sid: current_from_series(s, ctx.year, date(ctx.year, 12, 27))}
+            return src._finish(res, ctx, cached["engines"], {sid: fake_meta(sid)}, cur, [])
+        return runner
+
+    specs = [src.Spec("knmi_nl", "KNMI Test", "B2.1", ("NL",), runner_for("KNMI")),
+             src.Spec("tq_bad", "Kaputt", "A", ("XX",), runner_for("BAD", fail=True)),
+             src.Spec("aemet_es", "AEMET Test", "B2.1", ("ES",), runner_for("AEMET")),
+             src.Spec("tq_new", "Neu", "B2.3", ("YY",), runner_for("NEU"))]
+    p = Patched()
+    p.set(src, "_today", lambda: date(2027, 1, 5))
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = src.Ctx(year=2027, cache_dir=Path(tmp), log=lambda m: None)
+            fin = src_finalize(upto(s, 2025))
+            for key, prefix in (("knmi_nl", "KNMI"), ("tq_bad", "BAD")):
+                src.save_engine_cache(src.Ctx(year=2026, cache_dir=Path(tmp)), key, {f"{prefix}:06180": fin}, {}, [])
+            _write_gz_pickle(Path(knmi.baseline_path(ctx.adapters_dir, 2025)), _minimal_adapter_baseline(knmi, 2025))
+            aemet = importlib.import_module("update_aemet_spain_station_cache")
+            aemet.progress_path(ctx.adapters_dir, 2025).write_text("{}", encoding="utf-8")      # Spanien-Aufbau läuft
+            report = sim.simulate(ctx, specs, log=lambda m: None)
+            by = {e["key"]: e for e in report["sources"]}
+            k = by["knmi_nl"]
+            assert k["verdict"] == "ok" and k["close"]["provisional"] and k["close"]["latest"] == "2026-12-27", k
+            assert k["history"] == {"status": "ok", "baseline_cutoff": 2025, "fallback": True, "engine_stations": 1,
+                                    "engine_stations_known": 1.0, "file": knmi.baseline_path(ctx.adapters_dir, 2025).name}, k["history"]
+            assert by["tq_bad"]["verdict"] == "problem" and "HTTP 500" in by["tq_bad"]["close"]["detail"]
+            assert by["aemet_es"]["verdict"] == "info" and "fortgesetzt" in by["aemet_es"]["close"]["detail"]
+            assert by["tq_new"]["verdict"] == "info" and "noch nicht aufgebaut" in by["tq_new"]["close"]["detail"]
+            assert report["problems"] == ["tq_bad"] and builds == []
+            report["sim_date"] = "2027-01-05"
+            md = sim.markdown(report)
+            assert "KNMI Test | vorläufig | 2026-12-27" in md and "Baseline bis 2025 (Fallback), 100%" in md and "Handlungsbedarf bei tq_bad" in md
+            assert sim.default_sim_date(date(2026, 12, 3)) == date(2027, 1, 5)
+    finally:
+        p.restore()
+        src.uninstall_hooks()
+    passed("Probe-Jahreswechsel: vorläufiger Abschluss, Historien-Fallback, laufender Aufbau erkannt, Fehler -> Exit-Code 1")
 
 
 # =========================================================================== Stufe C: Luxemburg, Vereinigtes Königreich
@@ -2143,6 +2430,7 @@ def test_metoffice_uk() -> None:
         with tempfile.TemporaryDirectory() as tmp:
             spec = src.SPEC_BY_KEY["metoffice_uk"]
             ctx = src.Ctx(year=2026, cache_dir=Path(tmp), log=lambda m: None)
+            state["last_date"][2026] = "2026-11-28"                                         # realistischer Lauf Ende November
             src.run_sources(ctx, [spec])
             res = ctx.shadow[0]
             assert res.status == "ok", res.message
@@ -2150,7 +2438,8 @@ def test_metoffice_uk() -> None:
             assert set(res.engines) == {s1, s2} and set(res.current) == {s1}                 # Station 2 ohne bestandenen Test
             assert res.stations[s1].country_code == "UK" and res.stations[s1].elev == 25.0
             check_engine_against_series(res.engines[s1], hist_series[keys[0]], step=37)
-            assert res.current[s1] == current_from_series(ecad_series[keys[0]], 2026, date(2026, 12, 31))
+            assert res.current[s1] == current_from_series(ecad_series[keys[0]], 2026, date(2026, 11, 28))
+            assert src.load_year_store(ctx, "metoffice_uk", 2026)["stations"].keys() == {s1}   # Jahresvorrat mitgeschrieben
             val = json.loads(sc.uk_validation_path(ctx, 2025).read_text(encoding="utf-8"))
             assert val["accepted"] == [keys[0]] and val["stations"][keys[1]]["tmax"]["best_lag"] == 1
             assert ecad.YEAR == 2026 and str(probe.MIDAS_CACHE).endswith("through_2025_v1.pkl.gz")  # Konstanten zurückgesetzt
@@ -2248,6 +2537,8 @@ TESTS = [
     test_export, test_export_leap_day, test_runner, test_run_knmi_integration, test_cli,
     test_stage_c_history, test_meteolux, test_uk_overlap, test_metoffice_uk, test_stage_c_cli,
     test_append_year_exact, test_year_close_all_sources,
+    test_adapter_history_inventory, test_adapter_history_fallback, test_dmi_current_after_year_close,
+    test_year_change_simulation,
 ]
 
 

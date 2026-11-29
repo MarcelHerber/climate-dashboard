@@ -83,17 +83,18 @@ jobs:
           echo "year=$YEAR" >> "$GITHUB_OUTPUT"
           echo "base_year=$((YEAR - 1))" >> "$GITHUB_OUTPUT"
           mkdir -p .cache/europe-anomaly
-      # Jahresunabhängiger Cache (v2): Der Jahreswechsel hängt das abgeschlossene Jahr an die vorhandenen
-      # Engine-Stände an, statt alle Baselines neu zu bauen. Die v1-Zeile ist die einmalige Übernahme des
-      # bisherigen jahresgebundenen Caches und kann nach dem ersten gesicherten v2-Stand entfallen.
+      # Jahresunabhängiger Cache: Der Jahreswechsel hängt das abgeschlossene Jahr an die vorhandenen Engine-Stände an,
+      # statt alle Baselines neu zu bauen. Neue Schlüssel heißen europe-anomaly-v1-cont-<run>; das Cache-Format bleibt v1.
+      # Der eine gemeinsame Präfix europe-anomaly-v1- trifft alte (v1-2025-…) und neue Schlüssel; GitHub lädt dann immer
+      # den jüngsten Stand, gleich welcher Code ihn gesichert hat. So geht auch der laufende Spanien-Aufbau nicht verloren
+      # (mit zwei getrennten Präfixen würde ein späterer alter Stand nie mehr geladen).
       - name: Isolierten Anomalie-Cache laden
         uses: actions/cache/restore@v5
         with:
           path: .cache/europe-anomaly
-          key: europe-anomaly-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          key: europe-anomaly-v1-cont-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            europe-anomaly-v2-
-            europe-anomaly-v1-${{ steps.dates.outputs.base_year }}-
+            europe-anomaly-v1-
       - name: Bereits berechnete Stufen vor Erweiterung prüfen
         if: github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') || contains(github.event.head_commit.message, '[anomaly-baseline-b22]'))
         shell: bash
@@ -174,14 +175,14 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: .cache/europe-anomaly
-          key: europe-anomaly-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          key: europe-anomaly-v1-cont-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Nur eigene ältere Anomalie-Caches aufräumen
         if: always() && !cancelled() && steps.save_cache.outcome == 'success'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PREFIX: europe-anomaly-v2-
-          NEW_KEY: europe-anomaly-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          PREFIX: europe-anomaly-v1-
+          NEW_KEY: europe-anomaly-v1-cont-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
           caches=$(gh cache list --key "$PREFIX" --ref refs/heads/main --sort created_at --order desc --limit 100 --json id,key,ref,sizeInBytes)
@@ -192,7 +193,8 @@ jobs:
             exit 0
           fi
           jq -r '.[] | "\(.key): \(.sizeInBytes) Bytes"' <<< "$own"
-          # Keep the new snapshot and the newest previous snapshot. Never touch other workflow prefixes.
+          # Keep the new snapshot and the newest previous snapshot (old v1-<year>- and new v1-cont- keys alike).
+          # Never touch other workflow prefixes (europe-anomaly-stage-c-v1- does not start with europe-anomaly-v1-).
           obsolete=$(jq -r --arg key "$NEW_KEY" '[.[] | select(.key != $key)] | .[1:] | .[].id' <<< "$own")
           while IFS= read -r cache_id; do
             [[ -z "$cache_id" ]] && continue
@@ -204,7 +206,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          NEW_KEY: europe-anomaly-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          NEW_KEY: europe-anomaly-v1-cont-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
           # Never enqueue B2.3 unless this run's progress was really persisted.
