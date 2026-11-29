@@ -85,7 +85,12 @@ test("Pages includes cache-busted presentation assets and all mobile pages",()=>
  assert.match(builder,/t850_vector_export\.js/);
  const mosmixAsset=read("mosmix.html").match(/mosmix\.js\?v=[A-Za-z0-9_.-]+/);
  assert.ok(mosmixAsset,"Standalone MOSMIX script needs a cache version");
- assert.ok(builder.includes(mosmixAsset[0]),"Pages and standalone must use the same MOSMIX version");
+ const dashboardAsset=read("optional_dashboard_modules.js").match(/mosmix\.js\?v=[A-Za-z0-9_.-]+/);
+ assert.ok(dashboardAsset,"Dashboard MOSMIX loader needs a cache version");
+ assert.equal(dashboardAsset[0],mosmixAsset[0],"MOSMIX source versions must match");
+ assert.match(builder,/python tools\/version_assets\.py --root _site/);
+ assert.match(builder,/python tools\/version_assets\.py --root _site[^\n]*--check/);
+ assert.match(builder,/MOSMIX published asset hashes match/);
  assert.match(builder,/test_mosmix_vector_exports\.mjs/);
  assert.match(mobileBuild,/CONTENT_VERSION="20261113-phase2-responsive-v2"/);
 });

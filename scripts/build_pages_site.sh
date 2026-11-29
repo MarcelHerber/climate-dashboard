@@ -1982,3 +1982,19 @@ fi
 python tools/version_assets.py --root _site --html "${asset_html[@]}" \
   --static-dir vendor --static-reference . --manifest _site/asset-manifest.json
 python tools/version_assets.py --root _site --html "${asset_html[@]}" --static-dir vendor --static-reference . --check
+
+# Check the actual published entrypoints after automatic asset versioning.
+python - <<'PY'
+from pathlib import Path
+import hashlib
+import re
+root=Path("_site")
+expected=hashlib.sha256((root/"mosmix.js").read_bytes()).hexdigest()[:10]
+for name in ("mosmix.html","optional_dashboard_modules.js"):
+    content=(root/name).read_text(encoding="utf-8")
+    versions=re.findall(r"mosmix\.js\?v=([A-Za-z0-9_.-]+)",content)
+    if not versions or any(v!=expected for v in versions):
+        raise SystemExit(f"MOSMIX cache hash mismatch in {name}: {versions} != {expected}")
+print("MOSMIX published asset hashes match")
+PY
+
