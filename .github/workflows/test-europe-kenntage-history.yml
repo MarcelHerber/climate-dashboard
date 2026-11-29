@@ -1,10 +1,21 @@
 name: Europa-Kenntage Historie · Offline- und Cache-Prüfung
 on:
   push:
-    branches: [kenntage-history-review]
+    branches: [kenntage-history-review, main]
+    paths:
+      - 'scripts/europe_kenntage_history.py'
+      - 'scripts/test_europe_kenntage_history.py'
+      - 'scripts/test_europe_kenntage_browser.py'
+      - 'europa_kenntage.js'
+      - 'europa_kenntage.html'
+      - '.github/workflows/test-europe-kenntage-history.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+  actions: write
+concurrency:
+  group: kenntage-history-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -50,10 +61,40 @@ jobs:
           if result["historical_stations"] < old["station_count"] * .8:
               raise SystemExit("Weniger als 80 Prozent der aktuell exportierten Stationen haben Historie")
           PY
+      - name: Browser-Prüfung mit echten Daten (Desktop und Mobil)
+        run: |
+          set -euo pipefail
+          python -m pip install playwright pypdf
+          python -m playwright install --with-deps chromium
+          python scripts/test_europe_kenntage_browser.py
       - name: Prüfbericht sichern
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: kenntage-validation
-          path: kenntage-validation.json
+          path: |
+            kenntage-validation.json
+            kenntage-browser-report/
           if-no-files-found: warn
+      - name: Geprüfte Kenntage-Daten veröffentlichen
+        if: github.ref == 'refs/heads/main'
+        id: publish
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The station index and daily snapshot must still be exactly those that were tested.
+          OLD_INDEX=$(git rev-parse HEAD:europe_anomaly/index.json)
+          git fetch origin main
+          test "$OLD_INDEX" = "$(git rev-parse origin/main:europe_anomaly/index.json)"
+          git add -- europe_anomaly/index.json europe_anomaly/kenntage/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Publish validated European annual threshold history [skip ci]"
+          git rebase origin/main
+          git push origin HEAD:main
+          echo "published=true" >> "$GITHUB_OUTPUT"
+      - name: Pages veröffentlichen
+        if: steps.publish.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy-pages-only.yml/dispatches" -f ref=main
