@@ -75,8 +75,27 @@ def fetch_stations():
 def fetch_days(kind, sid, first, last):
     # The probe confirmed complete single-year responses. Never rely on unknown
     # multi-year pagination limits.
-    return fetch_json(f"/observations/{kind}/day", {"station_id":sid,
-                        "day_from":first.isoformat(),"day_to":last.isoformat()})
+    try:
+        return fetch_json(f"/observations/{kind}/day", {"station_id":sid,
+                            "day_from":first.isoformat(),"day_to":last.isoformat()})
+    except urllib.error.HTTPError as exc:
+        # The independent probe treats observation 404s as empty ranges.
+        # Scope this to the daily observation endpoint, not the station directory.
+        # Every gap is reported; never fabricate or interpolate values.
+        if exc.code != 404:
+            raise
+        print(f"IMO Datenlücke HTTP 404: {kind}:{sid} {first}–{last}", flush=True)
+        return []
+
+def check_daily_endpoints():
+    # A missing route must not be mistaken for thousands of empty station-years.
+    examples = (("aws",1475,dt.date(1996,7,17),dt.date(1996,7,31)),
+                ("synop",1,dt.date(1949,1,1),dt.date(1949,1,31)))
+    for kind,sid,first,last in examples:
+        rows = fetch_days(kind,sid,first,last)
+        days,_ = parse_days(rows,kind,first,last)
+        if not days:
+            raise RuntimeError(f"IMO Kontrollreihe {kind}:{sid} {first}–{last} fehlt; keine leeren Jahre speichern.")
 
 def _year(value, default):
     try:
@@ -164,6 +183,8 @@ def historical_days(ctx,sid,m,year,force=False):
             pass
     first,last = dt.date(year,1,1),dt.date(year,12,31)
     days,qc = parse_days(fetch_days(m["kind"],m["id"],first,last),m["kind"],first,last)
+    if not days:
+        qc["empty_station_years"] += 1
     # A successful empty year is a gap; HTTP failures are never cached as gaps.
     src._atomic_pickle(path,{"version":VERSION,"sid":sid,"year":year,"days":days,"qc":dict(qc)})
     return days,qc
@@ -203,6 +224,7 @@ def history_build(ctx,raw,stations,target,first_year=None):
         raise RuntimeError("IMO Historie ohne Tageswerte")
     return sc.new_history(target,series,stations,{"qc":dict(qc),"blocks":blocks,"notes":[
         f"IMO-Historie bis {target}: {len(series)} getrennte Reihen, {blocks} Stationsjahre.",
+        f"Stationsjahre ohne verwertbare Tageswerte: {qc['empty_station_years']}.",
         "Klimamittel und Rekorde aus tatsächlichen Tageswerten, nicht aus Monatsdaten."]})
 
 def load_current(ctx,raw):
@@ -251,6 +273,8 @@ def run(ctx,res):
     import europe_anomaly_stage_c as sc
     raw,stations=station_directory(fetch_stations(),ctx.year)
     if not raw: raise RuntimeError("Keine IMO-Temperaturstationen")
+    # Preflight real routes only for a live run; offline fixtures exercise fetch_days directly.
+    check_daily_endpoints()
     def build(target):
         return history_build(ctx,raw,stations,target)
     def close(year,hist):
@@ -295,6 +319,24 @@ def self_test():
                                {"station":1,"type":"sj","lat":64.1,"lon":-21.9,"start":1996},
                                {"station":2,"type":"sk","lat":64.1,"lon":-21.9,"start":1949,"ending":2000}],2026)
     assert set(raw)=={"VEDUR:sk:1","VEDUR:sj:1"} and meta["VEDUR:sk:1"].wmo=="04030"
+    from unittest.mock import patch
+    def missing(*args,**kwargs):
+        raise urllib.error.HTTPError("https://api.vedur.is/weather/observations/aws/day",404,"Not Found",None,None)
+    with patch(__name__+".fetch_json",side_effect=missing):
+        assert fetch_days("aws",1475,first,last)==[]
+        try:
+            fetch_stations()
+        except urllib.error.HTTPError as exc:
+            assert exc.code==404
+        else:
+            raise AssertionError("Stationsverzeichnis 404 darf nicht als Datenlücke gelten")
+    with patch(__name__+".fetch_json",side_effect=urllib.error.HTTPError("url",503,"Unavailable",None,None)):
+        try:
+            fetch_days("aws",1475,first,last)
+        except urllib.error.HTTPError as exc:
+            assert exc.code==503
+        else:
+            raise AssertionError("503 darf nicht als Datenlücke gelten")
     print("IMO Iceland self-test OK",flush=True)
 
 if __name__=="__main__":

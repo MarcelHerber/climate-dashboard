@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/prepare-europe-anomaly-stage-c.yml'
+      - 'scripts/update_vedur_iceland_daily.py'
   workflow_dispatch:
     inputs:
       sources:
