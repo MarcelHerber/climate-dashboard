@@ -9,6 +9,7 @@ import io
 import math
 import re
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
 from urllib.parse import urljoin
@@ -91,12 +92,15 @@ def supplemental_rows(cutoff, now=None, fetch=fetch_text):
             names=[n for n in names if FILE.fullmatch(n) and int(FILE.fullmatch(n)[3]) in (now.year,now.year+1)]
             if not names: continue
             count=0
-            for name in names:
+            def load(name):
                 try:
-                    parsed=parse_deck(fetch(urljoin(root,name)),name,cutoff,now)
-                    rows.extend(parsed);count+=len(parsed)
+                    return parse_deck(fetch(urljoin(root,name)),name,cutoff,now)
                 except Exception as exc:
                     print("ATCF deck unavailable:",name,exc,flush=True)
+                    return []
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                for parsed in pool.map(load,names):
+                    rows.extend(parsed);count+=len(parsed)
             if count: sources.append(root)
             print("ATCF",root,"eligible observations",count,flush=True)
         except Exception as exc:
@@ -114,3 +118,30 @@ def latest_ace_time(rows):
             if latest is None or t>latest:latest=t
         except (KeyError,ValueError,TypeError): continue
     return latest
+
+def load_observations(base_url, recent_url):
+    """Single method for charts and spatial fields. Retain the latest IBTrACS
+    row for each valid identity/time; only append nonoverlapping operational data."""
+    records={}
+    keys=("SID","ISO_TIME","BASIN","NATURE","USA_WIND","LAT","LON")
+    for url in (base_url,recent_url):
+        try:
+            with urlopen(Request(url,headers={"User-Agent":"ClimateDashboard/1.0","Cache-Control":"no-cache"}),timeout=180) as response:
+                reader=csv.DictReader(io.TextIOWrapper(response,encoding="utf-8-sig",newline=""))
+                next(reader,None)
+                for row in reader:
+                    sid=(row.get("SID") or "").strip()
+                    stamp=(row.get("ISO_TIME") or "").strip()
+                    if not sid or len(stamp)!=19 or stamp[11:16] not in ("00:00","06:00","12:00","18:00"):continue
+                    record={k:(row.get(k) or "").strip() for k in keys}
+                    records[(sid,stamp)]=record
+        except Exception as exc:
+            if url==base_url:raise
+            print("Rolling IBTrACS source unavailable:",exc,flush=True)
+    rows=list(records.values())
+    cutoff=latest_ace_time(rows)
+    extension,sources=supplemental_rows(cutoff)
+    rows.extend(extension)
+    print("IBTrACS ACE cutoff:",cutoff,"ATCF additions:",len(extension),"latest:",latest_ace_time(rows),flush=True)
+    return rows,{"ibtracs_last_observation":cutoff.isoformat() if cutoff else None,
+                 "operational_observations":len(extension),"operational_sources":sources}
