@@ -132,7 +132,7 @@ function paint(canvas,region,record,ratio=1.6,layout="standard",metric="z"){
   ctx.fillStyle="#536576";ctx.font="24px Arial";ctx.fillText(subtitle,43,100);
   ctx.fillStyle="#ffffff";ctx.fillRect(0,783,w,117);
   ctx.fillStyle="#263b50";ctx.font="19px Arial";
-  ctx.fillText("NOAA IBTrACS · "+index.resolution_deg+"°-Raster · Glättung "+index.kernel_sigma_deg+"°",42,825);
+  ctx.fillText("NOAA IBTrACS"+(record.provisional&&index.operational_observations?" + ATCF":"")+" · "+index.resolution_deg+"°-Raster · Glättung "+index.kernel_sigma_deg+"°",42,825);
   ctx.font="17px Arial";ctx.fillStyle="#647486";
   ctx.fillText("ACE-Näherung aus 6-stündlichen Windwerten (USA_WIND), keine statistische Signifikanz",42,859);
  }else{
@@ -142,7 +142,7 @@ function paint(canvas,region,record,ratio=1.6,layout="standard",metric="z"){
   ctx.fillStyle="#536576";ctx.font="16px Arial";ctx.fillText(subtitle,20,63);
   ctx.fillStyle="rgba(255,255,255,.92)";ctx.fillRect(12,h-43,660,32);
   ctx.fillStyle="#314b62";ctx.font="13px Arial";
-  ctx.fillText("NOAA IBTrACS · "+index.resolution_deg+"°-Raster · "+spec.unit+" · Glättung "+index.kernel_sigma_deg+"°",20,h-22);
+  ctx.fillText("NOAA IBTrACS"+(record.provisional&&index.operational_observations?" + ATCF":"")+" · "+index.resolution_deg+"°-Raster · "+spec.unit+" · Glättung "+index.kernel_sigma_deg+"°",20,h-22);
  }
  const lx=broadcast?940:w-375,ly=broadcast?810:18,len=broadcast?575:315;
  if(!broadcast){ctx.fillStyle="rgba(255,255,255,.94)";ctx.fillRect(lx-12,ly-9,len+27,70);}
@@ -176,7 +176,7 @@ async function refresh(){
   }
   current=next;
   paint($("aceMapCanvas"),$("aceMapRegion").value,current,1.6,layout,metric);
-  $("aceMapStatus").textContent=(current.provisional?"Vorläufige Daten bis "+current.through:"Historisches Kalenderjahr "+year)
+  $("aceMapStatus").textContent=(current.provisional?"Vorläufig · letzter ACE-Termin "+current.through+(index.operational_observations?" · IBTrACS + operationelle ATCF-Tracks":"")+(Math.floor((Date.now()-Date.parse(current.through+"T00:00:00Z"))/86400000)>3?" · Quellenabdeckung prüfen":""):"Historisches Kalenderjahr "+year)
     +" · "+maps[metric].label+" · "+index.resolution_deg+"°-Raster · Referenz 1991–2020"
     +(metric==="pct"?" · Bereiche mit sehr kleinem Klimamittel maskiert.":"")
     +" · Keine statistische Signifikanzanalyse.";
