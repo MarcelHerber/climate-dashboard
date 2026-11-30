@@ -172,7 +172,7 @@ jobs:
           BASELINE_ONLY: ${{ (github.event_name == 'push' && !contains(github.event.head_commit.message, '[anomaly-publish-full]')) || inputs.baseline_only }}
           FULL_PUBLISH: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-publish-full]') }}
           FORCE_BASELINE: ${{ inputs.force_baseline }}
-          RUNTIME_MINUTES: ${{ (inputs.sources == 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]')) && '180' || '45' }}
+          RUNTIME_MINUTES: ${{ (inputs.sources == 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]')) && '180' || '90' }}
           YEAR: ${{ steps.dates.outputs.year }}
         run: |
           set -euo pipefail
