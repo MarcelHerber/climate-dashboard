@@ -2720,7 +2720,27 @@ TESTS = [
     test_year_change_simulation,
 ]
 
-TESTS.extend([test_anm_romania])
+def test_anm_ghcn_provenance() -> None:
+    import europe_anomaly_stage_c as sc
+    def meta(sid, name, lon, wmo=None):
+        return core.StationMeta(sid, 44.17, lon, 10.0, name, "RO", "Romania", "x", "x", wmo)
+    a, b, gid = "ANM:15480", "ANM:15483", "ROE00108892"
+    stations = {a: meta(a, "Constanța", 28.63), b: meta(b, "Constanța Dig", 28.631)}
+    g = {gid: meta(gid, "CONSTANTA", 28.632, "15480")}
+    vals = {"01-01": (100, 20260101), "01-02": (120, 20260102)}
+    n = src.SourceResult("anm_ro", "ANM", "C", ("RO",), stations=stations,
+                         current={a: {"TMAX": vals}, b: {"TMAX": vals}})
+    cur = sc.ComparisonCurrent({gid: {"TMAX": {"01-01": (100, 20260101), "01-02": (90, 20260102)}}})
+    cur.flags = {(gid, "TMAX", "01-01"): ("", "E"), (gid, "TMAX", "01-02"): ("H", "2")}
+    r = sc.compare_with_ghcn(n, g, cur)
+    assert len(r["pairs"]) == 1 and r["pairs"][0]["station"] == a
+    assert r["pairs"][0]["match"] == "WMO" and b in r["unmatched_national"]
+    tx = r["pairs"][0]["tmax"]
+    assert tx["n"] == 1 and tx["share_within_0_1"] == 1.0 and tx["hourly_n"] == 1 and tx["hourly_mean_diff_c"] == 3.0
+    passed("ANM: eindeutige WMO-Zuordnung, keine doppelte Küstenstation, Stundenextreme getrennt")
+
+
+TESTS.extend([test_anm_romania, test_anm_ghcn_provenance])
 
 
 def run_all(only: str = "") -> None:

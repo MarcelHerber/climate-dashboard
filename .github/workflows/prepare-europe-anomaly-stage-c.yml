@@ -122,7 +122,8 @@ jobs:
                   print(f"- Hinweis: {s['timeliness_warning']}")
               cmp = s.get("ghcn_comparison", {})
               if cmp.get("pairs"):
-                  print(f"- GHCN-Paare ohne offenen Punkt: {cmp.get('pairs_ok', '?')} von {len(cmp['pairs'])}")
+                  print(f"- GHCN-Paare ohne offenen Punkt: {cmp.get('pairs_ok', '?')} von {len(cmp['pairs'])}; klimatologisch vergleichbar: {cmp.get('comparable_pairs', '?')}")
+                  print(f"- Quellenflags verfügbar: {cmp.get('provenance_available')}")
               for p in cmp.get("pairs", []):
                   print(f"- {p['name']} ↔ {p['ghcn']} ({p['match']}, {p['distance_km']} km): Tmax {p['tmax']}, Tmin {p['tmin']}")
               print()

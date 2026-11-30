@@ -170,6 +170,7 @@ class StationMeta:
     country: str
     source: str
     quality_rule: str
+    wmo: Optional[str] = None
 
 
 def parse_ghcn_stations(text: str, countries: Dict[str, str]) -> Dict[str, StationMeta]:
@@ -195,6 +196,7 @@ def parse_ghcn_stations(text: str, countries: Dict[str, str]) -> Dict[str, Stati
         stations[sid] = StationMeta(
             sid, lat, lon, elev, name, code, country, GHCN_SOURCE,
             "GHCN-Daily: nur TMAX/TMIN mit leerem Q-FLAG; Werte mit gesetztem Qualitätsflag werden verworfen.",
+            raw[80:85].strip() or None,
         )
     return stations
 
@@ -362,7 +364,7 @@ def load_or_build_ghcn_baseline(cache_file: Path, stations: Dict[str, StationMet
     return payload
 
 
-def parse_current_ghcn_year(year: int, stations: Dict[str, StationMeta]) -> dict:
+def parse_current_ghcn_year(year: int, stations: Dict[str, StationMeta], *, flags: Optional[dict] = None) -> dict:
     url = BY_YEAR_URL.format(year=year)
     country_counts: Dict[str, int] = {}
     for meta in stations.values():
@@ -397,6 +399,8 @@ def parse_current_ghcn_year(year: int, stations: Dict[str, StationMeta]) -> dict
                 mmdd = date_obj.strftime("%m-%d")
                 station = current.setdefault(sid, {"TMAX": {}, "TMIN": {}})
                 station[element][mmdd] = (value, int(datestr))
+                if flags is not None:
+                    flags[sid, element, mmdd] = (row[4].strip(), row[6].strip())
                 kept += 1
                 if rows % 1_000_000 == 0:
                     log(f"  {rows:,} GHCN-Jahreszeilen gelesen, {kept:,} Europa-TMAX/TMIN-Werte behalten …")

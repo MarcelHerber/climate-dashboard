@@ -34,6 +34,7 @@ import json
 import math
 import pickle
 import threading
+import unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -713,7 +714,17 @@ def fetch_ghcn_current(ctx: src.Ctx, codes: Iterable[str]) -> Tuple[Dict[str, An
     stations = {sid: m for sid, m in ctx.ghcn_all().items() if m.country_code in codes}
     if not stations:
         return {}, {}
+    if "RO" in codes:
+        flags = {}
+        current = ComparisonCurrent(core.parse_current_ghcn_year(ctx.year, stations, flags=flags))
+        current.flags = flags
+        return stations, current
     return stations, core.parse_current_ghcn_year(ctx.year, stations)
+
+
+class ComparisonCurrent(dict):
+    """GHCN-Tageswerte mit M-/S-Flags nur für den Vergleich, nie für den Export."""
+    flags = None
 
 
 def _km(a: Any, b: Any) -> float:
@@ -747,27 +758,66 @@ def national_wmo(sid: str) -> Optional[str]:
 def compare_with_ghcn(res: src.SourceResult, ghcn_stations: Dict[str, Any], ghcn_current: Dict[str, dict]) -> dict:
     """Gleiche Station in GHCN (WMO-Nummer, sonst Entfernung): Tageswerte des laufenden Jahres an gemeinsamen Tagen vergleichen."""
     pairs = []
+    used = set()
+    candidates = []
+    flags = getattr(ghcn_current, "flags", None)
+
+    def norm(name):
+        s = "".join(c for c in unicodedata.normalize("NFKD", name.upper()) if not unicodedata.combining(c))
+        s = " ".join(s.replace("-", " ").split())
+        return s.replace("TG ", "TARGU ")
+
     for sid, cur in res.current.items():
         meta = res.stations.get(sid)
         if meta is None:
             continue
-        near = sorted(((_km(meta, g), gid) for gid, g in ghcn_stations.items() if gid in ghcn_current), key=lambda x: x[0])
         wmo = national_wmo(sid)
-        by_wmo = [(d, g) for d, g in near if wmo and g.endswith(wmo) and d <= GHCN_WMO_MATCH_KM]
-        if by_wmo:
-            (dist, gid), how = by_wmo[0], "WMO"
-        elif near and near[0][0] <= GHCN_MATCH_KM:
-            (dist, gid), how = near[0], "Entfernung"
-        else:
+        for gid, g in ghcn_stations.items():
+            if gid not in ghcn_current:
+                continue
+            d = _km(meta, g)
+            gwmo = getattr(g, "wmo", None)
+            if wmo and (gwmo == wmo or (not gwmo and gid.endswith(wmo))) and d <= GHCN_WMO_MATCH_KM:
+                candidates.append((0, d, sid, gid, "WMO"))
+            elif d <= GHCN_MATCH_KM:
+                if res.key == "anm_ro":
+                    if gwmo and wmo and gwmo != wmo:
+                        continue
+                    if norm(meta.name) != norm(g.name):
+                        continue
+                    if meta.elev is not None and g.elev is not None and abs(meta.elev-g.elev) > 100:
+                        continue
+                    candidates.append((1, d, sid, gid, "Name + Entfernung"))
+                else:
+                    candidates.append((1, d, sid, gid, "Entfernung"))
+    matched = set()
+    assignments = []
+    for _, dist, sid, gid, how in sorted(candidates):
+        if sid in matched or gid in used:
             continue
+        matched.add(sid)
+        used.add(gid)
+        assignments.append((sid, gid, dist, how))
+    unmatched = sorted(set(res.current) - matched)
+    for sid, gid, dist, how in sorted(assignments):
+        cur, meta = res.current[sid], res.stations[sid]
         row = {"station": sid, "name": meta.name, "ghcn": gid, "distance_km": round(dist, 2), "match": how}
         for el in ("TMAX", "TMIN"):
             a, b = cur.get(el, {}), ghcn_current[gid].get(el, {})
+            # H = Extrem aus Stundenmeldungen. Nur fuer ANM getrennt auswerten.
+            hourly = {}
+            if res.key == "anm_ro" and flags is not None:
+                hourly = {k:v for k,v in b.items() if flags.get((gid, el, k), ("", ""))[0] == "H"}
+                b = {k:v for k,v in b.items() if k not in hourly}
             common = sorted(set(a) & set(b))
             diffs = [a[m][0] - b[m][0] for m in common]
             # Datumsversatz: dieselben Werte einen Tag früher oder später in GHCN deuten auf eine falsche Tageszuordnung.
             lag_stats, _ = compare_element(el.lower(), _stamp_map(a), _stamp_map(b), min_days=0, min_share=0.0)
+            hd = [a[m][0]-hourly[m][0] for m in set(a) & set(hourly)]
             row[el.lower()] = {
+                "hourly_n": len(hd),
+                "hourly_share_within_0_1": round(sum(abs(x)<=1 for x in hd)/len(hd),4) if hd else None,
+                "hourly_mean_diff_c": round(sum(hd)/len(hd)/10,3) if hd else None,
                 "n": len(diffs),
                 "share_within_0_1": round(sum(abs(x) <= 1 for x in diffs) / len(diffs), 4) if diffs else None,
                 "mean_diff_c": round(sum(diffs) / len(diffs) / 10.0, 3) if diffs else None,
@@ -775,7 +825,7 @@ def compare_with_ghcn(res: src.SourceResult, ghcn_stations: Dict[str, Any], ghcn
                 "only_national": len(set(a) - set(b)), "only_ghcn": len(set(b) - set(a)),
                 "best_lag": lag_stats["best_lag"] if diffs else None, "share_by_lag": lag_stats["share_by_lag"] if diffs else None}
         pairs.append(row)
-    return {"pairs": pairs, "national_latest": _latest(res.current), "ghcn_latest": _latest(ghcn_current),
+    return {"pairs": pairs, "unmatched_national": unmatched, "provenance_available": flags is not None, "national_latest": _latest(res.current), "ghcn_latest": _latest(ghcn_current),
             "ghcn_stations_with_data": len(ghcn_current)}
 
 
@@ -790,11 +840,15 @@ def stage_c_report(ctx: src.Ctx, shadow: List[src.SourceResult], ghcn_res: Optio
 
     def ghcn_for(codes: Tuple[str, ...]) -> Tuple[Dict[str, Any], Dict[str, dict]]:
         """GHCN-Stationen und laufendes Jahr; ohne GHCN-Ergebnis im Lauf genau ein Abruf für alle Prüfländer."""
+        if "RO" in codes:
+            if "RO" not in ghcn_data:
+                ghcn_data["RO"] = fetch(ctx, ("RO",))
+            return ghcn_data["RO"]
         if ghcn_res is not None and ghcn_res.status == "ok":
             gst = {k: m for k, m in ghcn_res.stations.items() if m.country_code in codes}
             return gst, {k: v for k, v in ghcn_res.current.items() if k in gst}
         if "all" not in ghcn_data:
-            wanted = sorted({c for r in shadow if r.status == "ok" and r.current for c in codes_of(r)})
+            wanted = sorted({c for r in shadow if r.status == "ok" and r.current for c in codes_of(r) if c != "RO"})
             ghcn_data["all"] = fetch(ctx, wanted)
         gst_all, gcur_all = ghcn_data["all"]
         gst = {k: m for k, m in gst_all.items() if m.country_code in codes}
@@ -820,8 +874,11 @@ def stage_c_report(ctx: src.Ctx, shadow: List[src.SourceResult], ghcn_res: Optio
                 if not cmp["pairs"]:
                     checks.append("keine gleiche Station in GHCN gefunden (Vergleich nicht möglich)")
                 ok_pairs = 0
+                comparable_pairs = 0
                 for p in cmp["pairs"]:
                     pair_ok = True
+                    comparable = any(p[el]["n"] >= GHCN_LAG_MIN_DAYS for el in ("tmax", "tmin"))
+                    comparable_pairs += comparable
                     for el in ("tmax", "tmin"):
                         v = p[el]
                         if v["n"] >= GHCN_LAG_MIN_DAYS and v.get("best_lag") not in (None, 0):
@@ -831,8 +888,11 @@ def stage_c_report(ctx: src.Ctx, shadow: List[src.SourceResult], ghcn_res: Optio
                             pair_ok = False
                             checks.append(f"{p['name']} {el}: {v['share_within_0_1']:.0%} innerhalb 0,1 °C, "
                                           f"mittlere Differenz {v['mean_diff_c']:+.2f} °C")
-                    ok_pairs += pair_ok
+                    ok_pairs += pair_ok and (comparable or res.key != "anm_ro")
                 cmp["pairs_ok"] = ok_pairs
+                cmp["comparable_pairs"] = comparable_pairs
+                if res.key == "anm_ro" and comparable_pairs == 0:
+                    checks.append("Keine ausreichende klimatologische GHCN-Überlappung (mindestens 20 Tage).")
                 nl, gl = cmp["national_latest"], cmp["ghcn_latest"]
                 if nl and gl and nl < gl:
                     lag = (dt.date.fromisoformat(gl) - dt.date.fromisoformat(nl)).days
