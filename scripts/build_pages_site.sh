@@ -25,6 +25,8 @@ required_root_files=(
   js/hyras-tmin.js
   js/bootstrap.js
   mosmix.html
+  wz_tippspiel.html
+  wz_tipps_2026.json
   datenstatus.html
   dashboard_cleanup.css
   dashboard_theme.css
@@ -232,6 +234,27 @@ done
 for file in hyras_regional.js hyras_temperature_interactive.js js/loader.js js/core.js js/uebersicht.js js/gebietsmittel.js js/extreme.js js/stationen-kenntage.js js/stationen-auswertungen.js js/schnee.js js/export-karten-vergleich.js js/stationsprofil.js js/hyras.js js/aktuell.js js/era5-land.js js/europa-stationen.js js/dashboard-state.js js/hyras-tmin.js js/bootstrap.js era5_stratosphere.js; do
   node --check "_site/$file"
 done
+
+# WZ public-only table: explicitly validate the allowlisted data schema.
+python - <<'PY'
+import json
+from pathlib import Path
+d=json.loads(Path("_site/wz_tipps_2026.json").read_text(encoding="utf-8"))
+assert set(d)=={"version","season","updated","source","events"} and d["version"]==1
+for e in d["events"]:
+    assert set(e)=={"id","date","title","columns","rows","published","source","rule"}
+    for c in e["columns"]:
+        assert set(c)=={"label","unit","window","observation","status"}
+    assert set(e["rule"])=={"max_points","penalty_per_step","precision","floor","confirmed"}
+    for r in e["rows"]:
+        assert set(r)=={"name","tips"} and len(r["tips"])==len(e["columns"])
+        assert r["name"].strip().casefold()!="chatgpt (ki-tipp)"
+    for r in e["published"] or []:
+        assert set(r)=={"name","points","rank"}
+        assert r["name"].strip().casefold()!="chatgpt (ki-tipp)"
+assert 'href="wz_tippspiel.html"' in Path("_site/index.html").read_text(encoding="utf-8")
+PY
+python -c 'from pathlib import Path; print(Path("_site/wz_tippspiel.html").read_text(encoding="utf-8").split("<script>",1)[1].split("</script>",1)[0])' | node --check
 
 # Independent verified weather-type catalogues. Missing datasets remain unavailable.
 node --check _site/grosswetterlagen.js
