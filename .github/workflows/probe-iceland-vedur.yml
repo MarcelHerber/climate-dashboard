@@ -1,0 +1,59 @@
+name: Probe Iceland IMO daily data (Prüfabruf)
+
+# Probeabruf Island (Veðurstofa Íslands, api.vedur.is): Wie weit reichen tägliche Tmax/Tmin je Station zurück,
+# welche Stationen sind aktuell, für welche Klimareferenzen reicht es? Entscheidungsgrundlage für einen
+# Stufe-C-Adapter. Nur lesen: kein Cache, kein Commit, keine Veröffentlichung. Bericht als Artefakt und Zusammenfassung.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/probe-iceland-vedur.yml'
+      - 'scripts/probe_vedur_iceland.py'
+  workflow_dispatch:
+    inputs:
+      types:
+        description: "Stationstypen: sj (automatisch), sk (SYNOP), vf (Klimastation)"
+        required: true
+        default: "sj,sk,vf"
+        type: string
+      limit:
+        description: "Nur die ersten N Stationen (0 = alle)"
+        required: false
+        default: "0"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe-iceland-vedur
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[iceland-probe]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Selbsttest
+        run: python scripts/probe_vedur_iceland.py --self-test
+      - name: Probeabruf
+        timeout-minutes: 75
+        shell: bash
+        env:
+          TYPES: ${{ inputs.types || 'sj,sk,vf' }}
+          LIMIT: ${{ inputs.limit || '0' }}
+        run: |
+          set -euo pipefail
+          python scripts/probe_vedur_iceland.py --types "$TYPES" --limit "$LIMIT" --workers 4 --report "$RUNNER_TEMP/iceland_probe.json"
+      - name: Bericht sichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iceland-vedur-probe
+          path: ${{ runner.temp }}/iceland_probe.json
+          if-no-files-found: warn
