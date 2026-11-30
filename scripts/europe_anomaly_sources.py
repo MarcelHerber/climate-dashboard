@@ -1401,6 +1401,10 @@ def run_anm_romania(ctx: Ctx, res: SourceResult) -> SourceResult:
     return _import("europe_anomaly_stage_c").run_anm_romania(ctx, res)
 
 
+def run_vedur_iceland(ctx: Ctx, res: SourceResult) -> SourceResult:
+    return _import("update_vedur_iceland_daily").run(ctx, res)
+
+
 # =========================================================================== Registry
 @dataclass(frozen=True)
 class Spec:
@@ -1434,6 +1438,7 @@ SPECS: Tuple[Spec, ...] = (
     Spec("meteolux_lu", "MeteoLux Luxemburg", "C", ("LU",), run_meteolux, ghcn_codes=("LU",)),
     Spec("metoffice_uk", "Met Office Vereinigtes Königreich", "C", ("GB",), run_metoffice_uk, ghcn_codes=("UK",)),
     Spec("anm_ro", "ANM Rumänien", "C", ("RO",), run_anm_romania, ghcn_codes=("RO",)),
+    Spec("vedur_is", "Veðurstofa Íslands", "C", ("IS",), run_vedur_iceland, ghcn_codes=("IC",)),
 )
 SPEC_BY_KEY = {s.key: s for s in SPECS}
 STAGE_ORDER = ("A", "B1", "B2.1", "B2.2", "B2.3", "C")

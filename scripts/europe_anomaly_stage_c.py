@@ -771,7 +771,7 @@ def compare_with_ghcn(res: src.SourceResult, ghcn_stations: Dict[str, Any], ghcn
         meta = res.stations.get(sid)
         if meta is None:
             continue
-        wmo = national_wmo(sid)
+        wmo = getattr(meta, "wmo", None) or national_wmo(sid)
         for gid, g in ghcn_stations.items():
             if gid not in ghcn_current:
                 continue
@@ -780,7 +780,7 @@ def compare_with_ghcn(res: src.SourceResult, ghcn_stations: Dict[str, Any], ghcn
             if wmo and (gwmo == wmo or (not gwmo and gid.endswith(wmo))) and d <= GHCN_WMO_MATCH_KM:
                 candidates.append((0, d, sid, gid, "WMO"))
             elif d <= GHCN_MATCH_KM:
-                if res.key == "anm_ro":
+                if res.key in ("anm_ro", "vedur_is"):
                     if gwmo and wmo and gwmo != wmo:
                         continue
                     if norm(meta.name) != norm(g.name):
@@ -825,7 +825,7 @@ def compare_with_ghcn(res: src.SourceResult, ghcn_stations: Dict[str, Any], ghcn
                 "only_national": len(set(a) - set(b)), "only_ghcn": len(set(b) - set(a)),
                 "best_lag": lag_stats["best_lag"] if diffs else None, "share_by_lag": lag_stats["share_by_lag"] if diffs else None}
         pairs.append(row)
-    return {"pairs": pairs, "unmatched_national": unmatched, "provenance_available": flags is not None, "national_latest": _latest(res.current), "ghcn_latest": _latest(ghcn_current),
+    return {"pairs": pairs, "unmatched_ghcn": sorted(set(ghcn_current) - used), "unmatched_national": unmatched, "provenance_available": flags is not None, "national_latest": _latest(res.current), "ghcn_latest": _latest(ghcn_current),
             "ghcn_stations_with_data": len(ghcn_current)}
 
 
@@ -899,6 +899,20 @@ def stage_c_report(ctx: src.Ctx, shadow: List[src.SourceResult], ghcn_res: Optio
                     entry["timeliness_warning"] = f"nationaler Datenstand {nl} liegt {lag} Tage hinter GHCN ({gl})"
             except Exception as exc:                                    # Vergleich ist Information, kein Abbruchgrund
                 checks.append(f"GHCN-Vergleich nicht möglich: {type(exc).__name__}: {exc}")
+        if res.key == "vedur_is" and res.status == "ok":
+            # Even identical GHCN values do not prove the observation window.
+            checks.append("SYNOP txx/tnn: amtliche Definition des Messfensters noch nicht bestätigt.")
+            path = ctx.cache_dir / "stage_c" / f"vedur_is_pruefung_{ctx.year}.json"
+            if path.exists():
+                detail = json.loads(path.read_text(encoding="utf-8"))
+                entry["imo_quality"] = detail
+                if detail["errors"]:
+                    checks.append(f"IMO: {len(detail['errors'])} aktuelle Stationsabrufe fehlgeschlagen.")
+            cmp = entry.get("ghcn_comparison", {})
+            if cmp.get("unmatched_ghcn"):
+                checks.append(f"IMO: {len(cmp['unmatched_ghcn'])} GHCN-Reihen noch ohne eindeutiges Stationspaar.")
+            if not cmp.get("comparable_pairs"):
+                checks.append("IMO: keine ausreichende GHCN-Überlappung.")
         entry["open_points"] = checks
         entry["ready_for_handover"] = res.status == "ok" and not checks
         out["sources"].append(entry)

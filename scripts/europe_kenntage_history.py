@@ -119,6 +119,17 @@ def load_history(ctx, key, cutoff):
             p = pickle.load(f)
         if p.get("cutoff") == cutoff and p.get("indicators") == INDICATORS:
             return p
+    if key == "vedur_is":
+        import europe_anomaly_stage_c as sc
+        hist = sc.load_history(ctx, key, cutoff)
+        if hist is None:
+            raise FileNotFoundError(f"{key}: no complete daily history through {cutoff}")
+        out = {sid: years for sid, ser in hist["series"].items() if (years := from_series(ser, cutoff))}
+        if not out:
+            raise ValueError(f"{key}: no valid annual summaries")
+        payload = {"cutoff": cutoff, "indicators": INDICATORS, "stations": out, "provisional": []}
+        atomic_pickle(path, payload)
+        return payload
     if key in src.CORE_BUILD_PREFIXES:
         prefix = src.CORE_BUILD_PREFIXES[key]
         files = sorted(ctx.adapters_dir.glob(f"{prefix}_through_{cutoff}_core*_h{src.HOOK_VERSION}.pkl.gz"))

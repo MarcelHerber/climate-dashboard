@@ -2373,7 +2373,7 @@ def test_meteolux() -> None:
             allg = {"A": ghcn_meta, "B": core.StationMeta("UK000003772", 51.5, -0.4, 25.0, "HEATHROW", "UK", "UK", "GHCN", "x")}
             assert set(src.ghcn_rest_stations(allg, {"LU"})) == {"B"} and set(src.ghcn_rest_stations(allg)) == {"A", "B"}
             assert "An nationale Quellen übergeben: LU" in src.ghcn_rest_note({"LU"})
-            assert "GB, LU, PT, RO" in src.ghcn_rest_note(())
+            assert all(c in src.ghcn_rest_note(()) for c in ("GB", "IS", "LU", "PT", "RO"))
             # Jahreswechsel (allgemeiner Jahresabschluss): 2026 vorläufig anhängen, nach Lieferung des 31.12. endgültig
             p.set(lu, "utc_today", lambda: date(2027, 2, 10))
             p.set(src, "_today", lambda: date(2027, 1, 5))
@@ -2742,7 +2742,59 @@ def test_anm_ghcn_provenance() -> None:
     passed("ANM: eindeutige WMO-Zuordnung, keine doppelte Küstenstation, Stundenextreme getrennt")
 
 
-TESTS.extend([test_anm_romania, test_anm_ghcn_provenance])
+def test_vedur_iceland() -> None:
+    import update_vedur_iceland_daily as ice
+    import europe_anomaly_stage_c as sc
+    ice.self_test()
+    today = date(2026, 11, 30)
+    fixture = [{"station":1,"type":"sk","name":"Reykjavík","lat":64.1,"lon":-21.9,
+                "start":2024,"wigos":"0-20000-0-04030"},
+               {"station":2,"type":"sj","name":"Reykjavík","lat":64.1,"lon":-21.9001,"start":2024}]
+    calls = Counter()
+    fail = {"active": True}
+    def fake(kind, sid, first, last):
+        calls[sid,first.year] += 1
+        if sid == 2 and first.year == 2025 and fail["active"]:
+            raise RuntimeError("simulated 429")
+        rows = []
+        d = first
+        while d <= last:
+            x = ((d.toordinal() * 37) % 161) / 10
+            a,b = ("tx","tn") if kind=="aws" else ("txx","tnn")
+            rows.append({"time":d.isoformat(),a:x,b:x-5})
+            d += dt.timedelta(days=1)
+        return rows
+    p=Patched()
+    p.set(ice,"fetch_stations",lambda:fixture)
+    p.set(ice,"fetch_days",fake)
+    p.set(ice,"utc_today",lambda:today)
+    p.set(sc,"fetch_ghcn_current",lambda ctx,codes: ({},{}))
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec=src.SPEC_BY_KEY["vedur_is"]
+            ctx=src.Ctx(year=2026,cache_dir=Path(tmp),workers=2,log=lambda m:None)
+            assert spec not in src.select_specs(None,ctx.ghcn_handover)
+            src.run_sources(ctx,[spec])
+            assert ctx.shadow[0].status=="building"
+            fail["active"]=False
+            results=src.run_sources(ctx,[spec])
+            assert all(r.key!="vedur_is" for r in results)
+            res=ctx.shadow[0]
+            assert res.status=="ok",res.message
+            assert calls[1,2024]==calls[2,2024]==calls[1,2025]==1 and calls[2,2025]==2
+            assert set(res.engines)==set(res.current)=={"VEDUR:sk:1","VEDUR:sj:2"}
+            assert "11-30" not in res.current["VEDUR:sk:1"]["TMAX"]
+            detail=json.loads((Path(tmp)/"stage_c"/"vedur_is_pruefung_2026.json").read_text())
+            assert detail["same_site_pairs"][0]["accepted"] and not detail["synop_day_window_verified"]
+            assert not ctx.stage_c_report["sources"][0]["ready_for_handover"]
+            assert any("Messfenster" in q for q in ctx.stage_c_report["sources"][0]["open_points"])
+    finally:
+        p.restore()
+        src.uninstall_hooks()
+    passed("Island: Tages-QC, fortsetzbare Stationsjahre, getrennte SYNOP/AWS, Überlappung und Freigabesperre")
+
+
+TESTS.extend([test_anm_romania, test_anm_ghcn_provenance, test_vedur_iceland])
 
 
 def run_all(only: str = "") -> None:

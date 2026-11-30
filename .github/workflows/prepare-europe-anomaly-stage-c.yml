@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       sources:
-        description: "Stufe-C-Quellen: C, meteolux_lu, metoffice_uk oder anm_ro"
+        description: "Stufe-C-Quellen: C, meteolux_lu, metoffice_uk, anm_ro oder vedur_is"
         required: true
         default: "C"
         type: string
@@ -54,6 +54,7 @@ jobs:
           python -m py_compile scripts/europe_anomaly_sources.py scripts/europe_anomaly_stage_c.py scripts/update_meteolux_luxembourg_daily.py scripts/update_anm_romania_daily.py scripts/update_europe_anomaly_map.py scripts/test_europe_anomaly.py
           python scripts/update_meteolux_luxembourg_daily.py --self-test
           python scripts/update_anm_romania_daily.py --self-test
+          python scripts/update_vedur_iceland_daily.py --self-test
           python scripts/update_metoffice_uk_midas_station_cache.py --self-test
           python scripts/update_metoffice_uk_ecad_current.py --self-test
           python - <<'PY'
@@ -72,7 +73,7 @@ jobs:
           echo "year=$(date -u +%Y)" >> "$GITHUB_OUTPUT"
           mkdir -p .cache/europe-anomaly-stage-c
       - name: ANM-Probeabruf (Portal und EDR-API, Datumsabgleich; nur zur Information)
-        if: inputs.sources == '' || inputs.sources == 'C' || contains(inputs.sources, 'anm_ro')
+        if: '!contains(github.event.head_commit.message, ''[vedur-is-only]'') && (inputs.sources == '''' || inputs.sources == ''C'' || contains(inputs.sources, ''anm_ro''))'
         continue-on-error: true
         timeout-minutes: 10
         shell: bash
@@ -92,7 +93,7 @@ jobs:
           CEDA_ACCESS_TOKEN: ${{ secrets.CEDA_ACCESS_TOKEN }}
           CEDA_USERNAME: ${{ secrets.CEDA_USERNAME }}
           CEDA_PASSWORD: ${{ secrets.CEDA_PASSWORD }}
-          SOURCES: ${{ inputs.sources || (contains(github.event.head_commit.message, '[anm-ro-only]') && 'anm_ro') || 'C' }}
+          SOURCES: ${{ inputs.sources || (contains(github.event.head_commit.message, '[vedur-is-only]') && 'vedur_is') || (contains(github.event.head_commit.message, '[anm-ro-only]') && 'anm_ro') || 'C' }}
           BASELINE_ONLY: ${{ inputs.baseline_only }}
           FORCE_BASELINE: ${{ inputs.force_baseline }}
           YEAR: ${{ steps.dates.outputs.year }}
@@ -126,6 +127,11 @@ jobs:
                   print(f"- Quellenflags verfügbar: {cmp.get('provenance_available')}")
               for p in cmp.get("pairs", []):
                   print(f"- {p['name']} ↔ {p['ghcn']} ({p['match']}, {p['distance_km']} km): Tmax {p['tmax']}, Tmin {p['tmin']}")
+              imo = s.get("imo_quality")
+              if imo:
+                  print(f"- IMO: {imo['current_stations']} mit Tageswerten, {imo['fresh_complete_stations']} aktuell, {len(imo['errors'])} Abruffehler")
+                  for pair in imo["same_site_pairs"]:
+                      print(f"- SYNOP/AWS {pair['name']}: {pair['distance_km']} km; Überlappung {pair['accepted']}; {pair['reasons']}")
               print()
           import glob, os
           for path in sorted(glob.glob(os.path.join(os.path.dirname(sys.argv[1]), "anm_ro_anschlusstest_*.json"))):
