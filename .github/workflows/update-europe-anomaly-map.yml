@@ -177,7 +177,37 @@ jobs:
         run: |
           set -euo pipefail
           args=(--year "$YEAR" --cache-dir .cache/europe-anomaly --workers 6 --max-runtime-minutes "$RUNTIME_MINUTES" --output "$RUNNER_TEMP/europe_anomaly")
-          if [[ "$FULL_PUBLISH" != "true" ]]; then args+=(--sources "$SOURCES"); fi
+          if [[ "$FULL_PUBLISH" != "true" ]]; then
+            args+=(--sources "$SOURCES")
+          else
+            # Check both official MF catalogs before spending time on the other sources.
+            # Reuse this run's successful metadata, never old cached observations.
+            unset MF_RUN_CATALOG
+            export MF_CATALOG_TARGET="$RUNNER_TEMP/mf-run-catalog.json"
+            python - <<'PY'
+          import json, os, sys, time
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          import update_europe_station_records as core
+          for attempt in range(1, 4):
+              try:
+                  resources = core.discover_mf_resources()
+                  if {r["dataset"] for r in resources} != {"principal", "complementary"}:
+                      raise RuntimeError("Nicht beide Météo-France-Kataloge vollständig verfügbar.")
+                  year = int(os.environ["YEAR"])
+                  if {r["dataset"] for r in resources if r["period"][0] <= year <= r["period"][1]} != {"principal", "complementary"}:
+                      raise RuntimeError("Keine aktuellen Ressourcen für beide Météo-France-Kataloge.")
+                  Path(os.environ["MF_CATALOG_TARGET"]).write_text(json.dumps(resources), encoding="utf-8")
+                  print(f"Météo-France Vorprüfung OK: {len(resources)} Ressourcen.", flush=True)
+                  break
+              except Exception as exc:
+                  print(f"Météo-France Vorprüfung {attempt}/3: {exc}", flush=True)
+                  if attempt == 3:
+                      raise
+                  time.sleep(60 * attempt)
+          PY
+            export MF_RUN_CATALOG="$MF_CATALOG_TARGET"
+          fi
           if [[ -n "$FORCE_BASELINE" ]]; then args+=(--force-baseline "$FORCE_BASELINE"); fi
           if [[ "$BASELINE_ONLY" == "true" ]]; then args+=(--baseline-only --strict); fi
           python scripts/update_europe_anomaly_map.py "${args[@]}"

@@ -653,6 +653,15 @@ def mf_resource_department(text: str) -> Optional[str]:
 
 def discover_mf_resources() -> List[dict]:
     """Read official data.gouv.fr resource metadata for both MF daily datasets."""
+    # Only used by the full anomaly publishing job after a successful live preflight.
+    snapshot = os.environ.get("MF_RUN_CATALOG", "").strip()
+    if snapshot:
+        resources = json.loads(Path(snapshot).read_text(encoding="utf-8"))
+        if not isinstance(resources, list) or not resources or {r["dataset"] for r in resources} != {"principal", "complementary"}:
+            raise RuntimeError("Unvollständiger Météo-France-Katalog aus diesem Lauf.")
+        for r in resources:
+            r["period"] = tuple(r["period"])
+        return resources
     resources: List[dict] = []
     for label, api_url in (("principal", MF_DATASET_API), ("complementary", MF_COMP_DATASET_API)):
         payload = read_url_json(api_url)
