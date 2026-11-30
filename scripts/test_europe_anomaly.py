@@ -1836,7 +1836,7 @@ def test_cli() -> None:
     try:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "m"
-            args = ["--year", str(year), "--output", str(out), "--cache-dir", str(Path(tmp) / "c"), "--sources", "t_ok,t_bad"]
+            args = ["--year", str(year), "--output", str(out), "--cache-dir", str(Path(tmp) / "c"), "--sources", "t_ok,t_bad", "--ghcn-handover", "none"]
             assert cli.main(args) == 0 and (out / "index.json").exists()                    # nicht strikt: Karte mit Lücken
             import json
             idx = json.loads((out / "index.json").read_text(encoding="utf-8"))
@@ -1844,9 +1844,9 @@ def test_cli() -> None:
             out2 = Path(tmp) / "m2"
             assert cli.main(args[:3] + [str(out2)] + args[4:] + ["--strict"]) == 1 and (out2 / "index.json").exists()
             out3 = Path(tmp) / "m3"
-            assert cli.main(["--year", str(year), "--output", str(out3), "--cache-dir", str(Path(tmp) / "c"), "--sources", "t_bad"]) == 1
+            assert cli.main(["--year", str(year), "--output", str(out3), "--cache-dir", str(Path(tmp) / "c"), "--sources", "t_bad", "--ghcn-handover", "none"]) == 1
             assert not out3.exists()                                                         # nichts exportiert, wenn keine Quelle liefert
-            assert cli.main(["--baseline-only", "--year", str(year), "--output", str(out3), "--cache-dir", str(Path(tmp) / "c"), "--sources", "t_ok"]) == 0
+            assert cli.main(["--baseline-only", "--year", str(year), "--output", str(out3), "--cache-dir", str(Path(tmp) / "c"), "--sources", "t_ok", "--ghcn-handover", "none"]) == 0
             assert not out3.exists()
     finally:
         src.SPECS, src.SPEC_BY_KEY = real, real_by_key
