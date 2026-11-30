@@ -1,4 +1,10 @@
 {
  "_doc": "Stufe C: Freigabe der GHCN-Übergabe je Land. Schlüssel = GHCN/FIPS-Code (LU = Luxemburg, UK = Vereinigtes Königreich). Ein Land erst eintragen, wenn der Prüfbericht (.cache/europe-anomaly-stage-c/stage_c/pruefbericht.json) die nationale Quelle als bereit ausweist. Eintrag: {\"source\": \"meteolux_lu\", \"approved_on\": \"JJJJ-MM-TT\", \"evidence\": \"Prüflauf/Bericht\"}. Ohne Eintrag liefert GHCN das Land weiter und die Stufe-C-Quelle läuft nur im Prüfmodus.",
- "countries": {}
+ "countries": {
+  "RO": {
+   "source": "anm_ro",
+   "approved_on": "2026-11-30",
+   "evidence": "Stage C ready_for_handover, 41/41 tests, https://github.com/MarcelHerber/climate-dashboard/actions/runs/46396764253; provenance diagnosis https://github.com/MarcelHerber/climate-dashboard/actions/runs/46394554240"
+  }
+ }
 }

@@ -9,6 +9,7 @@ on:
       - "scripts/europe_anomaly_map.py"
       - "scripts/update_europe_anomaly_map.py"
       - "scripts/test_europe_anomaly.py"
+      - "scripts/europe_anomaly_ghcn_handover.json"
       - ".github/workflows/update-europe-anomaly-map.yml"
   workflow_dispatch:
     inputs:
@@ -60,7 +61,7 @@ jobs:
 
   build:
     # Targeted pushes launch only the explicitly selected historical stage.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-a]') || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]') || contains(github.event.head_commit.message, '[anomaly-baseline-b23-resume]'))))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-a]') || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]') || contains(github.event.head_commit.message, '[anomaly-baseline-b23-resume]') || contains(github.event.head_commit.message, '[anomaly-publish-full]'))))
     needs: self-test
     permissions:
       contents: write
@@ -168,13 +169,15 @@ jobs:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
           FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
           SOURCES: ${{ inputs.sources || (contains(github.event.head_commit.message, '[anomaly-baseline-b23-resume]') && 'B2.3' || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]') && 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') && 'B2.2' || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') && 'B2.1' || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') && 'B1' || 'A') }}
-          BASELINE_ONLY: ${{ github.event_name == 'push' || inputs.baseline_only }}
+          BASELINE_ONLY: ${{ (github.event_name == 'push' && !contains(github.event.head_commit.message, '[anomaly-publish-full]')) || inputs.baseline_only }}
+          FULL_PUBLISH: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-publish-full]') }}
           FORCE_BASELINE: ${{ inputs.force_baseline }}
           RUNTIME_MINUTES: ${{ (inputs.sources == 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]')) && '180' || '45' }}
           YEAR: ${{ steps.dates.outputs.year }}
         run: |
           set -euo pipefail
-          args=(--year "$YEAR" --sources "$SOURCES" --cache-dir .cache/europe-anomaly --workers 6 --max-runtime-minutes "$RUNTIME_MINUTES" --output "$RUNNER_TEMP/europe_anomaly")
+          args=(--year "$YEAR" --cache-dir .cache/europe-anomaly --workers 6 --max-runtime-minutes "$RUNTIME_MINUTES" --output "$RUNNER_TEMP/europe_anomaly")
+          if [[ "$FULL_PUBLISH" != "true" ]]; then args+=(--sources "$SOURCES"); fi
           if [[ -n "$FORCE_BASELINE" ]]; then args+=(--force-baseline "$FORCE_BASELINE"); fi
           if [[ "$BASELINE_ONLY" == "true" ]]; then args+=(--baseline-only --strict); fi
           python scripts/update_europe_anomaly_map.py "${args[@]}"
@@ -222,7 +225,7 @@ jobs:
           gh cache list --key "$NEW_KEY" --ref refs/heads/main --json key,sizeInBytes | jq -e --arg key "$NEW_KEY" 'any(.[]; .key == $key and .sizeInBytes > 0)' >/dev/null
           gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/update-europe-anomaly-map.yml/dispatches" -f ref=main -f 'inputs[sources]=B2.3' -f 'inputs[baseline_only]=true'
       - name: Kartenexport prüfen und bisherige Quellen schützen
-        if: github.event_name == 'workflow_dispatch' && inputs.baseline_only == false
+        if: (github.event_name == 'workflow_dispatch' && inputs.baseline_only == false) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-publish-full]'))
         shell: bash
         run: |
           set -euo pipefail
@@ -233,6 +236,15 @@ jobs:
           import europe_anomaly_map as emap
           stage = Path(os.environ["RUNNER_TEMP"]) / "europe_anomaly"
           new = emap.validate_output(stage)
+          # A handover must never remove GHCN without replacing it with a working national source.
+          from europe_anomaly_stage_c import load_handover
+          import europe_anomaly_sources as src
+          approved = load_handover(Path("scripts/europe_anomaly_ghcn_handover.json"))
+          for spec in src.SPECS:
+              if src.stage_c_live(spec, approved):
+                  row = next((s for s in new["sources"] if s["key"] == spec.key), {})
+                  if row.get("status") != "ok" or not row.get("stations") or not row.get("latest_date"):
+                      raise SystemExit(f"Freigegebene Ersatzquelle fehlt: {spec.key}")
           target = Path("europe_anomaly")
           emap.ensure_cleanable(target)
           old_index = target / "index.json"
@@ -258,7 +270,7 @@ jobs:
           rm -rf europe_anomaly
           mv "$RUNNER_TEMP/europe_anomaly" europe_anomaly
       - name: Ausschließlich neue Europa-Anomaliedaten veröffentlichen
-        if: github.event_name == 'workflow_dispatch' && inputs.baseline_only == false
+        if: (github.event_name == 'workflow_dispatch' && inputs.baseline_only == false) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-publish-full]'))
         id: publish
         shell: bash
         run: |
