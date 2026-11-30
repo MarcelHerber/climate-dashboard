@@ -412,7 +412,7 @@ function tooltipHtml(st, row, m, iso) {
   const flags = S.flagsByIdx.get(st.i) || [];
   const lines = ["<b>" + esc(st.name) + "</b> · " + esc(countryName(st.country))];
   if (m.kind === "records") lines.push(esc(recordText(row, flags)));
-  else if (m.kind === "anom") lines.push(row[F[m.anom]] === null ? "Klimamittel fehlt (zu wenige Referenzjahre)" : esc(METRICS[$("eaMetric").value].label) + ": " + esc(anom(row[F[m.anom]])));
+  else if (m.kind === "anom") lines.push(row[F[m.anom]] === null ? (row[F[m.value]] === null ? "Kein Messwert dieser Größe an diesem Tag" : "Klimamittel fehlt (zu wenige Referenzjahre)") : esc(METRICS[$("eaMetric").value].label) + ": " + esc(anom(row[F[m.anom]])));
   else lines.push(esc(m.label) + ": " + esc(temp(row[F[m.value]])));
   if (flags.length && m.kind !== "records") lines.push(esc(recordText(row, flags)));
   return lines.join("<br>");
@@ -445,6 +445,23 @@ function stationNote() {
   return "";
 }
 
+// Schalter „Stationen ohne Klimamittel ausblenden“: wirkt nur in der Anomalie-Darstellung und nur auf die Kartenpunkte (grau, gestrichelt). Kennzahlen,
+// Ranglisten und Länderübersicht zählen diese Stationen unverändert weiter; die Zahl der ausgeblendeten Stationen steht ausdrücklich in Hinweis, Statuszeile und Export.
+const hideNoRef = m => !!m && m.kind === "anom" && !!$("eaHideNoRef") && $("eaHideNoRef").checked;
+function noRefNote() {
+  const h = S.noRefHidden;
+  if (!h) return "";
+  const st = n => num(n) + (n === 1 ? " Station" : " Stationen");
+  return st(h.ref) + " ohne Klimamittel (zu wenige Referenzjahre) ausgeblendet" + (h.noValue ? " · " + st(h.noValue) + " ohne Messwert dieser Größe ausgeblendet" : "");
+}
+function syncNoRefControl(m) {
+  const box = $("eaHideNoRef"), hint = $("eaNoRefHint");
+  if (!box || !hint) return;
+  box.disabled = m.kind !== "anom";
+  const text = m.kind !== "anom" ? "Nur in der Anomalie-Darstellung verfügbar." : noRefNote() ? noRefNote() + ". Kennzahlen und Länderübersicht zählen sie weiter." : "";
+  hint.textContent = text; hint.hidden = !text;
+}
+
 function legendModel(m) {
   let items, strip = null;
   if (m.kind === "anom") {
@@ -461,7 +478,7 @@ function legendModel(m) {
   else if (m.kind === "tmin") items = [["< −20", "#35275f"], ["−10", "#4f66a6"], ["0", "#79a6c7"], ["10", "#a9c9ba"], ["20", "#dfa05d"], ["≥ 25 °C", "#963342"]];
   else items = [["Warmrekord", REC_WARM], ["Kälterekord", REC_COLD], ["beides", REC_BOTH]];
   const notes = [];
-  if (m.kind === "anom") notes.push({ label: "ohne Klimamittel", color: NA_COLOR, dashed: true });
+  if (m.kind === "anom" && !S.hideNoRef) notes.push({ label: "ohne Klimamittel", color: NA_COLOR, dashed: true });
   if (stationMode() !== "day") notes.push({ label: "kein Wert an diesem Tag", color: NA_COLOR, faint: true });
   notes.push({ label: "Quelle fehlt oder ohne Werte an diesem Tag", color: "#c9b79c", square: true, border: "#8a6d3b" });
   return { items, strip, notes, text: m.kind !== "records" ? "Dicker dunkler Rand: Tagesrekord in der gewählten Richtung" : "" };
@@ -496,11 +513,12 @@ function render(day, iso, light) {
   const rows = rowsAll.filter(r => inSel(S.stations[r[F.idx]]));
   const gaps = dayGaps(rowsAll, iso);
 
+  S.hideNoRef = hideNoRef(m);
   legend(m);
   S.layer.clearLayers();
   const noVal = [], noAnom = [], withVal = [], rec = [];
   const sizeByAnom = $("eaSize").checked && m.kind === "anom", mode = stationMode();
-  let hidden = 0;
+  let hidden = 0, hiddenNoRef = 0, hiddenNoValue = 0;
   for (const st of S.stations) {
     if (!inSel(st) || !Number.isFinite(st.lat) || !Number.isFinite(st.lon)) continue;
     const row = S.rowByIdx.get(st.i);
@@ -522,6 +540,7 @@ function render(day, iso, light) {
     const a = row[F[m.anom]], v = row[F[m.value]];
     if (mode === "day" && v === null) { hidden++; continue; }                                                // Zeile vorhanden, aber ohne Messwert der gewählten Größe
     if (m.kind === "anom" && a === null) {
+      if (S.hideNoRef) { if (v === null) hiddenNoValue++; else hiddenNoRef++; continue; }                // Schalter „ohne Klimamittel ausblenden“; die Zahl steht in Hinweis, Status und Export
       style = { radius: 3.8, weight: 1, color: "#26313a", opacity: .75, fillColor: NA_COLOR, fillOpacity: .55, dashArray: "2 2" };
       noAnom.push([st, row, style]);
       continue;
@@ -538,6 +557,8 @@ function render(day, iso, light) {
   withVal.sort((x, y) => Math.abs(x[1][F[m.anom]] ?? 0) - Math.abs(y[1][F[m.anom]] ?? 0));       // Extremwerte zuletzt, also oben
   S.drawn = [...noVal, ...noAnom, ...withVal, ...rec];
   S.hiddenInactive = hidden;
+  S.noRefHidden = S.hideNoRef ? { ref: hiddenNoRef, noValue: hiddenNoValue } : null;
+  syncNoRefControl(m);
   S.drawnIdx = new Set(S.drawn.map(d => d[0].i));
   S.view = { m, iso, rows, rowsAll, gaps };
   drawMissingCountries();
@@ -724,6 +745,7 @@ function method() {
   add("Einheiten", esc(idx.units || ""));
   add("Stationsauswahl", "Aktiv: Station hat in den letzten 12 Monaten vor dem Datenstand mindestens einen Tmax- oder Tmin-Wert (Datum der letzten Messung aus dem Export); Stationen mit Wert am gewählten Tag werden nie ausgeblendet. Alle Stationen: alle Stationen des Exports, auch ohne Wert am gewählten Tag (blass, „kein Wert an diesem Tag“). Nur mit Wert am gewählten Tag: nur Stationen mit Messwert der gewählten Größe. Der Export enthält nur Stationen mit Werten im Exportjahr.");
   add("Klimamittel", esc(idx.normals_rule?.text || ""));
+  add("Ohne Klimamittel", "Stationen mit zu wenigen Referenzjahren haben für die gewählte Referenz kein Klimamittel und damit keine Anomalie; sie werden grau gestrichelt gezeigt und nie mit einer anderen Referenz oder Quelle ersetzt. Der Schalter „Stationen ohne Klimamittel ausblenden“ nimmt sie nur aus der Karte; die Kennzahlen und die Länderübersicht zählen sie weiter.");
   add("Referenzen", esc(idx.references.map(r => r.label).join(" · ")));
   add("Rekorde", esc(idx.record_year_rule || ""));
   add("Rekordstatus", esc(Object.entries(idx.status_codes || {}).map(([k, v]) => k + " = " + v).join(" · ")));
@@ -980,6 +1002,7 @@ async function exportModel() {
     kpi("eaKpiStations") + " Stationen mit Wert · " + kpi("eaKpiAnomaly") + " mit Anomalie · " + kpi("eaKpiNoRef") + " ohne Klimamittel · " + kpi("eaKpiRecords") + " Rekordstationen"
   ];
   if (stationNote()) lines.push("Stationsauswahl: " + stationNote());
+  if (noRefNote()) lines.push("Klimamittel: " + noRefNote() + " (in den Kennzahlen mitgezählt)");
   const gapKeys = new Set(dayGapList.map(g => g.key));
   const okSources = (idx.sources || []).filter(x => x.status === "ok" && !gapKeys.has(x.key)).map(x => x.label);
   const footer = [
@@ -1276,7 +1299,7 @@ async function draw(light) {
     const n = S.counts[iso.slice(5)] || 0, full = S.counts[S.idx.default_date.slice(5)] || 0;
     const partial = full && n < 0.5 * full ? " · Tag unvollständig: " + num(n) + " von " + num(full) + " Stationen" : "";
     const gapNote = S.view.gaps.length ? " · Quellen ohne Werte an diesem Tag: " + S.view.gaps.map(gapName).join(", ") : "";
-    const activeNote = stationNote() ? " · " + stationNote() : "";
+    const activeNote = (stationNote() ? " · " + stationNote() : "") + (noRefNote() ? " · " + noRefNote() : "");
     setStatus(metric().label + " · " + dateText(iso) + " · " + num(day.rows.length) + " Stationen · " + basisText(metric(), iso) + partial + gapNote + activeNote);
     $("eaMapTitle").textContent = metric().label + " · " + dateText(iso);
     return true;
@@ -1314,7 +1337,7 @@ async function start(force) {
 }
 
 function bind() {
-  for (const id of ["eaMetric", "eaRef", "eaDirection", "eaYears", "eaCountry", "eaDate", "eaSize", "eaStations"]) $(id).addEventListener("change", () => {
+  for (const id of ["eaMetric", "eaRef", "eaDirection", "eaYears", "eaCountry", "eaDate", "eaSize", "eaStations", "eaHideNoRef"]) $(id).addEventListener("change", () => {
     if (!S.ready) return;
     if (id === "eaDate") { stopAnim(); animReset(); }
     if (id === "eaCountry") { S.selected = null; fitCountry(); }

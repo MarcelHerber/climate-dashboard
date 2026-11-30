@@ -61,6 +61,10 @@ details[open]>summary::after{transform:rotate(180deg)}
 .ea-date button:disabled,.ea-field select:disabled,.ea-action:disabled{opacity:.45;cursor:not-allowed}
 .ea-check{display:flex;gap:9px;align-items:flex-start;font-size:.84rem;color:var(--ea-muted);cursor:pointer}
 .ea-check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--ea-accent);flex:none}
+.ea-check-field{display:flex;flex-direction:column;gap:4px}
+.ea-check-field .ea-hint{margin:0 0 0 27px}
+.ea-check input:disabled{cursor:not-allowed}
+.ea-check:has(input:disabled){opacity:.55;cursor:not-allowed}
 .ea-action{min-height:44px;border:1px solid var(--ea-field);border-radius:9px;background:var(--ea-soft);color:var(--ea-ink);font:inherit;font-weight:600;cursor:pointer}
 .ea-action:not(:disabled):hover,.ea-date button:not(:disabled):hover{background:var(--ea-hover)}
 :focus-visible{outline:3px solid var(--ea-accent);outline-offset:2px}
