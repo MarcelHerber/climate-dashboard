@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Stufe C des Europa-Anomalie- und Rekordmonitors: nationale Quellen für Länder, die bisher über GHCN-Daily laufen.
 
-Angebunden: Luxemburg (MeteoLux Findel) und Vereinigtes Königreich (Met Office MIDAS Open + ECA&D-UKMO-Tageswerte).
+Angebunden: Luxemburg (MeteoLux Findel), Vereinigtes Königreich (Met Office MIDAS Open + ECA&D-UKMO-Tageswerte) und
+Rumänien (ANM: Portal-Jahresdateien als Historie, laufendes Jahr je Station aus der ANM-EDR-API oder dem Portal).
 
 Regeln (Präzisierung des Quellenprinzips)
 -----------------------------------------
@@ -9,7 +10,9 @@ Regeln (Präzisierung des Quellenprinzips)
 * Historie und laufendes Jahr dürfen aus unterschiedlichen Quellen stammen, wenn nachweislich dieselbe Station
   und vergleichbare Messgrößen vorliegen. UK: MIDAS-Historie (09-09 UTC) und ECA&D TX9/TN9 der UKMO. Der Nachweis
   ist ein Überlappungstest je Station im letzten MIDAS-Jahr (Tageswerte müssen ohne Datumsversatz übereinstimmen).
-  Stationen ohne bestandenen Test bekommen keine ECA&D-Werte.
+  Stationen ohne bestandenen Test bekommen keine ECA&D-Werte. RO: Portal und EDR-API sind dieselbe ANM-Datenbasis;
+  die EDR-Werte einer Station werden nur nach bestandenem Anschlusstest gegen das Portal verwendet (gleiche Werte ohne
+  Datumsversatz), sonst liefert das Portal das laufende Jahr dieser Station. Je Station und Jahr genau eine Quelle.
 * Kein stiller Ersatz fehlender Tageswerte: Fehlt ein Tag in der nationalen Quelle, bleibt er fehlend.
 * GHCN-Übergabe: Solange ein Land nicht freigegeben ist (``europe_anomaly_ghcn_handover.json`` bzw. Ctx.ghcn_handover),
   läuft seine Stufe-C-Quelle nur im Prüfmodus. Sie wird dann nicht exportiert; GHCN liefert das Land weiter.
@@ -31,6 +34,8 @@ import json
 import math
 import pickle
 import threading
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
@@ -50,6 +55,7 @@ UK_LAGS = (-1, 0, 1)
 # (GHCN-Koordinaten sind oft auf Bogenminuten gerundet).
 GHCN_MATCH_KM = 3.0
 GHCN_WMO_MATCH_KM = 10.0
+GHCN_LAG_MIN_DAYS = 20                    # ab so vielen gemeinsamen Tagen gilt ein Datumsversatz als offener Punkt
 
 
 # =========================================================================== Historie je Quelle (Jahreswechsel)
@@ -320,6 +326,29 @@ def _match(a: Dict[int, int], b: Dict[int, int], lag: int) -> Tuple[int, int, in
     return n, same, close, (diff_sum / n if n else 0.0)
 
 
+def compare_element(label: str, a: Dict[int, int], b: Dict[int, int], *, min_days: int, min_share: float,
+                    lags: Tuple[int, ...] = UK_LAGS) -> Tuple[dict, Optional[str]]:
+    """Tageswerte zweier Quellen ({Tagesordinal: Zehntelgrad}) bei Versatz -1/0/+1 für b vergleichen.
+
+    Rückgabe (Kennzahlen bei Versatz 0 samt bestem Versatz, Ablehnungsgrund oder None).
+    """
+    per_lag = {}
+    for lag in lags:
+        n, same, close, mean = _match(a, b, lag)
+        per_lag[lag] = {"n": n, "exact": same, "close": close, "share": (close / n if n else 0.0), "mean_diff": round(mean / 10.0, 3)}
+    best = max(lags, key=lambda lg: (per_lag[lg]["share"], per_lag[lg]["n"], lg == 0))
+    z = per_lag[0]
+    stats = {"n": z["n"], "share_within_0_1": round(z["share"], 4), "exact": z["exact"], "mean_diff_c": z["mean_diff"],
+             "best_lag": best, "share_by_lag": {str(lg): round(v["share"], 4) for lg, v in per_lag.items()}}
+    if z["n"] < min_days:
+        return stats, f"{label}: nur {z['n']} gemeinsame Tage"
+    if best != 0:
+        return stats, f"{label}: beste Übereinstimmung bei {best:+d} Tag(en) Versatz"
+    if z["share"] < min_share:
+        return stats, f"{label}: nur {z['share']:.1%} der Tage innerhalb 0,1 °C"
+    return stats, None
+
+
 def overlap_check(midas: Optional[E.Series], ecad_ser: Optional[E.Series], year: int) -> dict:
     """Nachweis "dieselbe Station, vergleichbare Messgröße": Tageswerte beider Quellen im Überlappungsjahr."""
     mx, mn = _year_values(midas, year)
@@ -327,21 +356,9 @@ def overlap_check(midas: Optional[E.Series], ecad_ser: Optional[E.Series], year:
     out: dict = {"year": year}
     reasons = []
     for label, a, b in (("tmax", mx, ex), ("tmin", mn, en)):
-        per_lag = {}
-        for lag in UK_LAGS:
-            n, same, close, mean = _match(a, b, lag)
-            per_lag[lag] = {"n": n, "exact": same, "close": close, "share": (close / n if n else 0.0), "mean_diff": round(mean / 10.0, 3)}
-        best = max(UK_LAGS, key=lambda lg: (per_lag[lg]["share"], per_lag[lg]["n"], lg == 0))
-        z = per_lag[0]
-        out[label] = {"n": z["n"], "share_within_0_1": round(z["share"], 4), "exact": z["exact"],
-                      "mean_diff_c": z["mean_diff"], "best_lag": best,
-                      "share_by_lag": {str(lg): round(v["share"], 4) for lg, v in per_lag.items()}}
-        if z["n"] < UK_MIN_OVERLAP_DAYS:
-            reasons.append(f"{label}: nur {z['n']} gemeinsame Tage")
-        elif best != 0:
-            reasons.append(f"{label}: beste Übereinstimmung bei {best:+d} Tag(en) Versatz")
-        elif z["share"] < UK_MIN_MATCH_SHARE:
-            reasons.append(f"{label}: nur {z['share']:.1%} der Tage innerhalb 0,1 °C")
+        out[label], why = compare_element(label, a, b, min_days=UK_MIN_OVERLAP_DAYS, min_share=UK_MIN_MATCH_SHARE)
+        if why:
+            reasons.append(why)
     out["accepted"] = not reasons
     out["reasons"] = reasons
     return out
@@ -493,6 +510,202 @@ def run_metoffice_uk(ctx: src.Ctx, res: src.SourceResult) -> src.SourceResult:
     return src._finish(res, ctx, engines, stations, current, notes)
 
 
+# =========================================================================== Rumänien (ANM: Portal + EDR-API)
+RO_PREFIX = "ANM"
+RO_JOIN_MIN_DAYS = 30                     # je Element; Fenster 1.11. des Vorjahres bis zum Portal-Datenstand
+RO_JOIN_MIN_SHARE = 0.98                  # dieselbe ANM-Datenbasis: praktisch identische Werte (|Diff| <= 0,1 °C)
+RO_NOTE = ("ANM-Tageswerte tx/tn in 2 m (Portal Meteo România – Date Deschise, nur qc=0; laufendes Jahr je Station aus "
+           "der ANM-EDR-API nach bestandenem Anschlusstest gegen das Portal, sonst aus der Portal-Jahresdatei). "
+           "EDR-Zeitstempel = Tagesende (00 UTC des Folgetags). Plausibilitätshülle, Tmin>Tmax und widersprüchliche "
+           "Doppelzeilen verworfen. Keine Ersatzwerte.")
+
+
+def ro_stations(ro: Any, raw: List[dict], label: str) -> Dict[str, Any]:
+    out = {}
+    for st in raw:
+        sid = f"{RO_PREFIX}:{st['wmo']}"
+        elev = st.get("elevation_m")
+        out[sid] = core.StationMeta(sid, st["lat"], st["lon"], None if elev is None else round(float(elev), 1),
+                                    st.get("name_display") or st["name"], ro.COUNTRY_CODE, ro.COUNTRY, label, RO_NOTE)
+    return out
+
+
+def _tenth_days(days: Iterable[Tuple[dt.date, Optional[float], Optional[float]]]) -> List[Tuple[dt.date, Optional[int], Optional[int]]]:
+    return [(d, src._tenths(tx), src._tenths(tn)) for d, tx, tn in days]
+
+
+def _ordinal_maps(days: Iterable[Tuple[dt.date, Optional[int], Optional[int]]]) -> Tuple[Dict[int, int], Dict[int, int]]:
+    tx: Dict[int, int] = {}
+    tn: Dict[int, int] = {}
+    for d, vx, vn in days:
+        if vx is not None:
+            tx[d.toordinal()] = vx
+        if vn is not None:
+            tn[d.toordinal()] = vn
+    return tx, tn
+
+
+def join_check(reference: List[tuple], candidate: List[tuple], *, min_days: int = RO_JOIN_MIN_DAYS,
+               min_share: float = RO_JOIN_MIN_SHARE) -> dict:
+    """Anschlusstest: Kandidat (EDR) gegen Referenz (Portal) an gemeinsamen Tagen, Zehntelgrad, Versatz -1/0/+1."""
+    rx, rn = _ordinal_maps(reference)
+    cx, cn = _ordinal_maps(candidate)
+    out: dict = {}
+    reasons = []
+    for label, a, b in (("tmax", rx, cx), ("tmin", rn, cn)):
+        out[label], why = compare_element(label, a, b, min_days=min_days, min_share=min_share)
+        if why:
+            reasons.append(why)
+    out["accepted"] = not reasons
+    out["reasons"] = reasons
+    return out
+
+
+def ro_join_path(ctx: src.Ctx, year: int) -> Path:
+    return ctx.cache_dir / "stage_c" / f"anm_ro_anschlusstest_{year}.json"
+
+
+def run_anm_romania(ctx: src.Ctx, res: src.SourceResult) -> src.SourceResult:
+    ro = src._import("update_anm_romania_daily")
+    label = "ANM Meteo România (Portal + EDR-API, CC BY 4.0)"
+    raw = ro.fetch_stations()
+    stations = ro_stations(ro, raw, label)
+    raw_by_sid = {f"{RO_PREFIX}:{st['wmo']}": st for st in raw}
+    sid_of = {st["wsi"]: f"{RO_PREFIX}:{st['wmo']}" for st in raw}
+    workers = max(1, min(8, ctx.workers))
+    years: Dict[int, Dict[str, list]] = {}
+    nonempty: set = set()                     # Jahre mit Werten (auch nach dem Verwerfen der geparsten Zeilen)
+    loaded: set = set()                       # bereits in Reihen übernommene und verworfene Jahre
+    qc: Counter = Counter()
+    lock = threading.Lock()
+
+    def year_data(year: int) -> Dict[str, list]:
+        """{sid: [(Datum, Tmax, Tmin)]} einer Portal-Jahresdatei (Stationen außerhalb des Verzeichnisses entfallen)."""
+        if year in loaded:
+            raise RuntimeError(f"ANM-Jahresdatei {year} wurde bereits übernommen und verworfen.")
+        if year not in years:
+            text = ro.download_year(year)
+            by, stats = ({}, Counter()) if text is None else ro.parse_year_csv(text, year=year)
+            data = {sid_of[w]: days for w, days in by.items() if w in sid_of}
+            with lock:
+                years[year] = data
+                if data:
+                    nonempty.add(year)
+                qc.update(stats)
+                qc["stations_not_in_directory"] += len(set(by) - set(sid_of))
+        return years[year]
+
+    def require_complete(year: int) -> dict:
+        cov = ro.year_coverage(year_data(year), year)
+        if not cov["complete"]:
+            raise src.BaselineIncomplete(
+                f"ANM hat {year} noch nicht vollständig veröffentlicht (Datenstand {cov['latest']}, Jahresende von "
+                f"{cov['tail_min_share']:.0%} der {cov['active_stations']} aktiven Stationen); Jahresabschluss folgt.")
+        return cov
+
+    def series_of(year_list: Iterable[int]) -> Dict[str, E.Series]:
+        """Jahresdateien blockweise laden und in Reihen übernehmen; geparste Jahre vor dem Anschlussjahr werden danach
+        verworfen (sonst lägen bei einem Neuaufbau alle ~5 Mio. Tageszeilen gleichzeitig im Speicher)."""
+        year_list = list(year_list)
+        series: Dict[str, E.Series] = {}
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for i in range(0, len(year_list), workers):
+                chunk = year_list[i:i + workers]
+                list(pool.map(year_data, chunk))
+                for year in chunk:
+                    for sid, days in years.get(year, {}).items():
+                        ser = series.setdefault(sid, E.Series())
+                        for d, tx, tn in _tenth_days(days):
+                            ser.add(d.year, d.month, d.day, tx, tn)
+                    if year < ctx.cutoff:
+                        years.pop(year, None)
+                        loaded.add(year)
+        return series
+
+    def build_full(target: int) -> dict:
+        require_complete(target)
+        series = series_of(range(ro.FIRST_YEAR, target + 1))
+        with_data = sorted(y for y in range(ro.FIRST_YEAR, target + 1) if y in nonempty)
+        return new_history(target, series, dict(stations), {
+            "portal": ro.PORTAL, "qc": dict(qc), "first_year": with_data[0] if with_data else None,
+            "notes": [f"Historie: ANM-Portal-Jahresdateien {with_data[0] if with_data else '-'}–{target} (nur qc=0), "
+                      f"{len(series)} Stationen."]})
+
+    def close_year(year: int, hist: dict) -> dict:
+        require_complete(year)
+        series = series_of([year])
+        return {"series": series, "stations": dict(stations),
+                "info": {"source": "ANM-Portal-Jahresdatei (qc=0)", "stations": len(series),
+                         "note": f"Jahr aus der ANM-Portal-Jahresdatei ({len(series)} Stationen)."}}
+
+    engines, cached_stations, notes = engines_for(ctx, res, build_full=build_full, close_year=close_year)
+    stations.update({k: v for k, v in cached_stations.items() if k not in stations})
+    if ctx.baseline_only:
+        return src._finish(res, ctx, engines, stations, {}, notes)
+
+    # Laufendes Jahr: Portal für alle Stationen; EDR je Station nach Anschlusstest (1.11. des Vorjahres bis heute).
+    today = ro.utc_today()
+    join_from = dt.date(ctx.cutoff, 11, 1)
+    portal_cur = year_data(ctx.year)
+    portal_prev = year_data(ctx.cutoff)
+    reference = {sid: [x for x in _tenth_days(portal_prev.get(sid, []) + portal_cur.get(sid, [])) if x[0] >= join_from]
+                 for sid in engines}
+    edr_sids = sorted(sid for sid in engines if raw_by_sid.get(sid, {}).get("edr"))
+
+    def edr_one(sid: str):
+        try:
+            days, _ = ro.fetch_edr(raw_by_sid[sid]["wsi"], join_from, today)
+            return sid, _tenth_days(days), None
+        except Exception as exc:                                     # eine Station darf die anderen nicht stoppen
+            return sid, None, f"{type(exc).__name__}: {exc}"
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        edr = list(pool.map(edr_one, edr_sids))
+    current: Dict[str, dict] = {}
+    chosen: Dict[str, str] = {}
+    report: Dict[str, dict] = {}
+    for sid, days, error in edr:
+        if error is not None:
+            report[sid] = {"accepted": False, "reasons": [f"EDR-Abruf gescheitert: {error}"]}
+            continue
+        check = join_check(reference.get(sid, []), days)
+        check["edr_latest"] = max((d.isoformat() for d, _, _ in days), default=None)
+        report[sid] = check
+        if check["accepted"]:
+            cur = current_from_days(sid, days, ctx.year)
+            if cur:
+                current.update(cur)
+                chosen[sid] = "EDR"
+    for sid in engines:
+        if sid not in chosen:
+            cur = current_from_days(sid, _tenth_days(portal_cur.get(sid, [])), ctx.year)
+            if cur:
+                current.update(cur)
+                chosen[sid] = "Portal"
+    if not current:
+        raise RuntimeError(f"ANM lieferte für {ctx.year} weder über die EDR-API noch über das Portal Tageswerte.")
+    n_edr = sum(v == "EDR" for v in chosen.values())
+    n_portal = sum(v == "Portal" for v in chosen.values())
+    failed = sorted(sid for sid, chk in report.items() if not chk["accepted"])
+    portal_latest = ro.year_coverage({k: v for k, v in portal_cur.items()}, ctx.year)["latest"]
+    edr_latest = max((chk.get("edr_latest") or "" for sid, chk in report.items() if chosen.get(sid) == "EDR"), default="") or None
+    summary = {"year": ctx.year, "window_from": join_from.isoformat(), "rules": {
+                   "min_days": RO_JOIN_MIN_DAYS, "min_share_within_0_1C": RO_JOIN_MIN_SHARE, "lags_tested": list(UK_LAGS)},
+               "edr_candidates": len(edr_sids), "edr_used": n_edr, "portal_used": n_portal, "failed": failed,
+               "portal_latest": portal_latest, "edr_latest": edr_latest, "portal_qc": dict(qc),
+               "created_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "stations": report}
+    path = ro_join_path(ctx, ctx.year)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(summary, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
+    notes = notes + [
+        f"Laufendes Jahr: {n_edr} Stationen aus der ANM-EDR-API (Datenstand {edr_latest or '-'}, Anschlusstest gegen das "
+        f"Portal bestanden), {n_portal} aus der Portal-Jahresdatei (Datenstand {portal_latest or '-'}).",
+        "EDR-Zeitstempel bezeichnen das Tagesende (00 UTC des Folgetags); der Anschlusstest prüft das je Station."]
+    if failed:
+        notes.append(f"{len(failed)} EDR-Stationen ohne bestandenen Anschlusstest nutzen das Portal (Details: {path.name}).")
+    return src._finish(res, ctx, engines, stations, current, notes)
+
+
 # =========================================================================== Prüfbericht (GHCN-Übergabe)
 def fetch_ghcn_current(ctx: src.Ctx, codes: Iterable[str]) -> Tuple[Dict[str, Any], Dict[str, dict]]:
     """GHCN-Stationen und laufendes Jahr nur für die angegebenen Länder (für den Vergleich im Prüfmodus)."""
@@ -517,10 +730,18 @@ def _latest(current: Dict[str, dict]) -> Optional[str]:
     return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
 
 
+def _stamp_map(values: Dict[str, tuple]) -> Dict[int, int]:
+    """{MM-TT: (Zehntelgrad, JJJJMMTT)} -> {Tagesordinal: Zehntelgrad}."""
+    out = {}
+    for value, stamp in values.values():
+        out[dt.date(stamp // 10000, stamp // 100 % 100, stamp % 100).toordinal()] = value
+    return out
+
+
 def national_wmo(sid: str) -> Optional[str]:
-    """WMO-Nummer einer nationalen Station, soweit sie aus der Kennung hervorgeht (MeteoLux: METEOLUX:06590)."""
+    """WMO-Nummer einer nationalen Station, soweit sie aus der Kennung hervorgeht (METEOLUX:06590, ANM:15015)."""
     prefix, _, raw = sid.partition(":")
-    return raw if prefix == LU_PREFIX and raw.isdigit() and len(raw) == 5 else None
+    return raw if prefix in (LU_PREFIX, RO_PREFIX) and raw.isdigit() and len(raw) == 5 else None
 
 
 def compare_with_ghcn(res: src.SourceResult, ghcn_stations: Dict[str, Any], ghcn_current: Dict[str, dict]) -> dict:
@@ -544,12 +765,15 @@ def compare_with_ghcn(res: src.SourceResult, ghcn_stations: Dict[str, Any], ghcn
             a, b = cur.get(el, {}), ghcn_current[gid].get(el, {})
             common = sorted(set(a) & set(b))
             diffs = [a[m][0] - b[m][0] for m in common]
+            # Datumsversatz: dieselben Werte einen Tag früher oder später in GHCN deuten auf eine falsche Tageszuordnung.
+            lag_stats, _ = compare_element(el.lower(), _stamp_map(a), _stamp_map(b), min_days=0, min_share=0.0)
             row[el.lower()] = {
                 "n": len(diffs),
                 "share_within_0_1": round(sum(abs(x) <= 1 for x in diffs) / len(diffs), 4) if diffs else None,
                 "mean_diff_c": round(sum(diffs) / len(diffs) / 10.0, 3) if diffs else None,
                 "max_abs_diff_c": round(max(abs(x) for x in diffs) / 10.0, 1) if diffs else None,
-                "only_national": len(set(a) - set(b)), "only_ghcn": len(set(b) - set(a))}
+                "only_national": len(set(a) - set(b)), "only_ghcn": len(set(b) - set(a)),
+                "best_lag": lag_stats["best_lag"] if diffs else None, "share_by_lag": lag_stats["share_by_lag"] if diffs else None}
         pairs.append(row)
     return {"pairs": pairs, "national_latest": _latest(res.current), "ghcn_latest": _latest(ghcn_current),
             "ghcn_stations_with_data": len(ghcn_current)}
@@ -595,12 +819,20 @@ def stage_c_report(ctx: src.Ctx, shadow: List[src.SourceResult], ghcn_res: Optio
                 entry["ghcn_comparison"] = cmp
                 if not cmp["pairs"]:
                     checks.append("keine gleiche Station in GHCN gefunden (Vergleich nicht möglich)")
+                ok_pairs = 0
                 for p in cmp["pairs"]:
+                    pair_ok = True
                     for el in ("tmax", "tmin"):
                         v = p[el]
-                        if v["n"] and (v["share_within_0_1"] < 0.9 or abs(v["mean_diff_c"]) > 0.2):
+                        if v["n"] >= GHCN_LAG_MIN_DAYS and v.get("best_lag") not in (None, 0):
+                            pair_ok = False
+                            checks.append(f"{p['name']} {el}: beste Übereinstimmung mit GHCN bei {v['best_lag']:+d} Tag(en) Versatz")
+                        elif v["n"] and (v["share_within_0_1"] < 0.9 or abs(v["mean_diff_c"]) > 0.2):
+                            pair_ok = False
                             checks.append(f"{p['name']} {el}: {v['share_within_0_1']:.0%} innerhalb 0,1 °C, "
                                           f"mittlere Differenz {v['mean_diff_c']:+.2f} °C")
+                    ok_pairs += pair_ok
+                cmp["pairs_ok"] = ok_pairs
                 nl, gl = cmp["national_latest"], cmp["ghcn_latest"]
                 if nl and gl and nl < gl:
                     lag = (dt.date.fromisoformat(gl) - dt.date.fromisoformat(nl)).days

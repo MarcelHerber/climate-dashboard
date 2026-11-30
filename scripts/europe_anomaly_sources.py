@@ -1397,6 +1397,10 @@ def run_metoffice_uk(ctx: Ctx, res: SourceResult) -> SourceResult:
     return _import("europe_anomaly_stage_c").run_metoffice_uk(ctx, res)
 
 
+def run_anm_romania(ctx: Ctx, res: SourceResult) -> SourceResult:
+    return _import("europe_anomaly_stage_c").run_anm_romania(ctx, res)
+
+
 # =========================================================================== Registry
 @dataclass(frozen=True)
 class Spec:
@@ -1429,11 +1433,12 @@ SPECS: Tuple[Spec, ...] = (
     Spec("arso_si", "ARSO Slowenien", "B2.3", ("SI",), run_slovenia),
     Spec("meteolux_lu", "MeteoLux Luxemburg", "C", ("LU",), run_meteolux, ghcn_codes=("LU",)),
     Spec("metoffice_uk", "Met Office Vereinigtes Königreich", "C", ("GB",), run_metoffice_uk, ghcn_codes=("UK",)),
+    Spec("anm_ro", "ANM Rumänien", "C", ("RO",), run_anm_romania, ghcn_codes=("RO",)),
 )
 SPEC_BY_KEY = {s.key: s for s in SPECS}
 STAGE_ORDER = ("A", "B1", "B2.1", "B2.2", "B2.3", "C")
 DEFAULT_STAGES = ("A", "B1", "B2.1", "B2.2", "B2.3")
-STAGE_C_GHCN_ONLY = (("RO", "RO"), ("PO", "PT"))   # Stufe C ohne nationalen Adapter: (GHCN/FIPS-Code, ISO-Code)
+STAGE_C_GHCN_ONLY = (("PO", "PT"),)               # Stufe C ohne nationalen Adapter: (GHCN/FIPS-Code, ISO-Code)
 
 
 def stage_c_live(spec: Spec, handover: Iterable[str]) -> bool:

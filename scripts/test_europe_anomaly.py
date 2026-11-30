@@ -22,6 +22,7 @@ import importlib
 import importlib.util
 import io
 import json
+from collections import Counter
 import math
 import pickle
 import random
@@ -2569,6 +2570,130 @@ def test_stage_c_cli() -> None:
     passed("Stufe C · Kommandozeile: Prüflauf ohne Export mit Bericht, Freigabe exportiert, Freigabedatei wird geprüft")
 
 
+# =========================================================================== Stufe C: Rumänien (ANM)
+RO_WSI = {"A": "0-20000-0-15015", "B": "0-20000-0-15090", "C": "0-20000-0-15000"}
+
+
+def anm_geojson() -> dict:
+    feats = []
+    for key, wsi, lat, lon, edr in (("A", RO_WSI["A"], 47.78, 23.94, True), ("B", RO_WSI["B"], 47.16, 27.63, True),
+                                    ("C", RO_WSI["C"], 48.19, 26.57, False)):
+        feats.append({"type": "Feature", "id": wsi, "geometry": {"type": "Point", "coordinates": [lon, lat]},
+                      "properties": {"wsi": wsi, "name": f"STATION {key}", "name_display": f"Station {key}",
+                                     "elevation_m": 300.0, "lat": lat, "lon": lon, "has_edr_location": edr}})
+    return {"type": "FeatureCollection", "features": feats}
+
+
+def anm_csv(data: dict, year: int, bad_qc: set) -> str:
+    """Portal-Jahresdatei aus {wsi: {Datum: (tx, tn)}} (Zehntelgrad); Tage in bad_qc bekommen qc=1."""
+    f = lambda v: "" if v is None else f"{v / 10:.1f}"
+    lines = ["wsi,date,ff,p,r,ta,tn,tx,r_trace,qc"]
+    for wsi in sorted(data):
+        for d in sorted(x for x in data[wsi] if x.year == year):
+            tx, tn = data[wsi][d]
+            lines.append(f"{wsi},{d.isoformat()},1.0,1013.0,0.0,,{f(tn)},{f(tx)},false,{1 if (wsi, d) in bad_qc else 0}")
+    return "\n".join(lines) + "\n"
+
+
+def test_anm_romania() -> None:
+    import europe_anomaly_stage_c as sc
+    ro = importlib.import_module("update_anm_romania_daily")
+    ro.self_test()
+    series = {k: {d: v for d, v in synth(1950, 2027, seed, gap=0.004, half_missing=0.004).items()}
+              for k, seed in (("A", 901), ("B", 902), ("C", 903))}
+    state = {"portal_until": date(2026, 11, 28), "edr_until": date(2026, 11, 29), "downloads": []}
+    bad_qc = {(RO_WSI["C"], d) for d in sorted(d for d, v in series["C"].items()                 # qc != 0 -> verworfen
+                                                 if d.year == 2024 and d.month == 7 and None not in v)[:2]}
+    effective = {k: {d: v for d, v in ser.items() if (RO_WSI[k], d) not in bad_qc} for k, ser in series.items()}
+
+    def portal(year):
+        state["downloads"].append(year)
+        data = {RO_WSI[k]: {d: v for d, v in ser.items() if d <= state["portal_until"]} for k, ser in series.items()}
+        return anm_csv(data, year, bad_qc) if any(d.year == year for v in data.values() for d in v) else None
+
+    def edr(wsi, first, last):
+        key = next(k for k, w in RO_WSI.items() if w == wsi)
+        shift = dt.timedelta(days=1) if key == "B" else dt.timedelta(0)                  # B: falsche Tageszuordnung
+        days = [(d + shift, None if tx is None else tx / 10, None if tn is None else tn / 10)
+                for d, (tx, tn) in sorted(series[key].items()) if d <= state["edr_until"]]
+        return [x for x in days if first <= x[0] <= last], Counter()
+
+    sids = {k: f"ANM:{RO_WSI[k][-5:]}" for k in RO_WSI}
+    gm = {"RO000015015": core.StationMeta("RO000015015", 47.75, 23.98, 503.0, "OCNA SUGATAG", "RO", "Romania", "GHCN", "x"),
+          "RO000015090": core.StationMeta("RO000015090", 47.17, 27.63, 74.0, "IASI", "RO", "Romania", "GHCN", "x")}
+    shifted_b = {d + dt.timedelta(days=1): v for d, v in series["B"].items()}                 # GHCN mit Datumsversatz
+    gcur = {"RO000015015": current_from_series(series["A"], 2026, date(2026, 11, 25)),
+            "RO000015090": current_from_series(shifted_b, 2026, date(2026, 11, 25))}
+    p = Patched()
+    p.set(ro, "fetch_stations", lambda: ro.parse_stations(anm_geojson()))
+    p.set(ro, "download_year", portal)
+    p.set(ro, "fetch_edr", edr)
+    p.set(ro, "utc_today", lambda: date(2026, 11, 30))
+    p.set(sc, "fetch_ghcn_current", lambda ctx, codes: (gm, gcur))
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = src.SPEC_BY_KEY["anm_ro"]
+            ctx = src.Ctx(year=2026, cache_dir=Path(tmp), log=lambda m: None, workers=3)
+            results = src.run_sources(ctx, [spec])
+            assert "anm_ro" not in {r.key for r in results} and len(ctx.shadow) == 1     # Prüfmodus
+            res = ctx.shadow[0]
+            assert res.status == "ok", res.message
+            assert set(res.stations) == set(sids.values()) and res.stations[sids["A"]].country_code == "RO"
+            for k in RO_WSI:
+                check_engine_against_series(res.engines[sids[k]], upto(effective[k], 2025), step=23)
+            for ri in range(len(E.REFERENCES)):
+                check_engine_against_series(res.engines[sids["C"]], upto(effective["C"], 2025), ri, step=73)
+            # A: EDR (einen Tag aktueller), B: Anschlusstest wegen Versatz nicht bestanden -> Portal, C: ohne EDR -> Portal
+            assert res.current[sids["A"]] == current_from_series(series["A"], 2026, date(2026, 11, 29))
+            assert res.current[sids["B"]] == current_from_series(series["B"], 2026, date(2026, 11, 28))
+            assert res.current[sids["C"]] == current_from_series(series["C"], 2026, date(2026, 11, 28))
+            join = json.loads(sc.ro_join_path(ctx, 2026).read_text(encoding="utf-8"))
+            assert join["edr_used"] == 1 and join["portal_used"] == 2 and join["failed"] == [sids["B"]]
+            assert join["stations"][sids["A"]]["accepted"] and join["stations"][sids["A"]]["tmax"]["n"] >= 300
+            assert any("Versatz" in r for r in join["stations"][sids["B"]]["reasons"])
+            assert join["portal_latest"] == "2026-11-28" and join["edr_latest"] == "2026-11-29" and join["portal_qc"]["rejected_qc_not_0"] == 2, {k: join[k] for k in ("portal_latest", "edr_latest", "portal_qc")}
+            assert any(n.startswith("Laufendes Jahr: 1 Stationen aus der ANM-EDR-API (Datenstand 2026-11-29") for n in res.notes)
+            rep = ctx.stage_c_report["sources"][0]
+            pairs = {q["station"]: q for q in rep["ghcn_comparison"]["pairs"]}
+            assert pairs[sids["A"]]["match"] == "WMO" and pairs[sids["A"]]["tmax"]["share_within_0_1"] == 1.0
+            assert pairs[sids["A"]]["tmax"]["best_lag"] == 0 and pairs[sids["B"]]["tmin"]["best_lag"] == 1
+            assert rep["ghcn_comparison"]["pairs_ok"] == 1 and not rep["ready_for_handover"]
+            assert any("Station B" in q and "Versatz" in q for q in rep["open_points"])
+            assert sc.national_wmo(sids["A"]) == "15015" and sc.national_wmo("ANM:1501") is None
+            hf = Path(tmp) / "h.json"
+            hf.write_text(json.dumps({"countries": {"RO": {"source": "anm_ro"}}}), encoding="utf-8")
+            assert sc.load_handover(hf) == frozenset({"RO"})
+            assert "RO" in src.ghcn_rest_note(()) and "PT" in src.ghcn_rest_note(())
+            # Jahreswechsel: nur das abgeschlossene Jahr wird geladen, keine vollständige Neuberechnung
+            state["downloads"].clear()
+            p.set(ro, "utc_today", lambda: date(2027, 1, 5))
+            y27 = src.Ctx(year=2027, cache_dir=Path(tmp), log=lambda m: None, workers=3)
+            p.set(src, "_today", lambda: date(2027, 1, 5))     # allgemeiner Jahresabschluss: Engine-Stand + Jahresvorrat
+            src.run_sources(y27, [spec])
+            prov = src.read_engine_cache(y27, "anm_ro", 2026)
+            assert prov is not None and prov["closing"]["provisional"], prov and prov.get("closing")
+            assert prov["closing"]["latest"] == "2026-11-29" and y27.shadow[0].status == "failed"       # 2027 noch ohne Werte
+            assert "weder über die EDR-API noch über das Portal" in y27.shadow[0].message
+            assert set(state["downloads"]) <= {2025, 2026, 2027}, state["downloads"]    # nur Anschluss- und Abschlussjahre
+            state.update(portal_until=date(2027, 1, 3), edr_until=date(2027, 1, 4))
+            state["downloads"].clear()
+            y27b = src.Ctx(year=2027, cache_dir=Path(tmp), log=lambda m: None, workers=3)
+            src.run_sources(y27b, [spec])
+            r27 = y27b.shadow[0]
+            assert r27.status == "ok", r27.message
+            assert set(state["downloads"]) <= {2025, 2026, 2027}, state["downloads"]    # nur Anschluss- und Abschlussjahre
+            closing = src.read_engine_cache(y27b, "anm_ro", 2026)["closing"]
+            assert not closing["provisional"] and closing["coverage"]["complete"], closing
+            for k in RO_WSI:
+                finals_equal(r27.engines[sids[k]], src_finalize(upto(effective[k], 2026)))
+            assert r27.current[sids["A"]] == current_from_series(series["A"], 2027, date(2027, 1, 4))
+    finally:
+        p.restore()
+        src.uninstall_hooks()
+    passed("Stufe C · Rumänien: Portal-Historie (qc=0), EDR nur nach Anschlusstest, GHCN-Vergleich mit Versatzprüfung, "
+           "Prüfmodus, 5 Referenzen, Jahreswechsel ohne Neuberechnung")
+
+
 # =========================================================================== Ablauf
 def setup_paths() -> None:
     here = Path(__file__).resolve().parent
@@ -2594,6 +2719,8 @@ TESTS = [
     test_adapter_history_inventory, test_adapter_history_fallback, test_dmi_current_after_year_close,
     test_year_change_simulation,
 ]
+
+TESTS.extend([test_anm_romania])
 
 
 def run_all(only: str = "") -> None:
