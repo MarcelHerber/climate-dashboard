@@ -28,7 +28,9 @@ function renderDaily(){
  const b=datasets[$("aceBasin").value],y=$("aceYear").value;
  if(!b?.years[y])return;
  const last=b.years[y].last_date;
- $("aceStatus").textContent=(b.origin==="ibtracs"?"NOAA IBTrACS":"NHC HURDAT2")+" · "+(b.years[y].provisional?"2026 vorläufig, Beobachtungen bis "+last:"abgeschlossene Saison "+y);
+ const live=b.years[y].provisional&&b.operational>0;
+ const age=last?Math.floor((Date.now()-Date.parse(last+"T00:00:00Z"))/86400000):null;
+ $("aceStatus").textContent=(b.origin==="ibtracs"?"NOAA IBTrACS"+(live?" + operationelle ATCF-Tracks (NHC/JTWC via NCAR)":""):"NHC HURDAT2")+" · "+(b.years[y].provisional?y+" vorläufig · letzter ACE-relevanter Termin "+last+(age>3?" · "+age+" Tage seit letztem ACE-Termin; Quellenabdeckung prüfen":"")+(live?" · IBTrACS bis "+String(b.archiveCutoff||"").slice(0,10)+" · Ergänzung vorläufig":""):"abgeschlossene Saison "+y);
  $("aceKpis").textContent="Zeitraum "+b.first_year+"–"+b.last_year+" · Mittel 1991–2020: "+b.reference_mean.toFixed(1)+" ACE · "+y+": "+b.years[y].total.toFixed(1)+" ACE";
  if(daily)daily.destroy();
  const axis=Array.from({length:366},(_,i)=>i+1);
@@ -131,7 +133,7 @@ function exportCanvas(){
  ctx.drawImage(ca,pad,top,width-2*pad,aheight);
  ctx.drawImage(cb,pad,top+aheight+gap,width-2*pad,bheight);
  ctx.fillStyle="#56687a";ctx.font="16px Arial";
- ctx.fillText("Quelle: "+(b.origin==="ibtracs"?"NOAA IBTrACS v4 · ACE-Näherung":"NHC HURDAT2")+" · 10⁴ kn²",pad,out.height-35);
+ ctx.fillText("Quelle: "+(b.origin==="ibtracs"?"NOAA IBTrACS v4"+(b.years[y].provisional&&b.operational?" + ATCF (vorläufig)":"")+" · ACE-Näherung":"NHC HURDAT2")+" · 10⁴ kn²",pad,out.height-35);
  return out;
 }
 function download(blob,ext){
@@ -166,7 +168,7 @@ async function start(){
  const result=await Promise.allSettled([load("ace/global.json"),load("ace/index.json")]);
  const global=result[0].status==="fulfilled"?result[0].value:null;
  const nhc=result[1].status==="fulfilled"?result[1].value:null;
- if(global)for(const [k,v] of Object.entries(global.basins))datasets[k]={...v,origin:"ibtracs"};
+ if(global)for(const [k,v] of Object.entries(global.basins))datasets[k]={...v,origin:"ibtracs",operational:global.operational_observations||0,archiveCutoff:global.ibtracs_last_observation||global.last_observation};
  if(nhc)for(const [k,v] of Object.entries(nhc.basins))datasets[k]={...v,origin:"nhc"};
  const select=$("aceBasin");select.replaceChildren();
  for(const key of ["GLOBAL","NA","EP","WP","NI","SI","SP","atl","epac"]){
