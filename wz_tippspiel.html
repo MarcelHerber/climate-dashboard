@@ -17,7 +17,7 @@
 <p id="history-status" class="history-note" role="status">Noch keine Wertung geladen.</p><div id="history-players" class="history-players no-print"></div>
 <div class="history-grid"><div><h2>Gesamtplatzierung</h2><div class="history-scroll"><svg id="rank-chart" role="img" aria-label="Gesamtplatzierung nach Spieltag"></svg></div></div><div><h2>Aufsummierte Punkte</h2><div class="history-scroll"><svg id="points-chart" role="img" aria-label="Gesamtpunkte nach Spieltag"></svg></div></div></div>
 <p class="history-note">Gestrichelte Verbindungen und hohle Marker kennzeichnen vorläufige Gesamtstände (*). Noch nicht gewertete Tage bleiben ohne neuen Datenpunkt. Lokale Messwerte verändern nur den Verlauf im eigenen Browser. Fehlende frühere Punktestände werden nicht erfunden.</p></section>
-<p class="foot">Unabhängige Darstellung der WZ-Teilnehmertabelle. Keine Tippabgabe. <a id="forum" href="https://www.wzforum.de/forum2/read.php?33,4459348" rel="noopener noreferrer">Wetterzentrale-Forum</a>. Die veröffentlichte Tabelle und lokal simulierte Wertungen sind getrennt. Isobarenlotse (a. K.) ist ein automatisierter Vergleichstipp außerhalb des offiziellen Wettbewerbs. Seine Vergleichsplätze verändern keine offiziellen Ränge. Gesamtpunkte erscheinen erst, wenn alle bisherigen Vergleichstage vollständig auswertbar sind. Unbestätigte Punktregeln dienen ausschließlich einer Orientierung.</p></main>
+<p class="foot">Unabhängige Darstellung der WZ-Teilnehmertabelle. Keine Tippabgabe. <a id="forum" href="https://www.wzforum.de/forum2/read.php?33,4459348" rel="noopener noreferrer">Wetterzentrale-Forum</a>. Die veröffentlichte Tabelle und lokal simulierte Wertungen sind getrennt. Isobarenlotse ist ein automatisierter zusätzlicher Teilnehmer der Dashboard-Wertung; keine Teilnahme im WZ-Forum. Die Gesamtplätze berücksichtigen alle auswertbaren Teilnehmer einschließlich Isobarenlotse. Veröffentlichte WZ-Punkte und Originalplätze bleiben unverändert gespeichert. Seine Gesamtpunkte erscheinen erst, wenn alle bisherigen Tipps vollständig auswertbar sind. Unbestätigte Punktregeln dienen ausschließlich einer Orientierung.</p></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -25,7 +25,7 @@ const el=(tag,v)=>{const a=document.createElement(tag);if(v!=null)a.textContent=
 const key=n=>n.trim().toLocaleLowerCase('de');
 const comparisonKey='isobarenlotse';
 const comparison=n=>key(n)===comparisonKey;
-const displayName=n=>n+(comparison(n)?' (a. K.)':'');
+const displayName=n=>n;
 const fmt=(n,d=1)=>n==null?'–':Number(n).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const pts=n=>n==null?'–':Number(n).toLocaleString('de-DE',{maximumFractionDigits:4});
 const num=s=>{const t=String(s).trim().replace(',','.');return t===''?null:/^-?\d+(?:\.\d+)?$/.test(t)&&Number.isFinite(+t)&&+t>=-150&&+t<=5000?+t:NaN};
@@ -52,17 +52,16 @@ function score(e,values,base){
   const calculated=used?Math.round(metrics.reduce((n,x)=>n+(x.p??0),0)*1e9)/1e9:null;
   const daily=extra?calculated:checkpoint?(pub&&prior.size===0&&e.rows.some(t=>key(t.name)===k)?pub.points:null):calculated;
   const total=extra?(used===e.columns.length&&(prior.size===0||old!=null)?Math.round(((old??0)+daily)*1e9)/1e9:null):checkpoint?pub?.points??null:old!=null?(daily==null?old:Math.round((old+daily)*1e9)/1e9):prior.size===0?daily:null;
-  return {name:r.name,tips:r.tips,metrics,daily,total,rank:checkpoint&&!extra?pub?.rank??null:null,dailyRank:null,used,comparison:extra,comparisonProvisional:extra&&(!rule.confirmed||e.columns.some(c=>c.status!=='offiziell'))};
+  return {name:r.name,tips:r.tips,metrics,daily,total,rank:null,originalRank:pub?.rank??null,dailyRank:null,used,comparison:extra,comparisonProvisional:extra&&(!rule.confirmed||e.columns.some(c=>c.status!=='offiziell'))};
  });
- const regular=rows.filter(r=>!r.comparison);
- if(!checkpoint)rank(regular,'total','rank');
- rank(regular,'daily','dailyRank');
- const extra=rows.find(r=>r.comparison);
- if(extra&&Number.isFinite(extra.total))extra.rank=1+regular.filter(r=>Number.isFinite(r.total)&&r.total>extra.total).length;
- if(extra&&Number.isFinite(extra.daily))extra.dailyRank=1+regular.filter(r=>Number.isFinite(r.daily)&&r.daily>extra.daily).length;
+ const regular=rows.filter(r=>!r.comparison),extra=rows.find(r=>r.comparison);
  const totals=checkpoint?new Map(e.published.map(r=>[key(r.name),r.points])):new Map(prior);
  if(!checkpoint)for(const r of regular)if(r.total!=null)totals.set(key(r.name),r.total);
  if(extra){if(extra.total!=null)totals.set(comparisonKey,extra.total);else totals.delete(comparisonKey)}
+ const ranked=[...totals].map(([name,total])=>({name,total,rank:null}));rank(ranked,'total','rank');
+ const positions=new Map(ranked.map(r=>[r.name,r.rank]));
+ for(const r of rows)r.rank=positions.get(key(r.name))??null;
+ rank(rows,'daily','dailyRank');
 
  return {rows,totals,checkpoint,has,known:values.filter(Number.isFinite).length,provisional:!checkpoint&&has&&(!rule.confirmed||e.columns.some(c=>c.status!=='offiziell')||values.some(v=>v==null))};
 }
@@ -71,6 +70,7 @@ function resultFor(events,id,local){
  for(const e of [...events].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))){
   res=score(e,observations(e,local),totals);totals=res.totals;inherited=res.checkpoint?false:inherited||res.provisional;res.provisional=inherited;
   const extra=res.rows.find(r=>r.comparison);if(extra&&extra.daily!=null)comparisonUncertain||=extra.comparisonProvisional;if(extra)extra.comparisonProvisional=comparisonUncertain;
+  if(extra?.total!=null&&comparisonUncertain)res.provisional=true;
   if(e.id===id)return res;
  }
  return null;
@@ -87,17 +87,16 @@ function buildHistory(events,local){
   const res=score(e,observations(e,local),totals);totals=res.totals;inherited=res.checkpoint?false:inherited||res.provisional;
   const extra=res.rows.find(r=>r.comparison);if(extra&&extra.daily!=null)comparisonUncertain||=extra.comparisonProvisional;
   const scored=res.checkpoint||res.rows.some(r=>r.daily!=null&&r.total!=null);
-  const day={id:e.id,date:e.date,scored,provisional:inherited,checkpoint:res.checkpoint};days.push(day);
-  // Published ranks are authoritative. For simulated totals include players
-  // with earlier points but no current entry, so their absence does not alter ranks.
+  const day={id:e.id,date:e.date,scored,provisional:inherited||(extra?.total!=null&&comparisonUncertain),checkpoint:res.checkpoint};days.push(day);
+  // Use one combined dashboard ranking, including previously scored players.
+  // Original published WZ ranks remain stored separately.
   const current=new Map(res.rows.map(r=>[key(r.name),r]));
-  const ranked=res.checkpoint?res.rows.map(r=>({name:r.name,total:r.total,rank:r.rank})):
-    [...totals].map(([k,total])=>({name:players.get(k)?.name||k,total,rank:null}));
-  if(!res.checkpoint){const regular=ranked.filter(r=>!comparison(r.name));rank(regular,'total','rank');const cmp=ranked.find(r=>comparison(r.name));if(cmp)cmp.rank=1+regular.filter(r=>r.total>cmp.total).length}
+  const ranked=[...totals].map(([k,total])=>({name:players.get(k)?.name||k,total,rank:null}));
+  rank(ranked,'total','rank');
   const lookup=new Map(ranked.map(r=>[key(r.name),r]));
   for(const p of players.values()){
    const r=lookup.get(p.key);
-   p.history.push({rank:scored?r?.rank??null:null,total:scored?r?.total??null:null,provisional:inherited||(p.key===comparisonKey&&comparisonUncertain),daily:current.get(p.key)?.daily??null});
+   p.history.push({rank:scored?r?.rank??null:null,total:scored?r?.total??null:null,provisional:day.provisional,daily:current.get(p.key)?.daily??null});
   }
  }
  let last=-1;days.forEach((d,i)=>{if(d.scored)last=i});
@@ -107,7 +106,7 @@ function buildHistory(events,local){
 function historyVisible(d){
  if(historySelection==='all')return new Set(d.players.map(p=>p.key));
  if(historySelection==='none')return new Set();
- if(historySelection==='top')return new Set([...d.players.filter(p=>p.key!==comparisonKey&&p.history[d.last]?.rank!=null).slice(0,10).map(p=>p.key),...d.players.filter(p=>p.key===comparisonKey).map(p=>p.key)]);
+ if(historySelection==='top')return new Set(d.players.filter(p=>p.history[d.last]?.rank!=null).slice(0,10).map(p=>p.key));
  return historyKeys;
 }
 function historyColor(k){
@@ -165,30 +164,30 @@ function chosenRows(){
  return rows.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'de'):sort==='daily'?(b.daily??-Infinity)-(a.daily??-Infinity)||a.name.localeCompare(b.name,'de'):(a.rank??Infinity)-(b.rank??Infinity)||a.name.localeCompare(b.name,'de'));
 }
 function tableModel(e,rows){
- const headers=['Teilnehmer','Gesamtplatz',...e.columns.flatMap(c=>['Tipp · '+c.label,'Abw. · '+c.label,'Punkte · '+c.label]),'Tagespunkte','Gesamtpunkte'];
- return {headers,rows:rows.map(r=>({name:r.name,cells:[displayName(r.name),r.rank==null?'–':r.rank+(r.comparison?' (Vgl.)':''),...r.tips.flatMap((v,i)=>[fmt(v,e.rule.precision)+' '+(v==null?'':e.columns[i].unit),fmt(r.metrics[i].dev,e.rule.precision),pts(r.metrics[i].p)]),pts(r.daily)+(r.comparisonProvisional&&r.daily!=null?'*':''),pts(r.total)+(r.comparisonProvisional&&r.total!=null?'*':'')]}))};
+ const headers=['Teilnehmer','Gesamtplatz',...(e.published?.length?['WZ-Originalplatz']:[]),...e.columns.flatMap(c=>['Tipp · '+c.label,'Abw. · '+c.label,'Punkte · '+c.label]),'Tagespunkte','Gesamtpunkte'];
+ return {headers,rows:rows.map(r=>({name:r.name,cells:[displayName(r.name),r.rank??'–',...(e.published?.length?[r.originalRank??'–']:[]),...r.tips.flatMap((v,i)=>[fmt(v,e.rule.precision)+' '+(v==null?'':e.columns[i].unit),fmt(r.metrics[i].dev,e.rule.precision),pts(r.metrics[i].p)]),pts(r.daily)+(r.comparisonProvisional&&r.daily!=null?'*':''),pts(r.total)+(r.comparisonProvisional&&r.total!=null?'*':'')]}))};
 }
 function renderTable(){
  const e=current();if(!e)return;lastResult=resultFor(data.events,e.id,overrides);
  const d=lastResult,rows=chosenRows(),m=tableModel(e,rows),head=el('tr');m.headers.forEach(h=>head.append(el('th',h)));$('head').replaceChildren(head);
  $('body').replaceChildren(...m.rows.map(r=>{const tr=el('tr');if(key(r.name)==='marcel herber')tr.className='own';r.cells.forEach((v,i)=>{const td=el('td',v);if(i===r.cells.length-1)td.className='total';tr.append(td)});return tr}));
- $('count').textContent=rows.length+' von '+d.rows.length+' Teilnehmern · '+(d.checkpoint?'Veröffentlichter WZ-Gesamtstand':d.provisional?'Vorläufige Gesamtwertung':d.has?'Berechnung aus hinterlegten Werten':'Bisherige Gesamtpunkte; noch keine Tageswerte');
- $('notice').textContent=d.checkpoint?'Veröffentlichte WZ-Punkte bleiben unverändert. Einzelpunkte und DWD-Messwerte fehlen, soweit nicht übermittelt. Der Vergleichstipp wird erst mit den zugehörigen Messwerten bewertet.':d.provisional?'Vorläufige Wertung · '+d.known+'/'+e.columns.length+' Messwerte. Die hinterlegte Punkteregel ist '+(e.rule.confirmed?'bestätigt.':'noch nicht unabhängig bestätigt.')+' Lokale Eingaben sind keine offiziellen Ergebnisse.':d.has?'Wertung aus hinterlegten Messwerten.':'Noch keine Messwerte für diesen Tag. Die Punkte der bisherigen Spieltage bleiben sichtbar.';
+ $('count').textContent=rows.length+' von '+d.rows.length+' Teilnehmern · '+(d.checkpoint?'Dashboard-Gesamtwertung auf Basis der veröffentlichten WZ-Punkte':d.provisional?'Vorläufige Gesamtwertung':d.has?'Berechnung aus hinterlegten Werten':'Bisherige Gesamtpunkte; noch keine Tageswerte');
+ $('notice').textContent=d.checkpoint?'Veröffentlichte WZ-Punkte bleiben unverändert; die Gesamtplätze des Dashboards schließen Isobarenlotse ein, sobald seine Messwerte vorliegen. Der WZ-Originalplatz steht separat. Fehlende Einzelwerte können lokal ergänzt werden.':d.provisional?'Vorläufige Wertung · '+d.known+'/'+e.columns.length+' Messwerte. Die hinterlegte Punkteregel ist '+(e.rule.confirmed?'bestätigt.':'noch nicht unabhängig bestätigt.')+' Lokale Eingaben sind keine offiziellen Ergebnisse.':d.has?'Wertung aus hinterlegten Messwerten.':'Noch keine Messwerte für diesen Tag. Die Punkte der bisherigen Spieltage bleiben sichtbar.';
  renderHistory();
 }
 function renderDay(){
  const e=current();if(!e)return;
  $('task').textContent=e.date+' · '+e.title;$('source').textContent=e.source||'';
  const checkpoint=!!e.published?.length;
- $('input-actions').hidden=checkpoint;
+ $('input-actions').hidden=false;
  const vals=observations(e,overrides);
  $('observations').replaceChildren(...e.columns.map((c,i)=>{
   const div=el('div');div.className='obs';div.append(el('strong',c.label),el('p',c.window||''));
   const label=el('label',c.unit?'Messwert ('+c.unit+')':'Messwert');
   const input=el('input');input.inputMode='decimal';input.value=vals[i]==null?'':String(vals[i]).replace('.',',');input.placeholder='Noch kein Wert';
-  input.disabled=checkpoint||c.status==='offiziell';input.setAttribute('aria-label',c.label+' Messwert');
+  input.disabled=c.status==='offiziell';input.setAttribute('aria-label',c.label+' Messwert');
   input.addEventListener('input',()=>{const v=num(input.value);if(Number.isNaN(v)){input.setCustomValidity('Ungültiger Messwert');input.reportValidity();return}input.setCustomValidity('');(overrides[e.id]??={})[i]=v;persist();renderTable()});
-  label.append(input);div.append(label,el('small',checkpoint?'Veröffentlichter Punktestand':c.status==='offiziell'?'Offiziell':'Vorläufig / lokale Eingabe'));return div;
+  label.append(input);div.append(label,el('small',c.status==='offiziell'?'Offiziell':checkpoint?'Lokale Eingabe für fehlende Einzelwerte':'Vorläufig / lokale Eingabe'));return div;
  }));renderTable();
 }
 async function load(initial=false){
