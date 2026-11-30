@@ -2,10 +2,12 @@ name: IBTrACS Global ACE aktualisieren
 on:
   workflow_dispatch:
   schedule:
-    - cron: '37 10 * * *'
+    - cron: '37 */6 * * *'
   push:
     paths:
       - scripts/update_ace_global.py
+      - scripts/ace_live_atcf.py
+      - tests/test_ace_live_atcf.py
       - .github/workflows/update-ace-global.yml
 permissions:
   contents: write
@@ -21,6 +23,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Test ACE operational source filters
+        run: python -m unittest discover -s tests -p test_ace_live_atcf.py -v
       - name: Build IBTrACS global ACE
         run: python scripts/update_ace_global.py
       - name: Commit data
