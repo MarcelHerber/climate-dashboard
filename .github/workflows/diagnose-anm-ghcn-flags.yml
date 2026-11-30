@@ -1,0 +1,22 @@
+name: ANM Rumänien · GHCN-Quellenflag-Diagnose
+on:
+  push:
+    branches: [diagnose-anm-ghcn-flags]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Vergleich mit Originaldaten und GHCN-Herkunft
+        run: python scripts/diagnose_anm_ghcn_flags.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anm-ghcn-diagnosis
+          path: anm-ghcn-diagnosis.json
