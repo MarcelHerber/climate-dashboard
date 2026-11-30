@@ -11,6 +11,11 @@ import json
 from collections import defaultdict
 from contextlib import ExitStack
 from itertools import chain
+import math
+try:
+    from .ace_live_atcf import load_observations
+except ImportError:
+    from ace_live_atcf import load_observations
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -40,7 +45,7 @@ def aggregate(rows):
             wind = float(row.get("USA_WIND") or "")
         except (ValueError, TypeError):
             continue
-        if dt.hour not in (0,6,12,18) or dt.minute != 0 or wind < 34:
+        if dt.hour not in (0,6,12,18) or dt.minute != 0 or dt.second != 0 or not math.isfinite(wind) or not 34 <= wind <= 250:
             continue
         key = (sid, stamp)
         if key in seen:
@@ -97,24 +102,19 @@ def build(rows):
         "basins":records}
 
 def main():
-    def observations(response):
-        text = io.TextIOWrapper(response, encoding="utf-8-sig", newline="")
-        reader = csv.DictReader(text)
-        next(reader, None)  # IBTrACS column units.
-        return reader
-    with ExitStack() as stack:
-        base = stack.enter_context(urlopen(Request(URL, headers={"User-Agent":"ClimateDashboard/1.0"}),timeout=180))
-        feeds = [observations(base)]
-        try:
-            recent = stack.enter_context(urlopen(Request(LATEST_URL,headers={"User-Agent":"ClimateDashboard/1.0"}),timeout=90))
-            feeds.append(observations(recent))
-            print("Recent IBTrACS feed loaded")
-        except Exception as error:
-            print("Recent feed unavailable; only validated base source used:", error)
-        result = build(chain.from_iterable(feeds))
+    rows, provenance = load_observations(URL, LATEST_URL)
+    result = build(rows)
+    result.update(provenance)
+    if provenance["operational_observations"]:
+        result["source"] = "NOAA IBTrACS v04r01 + provisional ATCF (NHC / JTWC via NCAR)"
+        result["note"] += " Current-year extension uses operational 1-minute winds after the IBTrACS cutoff; coverage may be incomplete."
     if result["basins"]["GLOBAL"]["reference_mean"] <= 50:
         raise RuntimeError("Implausible global ACE climatology; source parsing may have failed")
     target=Path("ace/global.json")
+    if target.exists():
+        previous=json.loads(target.read_text(encoding="utf-8")).get("last_observation")
+        if previous and (not result["last_observation"] or result["last_observation"] < previous):
+            raise RuntimeError("ACE source coverage regressed; retain previous publication")
     target.parent.mkdir(parents=True,exist_ok=True)
     target.write_text(json.dumps(result,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
     print("Wrote",target,"through",result["basins"]["GLOBAL"]["last_year"])
