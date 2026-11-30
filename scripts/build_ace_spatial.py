@@ -16,6 +16,10 @@ from collections import defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
+try:
+    from .ace_live_atcf import load_observations
+except ImportError:
+    from ace_live_atcf import load_observations
 
 URL=("https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-"
      "stewardship-ibtracs/v04r01/access/csv/ibtracs.since1980.list.v04r01.csv")
@@ -29,38 +33,31 @@ SIGMA=2.5  # degrees, converted to grid-cell units for the Gaussian kernel
 OUT=Path("ace/spatial")
 
 def observations():
-    result={}
-    for url in (URL,LATEST):
+    rows, provenance=load_observations(URL,LATEST)
+    result=[]
+    for row in rows:
+        if row.get("BASIN") not in VALID or row.get("NATURE") not in ("TS","SS"):continue
+        stamp=row.get("ISO_TIME","")
         try:
-            with urlopen(Request(url,headers={"User-Agent":"ClimateDashboard/1.0"}),timeout=150) as response:
-                reader=csv.DictReader(io.TextIOWrapper(response,encoding="utf-8-sig",newline=""))
-                next(reader,None)
-                for row in reader:
-                    if row.get("BASIN") not in VALID or row.get("NATURE") not in ("TS","SS"):
-                        continue
-                    stamp=row.get("ISO_TIME","")
-                    if len(stamp)<19 or stamp[11:16] not in ("00:00","06:00","12:00","18:00"):
-                        continue
-                    try:
-                        wind=float(row.get("USA_WIND") or ""); lat=float(row.get("LAT") or "")
-                        lon=float(row.get("LON") or "")
-                        year=int(stamp[:4])
-                    except (TypeError,ValueError):continue
-                    if wind<34 or year not in YEARS or not math.isfinite(lat+lon+wind):continue
-                    lon=((lon+180)%360)-180
-                    result[(row.get("SID"),stamp)]=(year,stamp[5:10],lat,lon,wind*wind/10000)
-        except Exception as exc:
-            if url==URL: raise
-            print("Rolling IBTrACS feed unavailable:",exc,file=sys.stderr)
-    return list(result.values())
+            wind=float(row.get("USA_WIND") or ""); lat=float(row.get("LAT") or "")
+            lon=float(row.get("LON") or ""); dt=datetime.strptime(stamp,"%Y-%m-%d %H:%M:%S")
+        except (ValueError,TypeError):continue
+        if dt.hour not in (0,6,12,18) or dt.minute or dt.second or not 34<=wind<=250 or dt.year not in YEARS or not math.isfinite(lat+lon+wind):continue
+        result.append((dt.year,stamp[5:10],lat,((lon+180)%360)-180,wind*wind/10000))
+    return result,provenance
 
 def build():
     import numpy as np
     from scipy.ndimage import gaussian_filter
     OUT.mkdir(parents=True,exist_ok=True)
-    obs=observations()
+    obs,provenance=observations()
     last_current=max((date(x[0],int(x[1][:2]),int(x[1][3:])) for x in obs
                       if x[0]==datetime.now(timezone.utc).year),default=None)
+    previous=OUT/"index.json"
+    if previous.exists():
+        old=json.loads(previous.read_text(encoding="utf-8")).get("last_current_date")
+        if old and (not last_current or str(last_current)<old):
+            raise RuntimeError("ACE map coverage regressed; retain previous publication")
     # Assign six-hourly observations to 1° cell centres (edge-aware, no rounding ties).
     daily=defaultdict(list)
     for year,mmdd,lat,lon,ace in obs:
@@ -95,6 +92,9 @@ def build():
               "source":"NOAA IBTrACS USA_WIND, six-hourly, NATURE TS/SS, >=34 kt",
               "method":"ACE contribution on 1-degree cells; Gaussian sigma 2.5 degrees; no significance overlay",
               "generated_utc":datetime.now(timezone.utc).isoformat()}
+    manifest.update(provenance)
+    if provenance["operational_observations"]:
+        manifest["source"] += " + provisional NHC / JTWC via NCAR ATCF extension"
     for year in all_years:
         partial=year==datetime.now(timezone.utc).year
         end=cutoff if partial else "12-31"
