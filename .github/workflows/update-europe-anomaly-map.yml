@@ -96,6 +96,41 @@ jobs:
           key: europe-anomaly-v1-cont-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             europe-anomaly-v1-
+      - name: Geprüften Island-Historiencache laden
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[vedur-promote]')
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/europe-anomaly-stage-c
+          key: europe-anomaly-stage-c-v1-46446523176-1
+          fail-on-cache-miss: true
+      - name: Nur geprüfte Island-Historie in produktiven Cache übernehmen
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[vedur-promote]')
+        shell: bash
+        env:
+          YEAR: ${{ steps.dates.outputs.year }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os, sys, shutil
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          import europe_anomaly_sources as src
+          import europe_anomaly_stage_c as sc
+          year = int(os.environ["YEAR"])
+          old = src.Ctx(year=year, cache_dir=Path(".cache/europe-anomaly-stage-c"))
+          new = src.Ctx(year=year, cache_dir=Path(".cache/europe-anomaly"))
+          key = "vedur_is"
+          engine = src.read_engine_cache(old, key, old.cutoff)
+          hist = sc.load_history(old, key, old.cutoff)
+          if not engine or not hist or len(engine["engines"]) < 289 or len(hist["series"]) < 289:
+              raise SystemExit("Geprüfte Island-Historie fehlt oder ist unvollständig.")
+          for a, b in ((src.engine_cache_path(old,key),src.engine_cache_path(new,key)),
+                       (sc.history_path(old,key,old.cutoff),sc.history_path(new,key,new.cutoff))):
+              if not b.exists():
+                  b.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(a,b)
+          print(f"Island-Historie: {len(engine['engines'])} geprüfte Reihen verfügbar; andere Quellen unverändert.")
+          PY
       - name: Bereits berechnete Stufen vor Erweiterung prüfen
         if: github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') || contains(github.event.head_commit.message, '[anomaly-baseline-b22]'))
         shell: bash

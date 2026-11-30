@@ -2565,8 +2565,8 @@ def test_stage_c_cli() -> None:
             except ValueError:
                 pass
             approved = sc.load_handover(Path(__file__).with_name("europe_anomaly_ghcn_handover.json"))
-            assert approved == frozenset({"RO"})
-            assert "anm_ro" in [s.key for s in src.select_specs(None, approved)]
+            assert approved == frozenset({"RO", "IC"})
+            assert {"anm_ro", "vedur_is"} <= {s.key for s in src.select_specs(None, approved)}
     finally:
         p.restore()
     passed("Stufe C · Kommandozeile: Prüflauf ohne Export mit Bericht, Freigabe exportiert, Freigabedatei wird geprüft")

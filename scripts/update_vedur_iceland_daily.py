@@ -286,6 +286,8 @@ def run(ctx,res):
         return src._finish(res,ctx,engines,stations,{},notes)
     current,daily,errors,qc=load_current(ctx,raw)
     if not current: raise RuntimeError("IMO lieferte keine aktuellen Tageswerte")
+    if "IC" in ctx.ghcn_handover and errors:
+        raise RuntimeError(f"IMO: {len(errors)} Stationsabrufe fehlgeschlagen; vorhandenen Kartenbestand schützen.")
     hist=sc.load_history(ctx,KEY,ctx.cutoff)
     pairs=pair_report(raw,stations,daily,hist,ctx.year)
     today=utc_today()
@@ -299,6 +301,8 @@ def run(ctx,res):
     path.write_text(json.dumps(report,ensure_ascii=False,indent=1),encoding="utf-8")
     notes=notes+[f"IMO: {len(current)} Stationen mit Tageswerten, {fresh} aktuell vollständig, {len(errors)} Abruffehler.",
                  "AWS und SYNOP getrennt; keine automatische Zusammenführung. SYNOP-Messfenster noch nicht bestätigt."]
+    if "IC" in ctx.ghcn_handover:
+        notes.append("Vorläufige Betreiberfreigabe: Unterschiede zu GHCN in Reykjavík, Dalatangi und Keflavík bleiben offen; SYNOP-Tagesfenster ungeklärt. Keine bestätigte Gleichwertigkeit mit GHCN.")
     return src._finish(res,ctx,engines,stations,current,notes)
 
 def self_test():
