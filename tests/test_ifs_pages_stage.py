@@ -20,7 +20,16 @@ class StageTests(unittest.TestCase):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text('stub')
             (root / 'ifs_weekly_arctic.html').write_text('Arctic map page')
-            subprocess.run(['bash', '-c', block], cwd=root, check=True, capture_output=True)
+            # The root staging loop also validates the public WZ payload.
+            # Unlike ordinary JS stubs, its JSON and HTML must be genuine.
+            repo = Path(__file__).resolve().parents[1]
+            for name in ('wz_tipps_2026.json', 'wz_tippspiel.html'):
+                (root / name).write_bytes((repo / name).read_bytes())
+            (root / 'index.html').write_text('<a href="wz_tippspiel.html">WZ</a>')
+            run = subprocess.run(['bash', '-c', block], cwd=root, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            for name in ('wz_tipps_2026.json', 'wz_tippspiel.html'):
+                self.assertEqual((root / '_site' / name).read_bytes(), (repo / name).read_bytes())
             self.assertTrue((root / '_site/ifs_weekly_arctic.html').is_file(),
                             'Arctic page must be included in the public artifact')
             for module in ('core', 'uebersicht', 'gebietsmittel', 'extreme', 'stationen-kenntage', 'stationen-auswertungen', 'schnee', 'export-karten-vergleich', 'stationsprofil', 'hyras', 'aktuell', 'hyras-tmin'):
