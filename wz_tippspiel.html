@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WZ-Adventstippspiel 2026 | Climate Dashboard</title>
+<style>
+:root{color-scheme:light dark;--bg:#edf2f6;--panel:#fff;--text:#182b3c;--muted:#526777;--line:#c8d6e0;--accent:#116b55;--head:#e2ebf2;--alt:#f3f7fa;--own:#e5f4ed;--warn:#94600d}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1722;--panel:#172536;--text:#e9f1fb;--muted:#b3c5d6;--line:#354b60;--accent:#7ed9b7;--head:#253b4f;--alt:#1b2c3d;--own:#214c44;--warn:#ffd184}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}a{color:var(--accent)}main,header>div{max-width:1450px;margin:auto;padding:20px}header{background:var(--panel);border-bottom:1px solid var(--line)}header>div{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:clamp(25px,4vw,36px);line-height:1.15;margin:6px 0}h2{font-size:19px;margin:0 0 8px}p{margin:5px 0}small,.muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:18px;margin:15px 0}.controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.controls>label{flex:1;min-width:180px}label{display:grid;gap:5px;font-weight:600;font-size:13px}input,select,button{font:inherit;border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:var(--panel);color:var(--text);min-width:0}button{cursor:pointer;font-weight:600}button:hover{border-color:var(--accent)}.observations{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:12px 0}.obs{border:1px solid var(--line);padding:12px;border-radius:9px}.obs input{width:100%;margin-top:5px}.notice{border-left:3px solid var(--warn);padding:9px 12px;color:var(--warn)}.tablewrap{overflow:auto;max-height:76vh;border:1px solid var(--line);border-radius:8px;margin-top:12px}table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:8px 10px;white-space:nowrap;border-bottom:1px solid var(--line)}th{position:sticky;top:0;background:var(--head);z-index:2}th:first-child,td:first-child{position:sticky;left:0;text-align:left;background:var(--panel);min-width:180px;white-space:normal;z-index:1}th:first-child{z-index:3;background:var(--head)}tbody tr:nth-child(even),tbody tr:nth-child(even) td:first-child{background:var(--alt)}tbody tr.own,tbody tr.own td:first-child{background:var(--own)}td.total{font-weight:750;color:var(--accent)}.provisional{color:var(--warn)}.error{color:var(--warn)}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.foot{font-size:12px;color:var(--muted)}@media(max-width:600px){main,header>div{padding:12px}.panel{padding:12px}th,td{padding:7px}th:first-child,td:first-child{min-width:140px}}@media print{.no-print,header{display:none!important}.tablewrap{overflow:visible;max-height:none}th,td:first-child{position:static}main{padding:0}.panel{border:0}}
+</style></head>
+<body><header><div><div><small>Climate Dashboard Deutschland</small><h1>WZ-Adventstippspiel 2026</h1></div><a href="index.html">← Zum Dashboard</a></div></header>
+<main><section class="panel"><div class="controls no-print"><label>Spieltag<select id="day"></select></label><label>Teilnehmer suchen<input type="search" id="search" placeholder="Name"></label><label>Sortierung<select id="sort"><option value="overall">Gesamtplatz</option><option value="daily">Tagespunkte</option><option value="name">Name A–Z</option></select></label><button id="refresh" type="button">Daten neu laden</button></div><p id="status" role="status" class="muted">Lade veröffentlichte Tipptabelle …</p><h2 id="task"></h2><p id="source" class="muted"></p><div id="observations" class="observations"></div><div id="input-actions" class="actions no-print"><button id="reset" type="button">Eigene Messwerte zurücksetzen</button><small>Manuelle Eingaben gelten nur in diesem Browser, nicht für andere Besucher.</small></div><p id="notice" class="notice"></p></section>
+<section class="panel"><div class="actions"><h2 style="margin-right:auto">Teilnehmerwertung</h2><button class="no-print" id="csv">CSV</button><button class="no-print" id="png">PNG Tabelle</button><button class="no-print" id="print">Drucken</button></div><p id="count" class="muted"></p><div class="tablewrap"><table><thead id="head"></thead><tbody id="body"></tbody></table></div></section>
+<p class="foot">Unabhängige Darstellung der WZ-Teilnehmertabelle. Keine Tippabgabe. <a id="forum" href="https://www.wzforum.de/forum2/read.php?33,4459348" rel="noopener noreferrer">Wetterzentrale-Forum</a>. Die veröffentlichte Tabelle und lokal simulierte Wertungen sind getrennt. Unbestätigte Punktregeln dienen ausschließlich einer Orientierung.</p></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const el=(tag,v)=>{const a=document.createElement(tag);if(v!=null)a.textContent=String(v);return a};
+const key=n=>n.trim().toLocaleLowerCase('de');
+const fmt=(n,d=1)=>n==null?'–':Number(n).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pts=n=>n==null?'–':Number(n).toLocaleString('de-DE',{maximumFractionDigits:4});
+const num=s=>{const t=String(s).trim().replace(',','.');return t===''?null:/^-?\d+(?:\.\d+)?$/.test(t)&&Number.isFinite(+t)&&+t>=-150&&+t<=5000?+t:NaN};
+let data=null,selected=null,overrides={},lastResult=null;
+function saved(){try{return JSON.parse(localStorage.getItem('wz-public-2026-observations-v1')||'{}')||{}}catch{return {}}}
+function persist(){try{localStorage.setItem('wz-public-2026-observations-v1',JSON.stringify(overrides))}catch{}}
+function observations(e,local){return e.columns.map((c,i)=>c.status==='offiziell'?c.observation:(local[e.id]&&Object.hasOwn(local[e.id],i)?local[e.id][i]:c.observation))}
+function rank(rows,property,out){const a=rows.filter(r=>Number.isFinite(r[property])).sort((x,y)=>y[property]-x[property]||x.name.localeCompare(y.name,'de'));let prev=null,p=0;a.forEach((r,i)=>{if(i===0||r[property]!==prev)p=i+1;r[out]=p;prev=r[property]});}
+function score(e,values,base){
+ const has=values.some(v=>Number.isFinite(v)),rule=e.rule||{},factor=10**(rule.precision??1),checkpoint=Array.isArray(e.published)&&e.published.length>0;
+ const prior=new Map(base),roster=new Map(e.rows.map(r=>[key(r.name),r]));
+ if(checkpoint)for(const r of e.published)if(!roster.has(key(r.name)))roster.set(key(r.name),{name:r.name,tips:e.columns.map(()=>null)});
+ const official=new Map((e.published||[]).map(r=>[key(r.name),r]));
+ const rows=[...roster.values()].map(r=>{
+  const k=key(r.name),old=prior.get(k),pub=official.get(k);
+  const metrics=e.columns.map((c,i)=>{
+   const actual=values[i],tip=r.tips[i];
+   if(!Number.isFinite(actual)||!Number.isFinite(tip))return {dev:null,p:null};
+   const rounded=Math.sign(actual)*Math.round((Math.abs(actual)+Number.EPSILON)*factor)/factor;
+   const dev=Math.round((tip-rounded)*1e9)/1e9;
+   return {dev,p:Math.round(Math.max(rule.floor,rule.max_points-rule.penalty_per_step*Math.abs(dev)*factor)*1e9)/1e9};
+  });
+  const used=metrics.filter(x=>x.p!=null).length;
+  const daily=checkpoint?(pub&&prior.size===0&&e.rows.some(t=>key(t.name)===k)?pub.points:null):used?Math.round(metrics.reduce((n,x)=>n+(x.p??0),0)*1e9)/1e9:null;
+  const total=checkpoint?pub?.points??null:old!=null?(daily==null?old:Math.round((old+daily)*1e9)/1e9):prior.size===0?daily:null;
+  return {name:r.name,tips:r.tips,metrics,daily,total,rank:checkpoint?pub?.rank??null:null,dailyRank:null,used};
+ });
+ if(!checkpoint)rank(rows,'total','rank');
+ rank(rows,'daily','dailyRank');
+ const totals=checkpoint?new Map(e.published.map(r=>[key(r.name),r.points])):new Map(prior);
+ if(!checkpoint)for(const r of rows)if(r.total!=null)totals.set(key(r.name),r.total);
+ return {rows,totals,checkpoint,has,known:values.filter(Number.isFinite).length,provisional:!checkpoint&&has&&(!rule.confirmed||e.columns.some(c=>c.status!=='offiziell')||values.some(v=>v==null))};
+}
+function resultFor(events,id,local){
+ let totals=new Map(),res=null,inherited=false;
+ for(const e of [...events].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))){
+  res=score(e,observations(e,local),totals);totals=res.totals;inherited=res.checkpoint?false:inherited||res.provisional;res.provisional=inherited;
+  if(e.id===id)return res;
+ }
+ return null;
+}
+function current(){return data?.events.find(e=>e.id===selected)}
+function chosenRows(){
+ if(!lastResult)return [];
+ const q=$('search').value.toLocaleLowerCase('de'),sort=$('sort').value;
+ const rows=lastResult.rows.filter(r=>key(r.name).includes(q));
+ return rows.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'de'):sort==='daily'?(b.daily??-Infinity)-(a.daily??-Infinity)||a.name.localeCompare(b.name,'de'):(a.rank??Infinity)-(b.rank??Infinity)||a.name.localeCompare(b.name,'de'));
+}
+function tableModel(e,rows){
+ const headers=['Teilnehmer','Gesamtplatz',...e.columns.flatMap(c=>['Tipp · '+c.label,'Abw. · '+c.label,'Punkte · '+c.label]),'Tagespunkte','Gesamtpunkte'];
+ return {headers,rows:rows.map(r=>({name:r.name,cells:[r.name,r.rank??'–',...r.tips.flatMap((v,i)=>[fmt(v,e.rule.precision)+' '+(v==null?'':e.columns[i].unit),fmt(r.metrics[i].dev,e.rule.precision),pts(r.metrics[i].p)]),pts(r.daily),pts(r.total)]}))};
+}
+function renderTable(){
+ const e=current();if(!e)return;lastResult=resultFor(data.events,e.id,overrides);
+ const d=lastResult,rows=chosenRows(),m=tableModel(e,rows),head=el('tr');m.headers.forEach(h=>head.append(el('th',h)));$('head').replaceChildren(head);
+ $('body').replaceChildren(...m.rows.map(r=>{const tr=el('tr');if(key(r.name)==='marcel herber')tr.className='own';r.cells.forEach((v,i)=>{const td=el('td',v);if(i===r.cells.length-1)td.className='total';tr.append(td)});return tr}));
+ $('count').textContent=rows.length+' von '+d.rows.length+' Teilnehmern · '+(d.checkpoint?'Veröffentlichter WZ-Gesamtstand':d.provisional?'Vorläufige Gesamtwertung':d.has?'Berechnung aus hinterlegten Werten':'Bisherige Gesamtpunkte; noch keine Tageswerte');
+ $('notice').textContent=d.checkpoint?'Veröffentlichte WZ-Punkte bleiben unverändert. Einzelpunkte und DWD-Messwerte fehlen, soweit nicht übermittelt.':d.provisional?'Vorläufige Wertung · '+d.known+'/'+e.columns.length+' Messwerte. Die hinterlegte Punkteregel ist '+(e.rule.confirmed?'bestätigt.':'noch nicht unabhängig bestätigt.')+' Lokale Eingaben sind keine offiziellen Ergebnisse.':d.has?'Wertung aus hinterlegten Messwerten.':'Noch keine Messwerte für diesen Tag. Die Punkte der bisherigen Spieltage bleiben sichtbar.';
+}
+function renderDay(){
+ const e=current();if(!e)return;
+ $('task').textContent=e.date+' · '+e.title;$('source').textContent=e.source||'';
+ const checkpoint=!!e.published?.length;
+ $('input-actions').hidden=checkpoint;
+ const vals=observations(e,overrides);
+ $('observations').replaceChildren(...e.columns.map((c,i)=>{
+  const div=el('div');div.className='obs';div.append(el('strong',c.label),el('p',c.window||''));
+  const label=el('label',c.unit?'Messwert ('+c.unit+')':'Messwert');
+  const input=el('input');input.inputMode='decimal';input.value=vals[i]==null?'':String(vals[i]).replace('.',',');input.placeholder='Noch kein Wert';
+  input.disabled=checkpoint||c.status==='offiziell';input.setAttribute('aria-label',c.label+' Messwert');
+  input.addEventListener('input',()=>{const v=num(input.value);if(Number.isNaN(v)){input.setCustomValidity('Ungültiger Messwert');input.reportValidity();return}input.setCustomValidity('');(overrides[e.id]??={})[i]=v;persist();renderTable()});
+  label.append(input);div.append(label,el('small',checkpoint?'Veröffentlichter Punktestand':c.status==='offiziell'?'Offiziell':'Vorläufig / lokale Eingabe'));return div;
+ }));renderTable();
+}
+async function load(initial=false){
+ try{const response=await fetch('wz_tipps_2026.json',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const next=await response.json();if(next.version!==1||!Array.isArray(next.events)||!next.events.length)throw Error('Ungültige Tabellendaten');data=next;
+ const ordered=[...data.events].sort((a,b)=>a.date.localeCompare(b.date));const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ if(initial||!ordered.some(e=>e.id===selected))selected=(ordered.filter(e=>e.date<=today).at(-1)||ordered[0]).id;
+ $('day').replaceChildren(...ordered.map(e=>new Option(e.date+' · '+e.title,e.id)));$('day').value=selected;
+ $('status').textContent='Veröffentlichte Tabellendaten · Stand '+data.updated+' · '+ordered.length+' Spieltage';
+ if(data.source&&/^https:\/\/www\.wzforum\.de\//.test(data.source))$('forum').href=data.source;
+ renderDay();
+ }catch(err){$('status').textContent='Tipptabelle konnte nicht geladen werden: '+err.message}
+}
+function download(blob,name){const u=URL.createObjectURL(blob),a=el('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+function fullModel(){const e=current();return e&&lastResult?tableModel(e,[...lastResult.rows].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity)||a.name.localeCompare(b.name,'de'))):null}
+$('csv').onclick=()=>{const m=fullModel();if(!m)return;const q=v=>'"'+String(v??'').replaceAll('"','""')+'"';download(new Blob(['\ufeff'+[m.headers,...m.rows.map(r=>r.cells)].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'WZ-Tipps-'+selected+'.csv')};
+$('png').onclick=()=>{
+ const m=fullModel();if(!m)return;const c=document.createElement('canvas'),ctx=c.getContext('2d');ctx.font='bold 14px Arial';const widths=m.headers.map((h,i)=>Math.max(i===0?260:90,Math.ceil(ctx.measureText(h).width)+24));ctx.font='14px Arial';for(const r of m.rows)r.cells.forEach((v,i)=>widths[i]=Math.max(widths[i],Math.ceil(ctx.measureText(String(v)).width)+24));const w=widths.reduce((a,b)=>a+b,0)+32,h=104+32*m.rows.length,scale=Math.min(2,16380/w,16380/h,Math.sqrt(30000000/(w*h)));if(scale<1){$('notice').textContent='PNG zu groß; bitte CSV nutzen.';return}c.width=Math.ceil(w*scale);c.height=Math.ceil(h*scale);ctx.scale(scale,scale);ctx.fillStyle='#142333';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e9f1fb';ctx.font='bold 20px Arial';ctx.fillText('WZ-Adventstippspiel · '+selected,16,30);ctx.font='13px Arial';ctx.fillText($('count').textContent+(lastResult.provisional?' · lokale Eingaben':''),16,50);let y=65;[m.headers,...m.rows.map(r=>r.cells)].forEach((row,i)=>{ctx.fillStyle=i===0?'#294156':key(String(row[0]))==='marcel herber'?'#225047':i%2?'#172536':'#1e3042';ctx.fillRect(16,y,w-32,32);ctx.font=(i===0?'bold ':'')+'14px Arial';ctx.fillStyle='#e9f1fb';let x=16;row.forEach((v,j)=>{ctx.textAlign=j===0?'left':'right';ctx.fillText(String(v),j===0?x+12:x+widths[j]-12,y+21);x+=widths[j]});y+=32});c.toBlob(b=>{if(b)download(b,'WZ-Tipps-'+selected+'.png')},'image/png');
+};
+$('day').onchange=()=>{selected=$('day').value;renderDay()};$('search').oninput=renderTable;$('sort').onchange=renderTable;$('refresh').onclick=()=>load();$('reset').onclick=()=>{delete overrides[selected];persist();renderDay()};$('print').onclick=()=>window.print();overrides=saved();load(true);
+</script></body></html>
