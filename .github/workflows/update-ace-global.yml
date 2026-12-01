@@ -11,6 +11,9 @@ on:
       - .github/workflows/update-ace-global.yml
 permissions:
   contents: write
+concurrency:
+  group: ace-global-update
+  cancel-in-progress: false
 jobs:
   global-ace:
     runs-on: ubuntu-latest
@@ -38,7 +41,15 @@ jobs:
           git commit -m "Update IBTrACS global ACE"
           for attempt in 1 2 3; do
             git fetch origin main
-            git rebase origin/main
+            if ! git rebase origin/main; then
+              git rebase --abort
+              echo "Concurrent ACE update detected; rebuild from latest main rather than overwrite."
+              git reset --hard origin/main
+              python scripts/update_ace_global.py
+              git add ace/global.json
+              if git diff --cached --quiet; then exit 0; fi
+              git commit -m "Update IBTrACS global ACE from latest main"
+            fi
             if git push origin HEAD:main; then exit 0; fi
             sleep $((attempt * 5))
           done
