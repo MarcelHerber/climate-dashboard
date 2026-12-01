@@ -1089,9 +1089,8 @@
     "total": 262
    },
    "anm_ro": {
-    "available": 0,
-    "total": 160,
-    "error": "anm_ro: no historical adapter mapping"
+    "available": 160,
+    "total": 160
    },
    "arso_si": {
     "available": 46,
@@ -1162,9 +1161,25 @@
     "total": 282
    }
   },
-  "historical_stations": 5870,
+  "historical_stations": 6030,
   "current_stations": 6069,
   "first_year": 1775,
-  "last_year": 2025
+  "last_year": 2025,
+  "countries": {
+   "meta": "kenntage/countries.json.gz",
+   "current": "kenntage/countries_current.json.gz",
+   "dir": "kenntage/countries/",
+   "series": [
+    "tx_max",
+    "tx_min",
+    "tn_max",
+    "tn_min",
+    "thaw"
+   ],
+   "countries": 41,
+   "skipped": {},
+   "first_year": 1775,
+   "last_year": 2025
+  }
  }
 }
