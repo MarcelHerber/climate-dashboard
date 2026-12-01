@@ -86,14 +86,20 @@ test("Decades use only complete years and disclose sample sizes",()=>{
 });
 test("Real archive: 4 seasonal groups and data gaps excluded",()=>{
  const actual=stat.analyze(data);
- assert.equal(actual.annual.length,69);
+ assert.equal(actual.annual.length,Object.keys(data.years).length);
  assert.equal(actual.seasons.djf.length>=50,true);
  assert.equal(actual.seasons.mam.length>=50,true);
  assert.equal(actual.seasons.jja.length>=50,true);
  assert.equal(actual.seasons.son.length>=50,true);
  assert.ok(actual.seasons.djf.every(s=>s.first.endsWith("-12-01")&&s.last.endsWith("-02-28")||s.last.endsWith("-02-29")));
- assert.ok(!actual.seasons.son.some(s=>s.year===2026));
- assert.ok(actual.seasons.djf.some(s=>s.year===2026));
+ // The latest autumn must enter the ranking when all 91 daily values exist.
+ const y=Number(data.latest_year??Math.max(...Object.keys(data.years).map(Number)));
+ const autumn=stat.seasonDays(data,y,"son");
+ const autumnComplete=!!autumn&&autumn.length===91&&autumn.every(r=>Number.isFinite(r.value)&&Number.isFinite(actual.reference.p10[r.index])&&Number.isFinite(actual.reference.p90[r.index]));
+ assert.equal(actual.seasons.son.some(s=>s.year===y),autumnComplete);
+ const winter=stat.seasonDays(data,y,"djf");
+ const winterComplete=!!winter&&winter.every(r=>Number.isFinite(r.value)&&Number.isFinite(actual.reference.p10[r.index])&&Number.isFinite(actual.reference.p90[r.index]));
+ assert.equal(actual.seasons.djf.some(s=>s.year===y),winterComplete);
  assert.ok(actual.decades.every(d=>d.years>=1&&d.years<=10));
 });
 test("All four CSV exports and PNG/PDF controls are present and wired",()=>{
