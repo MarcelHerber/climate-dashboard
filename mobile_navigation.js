@@ -10,7 +10,7 @@
       ["monthly","Gebietsmittel"],["gebietsmittelArchive","Gebietsmittel Archiv"],["gebietsmittel_kenntage.html","Klimatische Kenntage · Jahresarchiv"],["bundeslaender_rekord.html","Bundesländer-Rekordmonitor"],["index","Klima-Index"],["accumulation","Seit Jahresbeginn"],
       ["hyras","HYRAS-Flächenkarten"],["daily","Tageshöchstwerte"],["extremes","Deutschland-Kenntage"],
       ["jahresextremwerte.html","Jahresextreme"],["dekadenrekorde.html","Dekadenrekorde"],
-      ["feiertagsextremwerte.html","Feiertags-Extreme"]]},
+      ["feiertagsextremwerte.html","Feiertags-Extreme"],["weisse_weihnachten.html","Weiße Weihnachten"]]},
     {id:"stations",name:"Stationen",items:[
       ["current","Aktuelle DWD-Stationen"],["stationObservations","Stations-Messwerte"],
       ["stationProfile","Stationsprofil"],["station_jahresanalyse.html","Jahresdiagramme · DWD-Stationen"],["stations_rekordlabor.html","Stationsrekorde & Wetterumschwünge"],["stations_temperaturgegensatz.html","Temperaturgegensätze"],["stations_temperaturspanne.html","Jährliche Temperaturspanne"],["stationPrecip","Stationsniederschlag"],
