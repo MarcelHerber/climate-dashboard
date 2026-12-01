@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'weisse_weihnachten.html'
+      - 'scripts/build_white_christmas.py'
       - 'grosswetterlagen.html'
       - 'grosswetterlagen.js'
       - 'data/grosswetterlagen/**'
@@ -32,7 +34,7 @@ on:
   # as soon as the verified monitor has committed them to main. Bot pushes
   # made with GITHUB_TOKEN do not independently trigger the push workflow.
   workflow_run:
-    workflows: ["DWD Gebietsmittel Kenntage Jahresarchiv", "DWD Jährliche Temperaturspanne", "Grosswetterlagen catalogue", "Bundesländer Stations-Temperaturarchiv", "Build DWD snow-height profiles", "Update satellite ECMWF isobars", "MTG EUMETView live data check", "DWD Boden-Frontenanalyse aktuell", "NOAA WPC aktuelle Frontanalyse (GeoJSON)", "DWD NinJo-GML Frontenquellen (WFS)", "Phase 3 · DWD-Stundenrekorde aus amtlichen Originalarchiven", "DWD Jahreswechsel · Originalmessungen", "DWD Temperaturgegensätze · Originalmessungen", "ECMWF IFS 0,1° · 1–15 Tage und ERA5-Referenz", "ECMWF IFS 0,1° · Arktis Nordpol 1–15 Tage"]
+    workflows: ["DWD Gebietsmittel Kenntage Jahresarchiv", "DWD Jährliche Temperaturspanne", "Grosswetterlagen catalogue", "Bundesländer Stations-Temperaturarchiv", "Build DWD snow-height profiles", "Update DWD snow-height current season", "Update satellite ECMWF isobars", "MTG EUMETView live data check", "DWD Boden-Frontenanalyse aktuell", "NOAA WPC aktuelle Frontanalyse (GeoJSON)", "DWD NinJo-GML Frontenquellen (WFS)", "Phase 3 · DWD-Stundenrekorde aus amtlichen Originalarchiven", "DWD Jahreswechsel · Originalmessungen", "DWD Temperaturgegensätze · Originalmessungen", "ECMWF IFS 0,1° · 1–15 Tage und ERA5-Referenz", "ECMWF IFS 0,1° · Arktis Nordpol 1–15 Tage"]
     types: [completed]
 
 permissions:
@@ -57,6 +59,23 @@ jobs:
       - uses: actions/checkout@v6
       - name: Hash-Versionierung auf fehlende und veraltete Assets testen
         run: python -m unittest discover -s tests -p test_asset_versioning.py -v
+      - name: Weiße Weihnachten · Daten und JavaScript prüfen
+        run: |
+          python scripts/build_white_christmas.py --self-test
+          python scripts/build_white_christmas.py
+          python -c 'from pathlib import Path; print(Path("weisse_weihnachten.html").read_text(encoding="utf-8").split("<script>",1)[1].split("</script>",1)[0])' | node --check
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          d=json.loads(Path("weisse_weihnachten.json").read_text())
+          rows=d["stations"]
+          assert len(rows)>100
+          assert len({r[0] for r in rows})==len(rows)
+          assert all(len(r[7])==len(r[8]) for r in rows)
+          assert all(v is None or v>=0 for r in rows for a in r[7:9] for v in a)
+          assert all(m is None or (h is not None and m<=h) for r in rows for h,m in zip(r[7],r[8]))
+          print(len(rows),d["last_year"],d["quality"])
+          PY
       - name: Produktions-Build ohne Veröffentlichung prüfen
         run: bash scripts/build_pages_site.sh
   deploy:

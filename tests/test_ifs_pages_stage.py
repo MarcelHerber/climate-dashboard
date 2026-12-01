@@ -26,10 +26,12 @@ class StageTests(unittest.TestCase):
             for name in ('wz_tipps_2026.json', 'wz_tippspiel.html'):
                 (root / name).write_bytes((repo / name).read_bytes())
             (root / 'index.html').write_text('<a href="wz_tippspiel.html">WZ</a>')
+            (root / 'weisse_weihnachten.json').write_text('{"stations":[]}')
             run = subprocess.run(['bash', '-c', block], cwd=root, capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             for name in ('wz_tipps_2026.json', 'wz_tippspiel.html'):
                 self.assertEqual((root / '_site' / name).read_bytes(), (repo / name).read_bytes())
+            self.assertEqual((root / '_site/weisse_weihnachten.json').read_text(), '{"stations":[]}')
             self.assertTrue((root / '_site/ifs_weekly_arctic.html').is_file(),
                             'Arctic page must be included in the public artifact')
             for module in ('core', 'uebersicht', 'gebietsmittel', 'extreme', 'stationen-kenntage', 'stationen-auswertungen', 'schnee', 'export-karten-vergleich', 'stationsprofil', 'hyras', 'aktuell', 'hyras-tmin'):

@@ -57,6 +57,13 @@ jobs:
           set -euo pipefail
           python scripts/update_dwd_snow_height_current.py
 
+      - name: Weiße-Weihnachten-Daten aktualisieren
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/build_white_christmas.py --self-test
+          python scripts/build_white_christmas.py
+
       - name: Aktuelle Schneehöhendaten versionieren
         shell: bash
         run: |
@@ -67,7 +74,8 @@ jobs:
 
           git add \
             station_snow_height_current_index.json \
-            station_snow_height_current
+            station_snow_height_current \
+            weisse_weihnachten.json
 
           if git diff --cached --quiet; then
             echo "Keine Änderungen an der aktuellen Schneehöhensaison."

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weiße Weihnachten</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhige Datenredaktion an einem Winterabend, Befund zuerst
+   IDEA: Heiligabend bei Nacht: wo Schnee lag, leuchtet die Karte weiß
+   PICTURE: Deutschlandkarte mit 5.000 Messstationen als Lichtpunkte, daneben das Stationsbuch
+   COLOUR and TYPE: Winternacht-Blau, Schneeweiß, Wiesengrün für grüne Weihnachten, Stechpalmenrot als Markierung; Fraunces + Inter
+   LAYOUT: Befund mit drei Kennzahlen, Karte links + Station rechts, darunter Jahresbalken und Ranglisten */
+:root{color-scheme:dark;--bg:#0c1726;--panel:#132239;--line:#263c5e;--ink:#eef3f9;--mute:#a5b5ca;--acc:#e5483d;--land:#16294a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1,h2,.big,.kpi b{font-family:Fraunces,Georgia,serif;font-weight:600}
+h1{font-size:clamp(32px,5.2vw,52px);line-height:1.05;margin:0 0 14px;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:0 0 12px}
+.lede{max-width:66ch;color:var(--mute);margin:0 0 22px;font-size:17px}
+.lede strong{color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.kpi{border-top:1px solid var(--line);padding-top:10px}
+.kpi b{display:block;font-size:clamp(28px,4vw,38px);line-height:1.1}
+.kpi span{font-size:14px;color:var(--mute)}
+.main{padding-top:8px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:22px;padding:2px}
+.seg button{min-height:42px;padding:0 14px;border:0;border-radius:20px;background:none;color:var(--mute);font:600 14px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+label.sel{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+select,input{min-height:44px;font:16px Inter,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;margin-top:18px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.cap{font-size:15px;margin:0 0 8px;min-height:1.5em}
+.cap small{color:var(--mute);font-size:13px;display:block}
+.fig{position:relative;aspect-ratio:4/5;width:min(100%,600px);margin:0 auto}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation;cursor:pointer}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);text-align:center;padding:20px}
+.tip{position:absolute;pointer-events:none;background:#fff;color:#0c1726;font:13px/1.35 Inter,sans-serif;padding:6px 9px;border-radius:8px;max-width:230px;transform:translate(-50%,calc(-100% - 12px));white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;font-size:13px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;align-self:start}
+.panel input{width:100%}
+.hits{list-style:none;margin:6px 0 0;padding:0}
+.hits button{width:100%;text-align:left;min-height:44px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:15px Inter,sans-serif;cursor:pointer;padding:6px 4px}
+.hits span,.mute{color:var(--mute);font-size:13px}
+.sname{margin:18px 0 2px;font-size:24px}
+.big{font-size:clamp(44px,6vw,58px);line-height:1;margin:14px 0 4px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:16px 0;font-size:15px}
+dt{color:var(--mute)}dd{margin:0;text-align:right}
+.dec{display:grid;grid-template-columns:3em repeat(10,minmax(0,1fr));gap:3px;font-size:12px;margin-top:3px}
+.dec>span{color:var(--mute);align-self:center}
+.dec i{aspect-ratio:1;border-radius:4px;display:grid;place-items:center;font:600 11px Inter,sans-serif;color:#0c1726}
+.dec i.na{border:1px dashed #2f4a72}.dec i.off{visibility:hidden}
+.bars{display:flex;align-items:flex-end;height:210px;gap:2px;border-bottom:1px solid var(--line);margin-top:8px}
+.bar{flex:1 1 0;height:100%;display:flex;align-items:flex-end;border:0;background:none;padding:0;cursor:pointer}
+.bar i{display:block;width:100%;border-radius:2px 2px 0 0;transition:height .4s}
+.bar.on i{box-shadow:0 0 0 2px var(--acc)}
+.axis{display:flex;overflow:hidden;gap:2px;font-size:12px;color:var(--mute);margin-top:4px}
+.axis span{flex:1 1 0;white-space:nowrap;overflow:visible;width:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px}
+ol.top{margin:0;padding:0;list-style:none;counter-reset:t}
+ol.top li{counter-increment:t;display:flex;gap:10px;align-items:baseline;border-bottom:1px solid var(--line)}
+ol.top li::before{content:counter(t);color:var(--mute);font-size:13px;width:1.4em;text-align:right}
+ol.top button{flex:1;text-align:left;background:none;border:0;color:var(--ink);font:15px Inter,sans-serif;min-height:44px;cursor:pointer;padding:0}
+ol.top button span{color:var(--mute);font-size:13px}
+ol.top b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{color:var(--mute);font-size:14px;max-width:70ch}
+footer{color:var(--mute);font-size:13px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+.action{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;cursor:pointer}a{color:var(--ink)}</style>
+</head>
+<body>
+<header class="band">
+<p><a style="color:var(--ink)" href="index.html">← Climate Dashboard</a></p>
+  <h1 id="title">Weiße Weihnachten in Deutschland</h1>
+  <p class="lede" id="lede">Morgendliche Schneehöhe an Heiligabend aus dem Messnetz des Deutschen Wetterdienstes. Daten werden geladen …</p>
+  <div class="kpis" id="kpis"></div>
+</header>
+
+<main class="band main">
+  <div class="ctrl">
+    <div class="seg" id="segDef" role="group" aria-label="Definition">
+      <button data-v="h" aria-pressed="true">Heiligabend</button>
+      <button data-v="a" aria-pressed="false">Alle drei Feiertage</button>
+    </div>
+    <div class="seg" id="segView" role="group" aria-label="Ansicht">
+      <button data-v="rate" aria-pressed="true">Wie oft?</button>
+      <button data-v="year" aria-pressed="false">Einzelnes Jahr</button>
+      <button data-v="diff" aria-pressed="false">Klimavergleich</button><button data-v="now" aria-pressed="false">Schnee jetzt</button>
+    </div>
+    <label class="sel" id="perWrap">Zeitraum <select id="period"></select></label>
+    <label class="sel" id="compareWrap" hidden>Vergleich mit <select id="compare"></select></label><label class="sel" id="yearWrap" hidden>Jahr <select id="year"></select></label>
+<label class="sel">Bundesland <select id="region"><option value="">Deutschland</option></select></label>
+<label class="sel">Höhe <select id="height"><option value="">Alle</option><option value="-1000,200">unter 200 m</option><option value="200,500">200–499 m</option><option value="500,1000">500–999 m</option><option value="1000,10000">ab 1000 m</option></select></label>
+<button class="action" id="png">PNG</button><button class="action" id="pdf">Vektor-PDF</button><button class="action" id="csv">CSV</button>
+</div>
+
+  <div class="grid">
+    <section>
+      <p class="cap" id="cap"></p>
+      <div class="fig" id="fig">
+        <canvas id="map" aria-label="Karte der Messstationen"></canvas>
+        <div class="tip" id="tip" hidden></div>
+        <div class="load" id="load">Lade Stationsdaten …</div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </section>
+    <aside class="panel">
+      <label for="q" class="mute">Station suchen</label>
+      <input id="q" type="search" placeholder="z. B. Oberstdorf, Leipzig, Kiel" autocomplete="off">
+      <ul class="hits" id="hits"></ul>
+      <div id="detail"><p class="mute">Tippe auf einen Punkt in der Karte oder suche einen Ort.</p></div>
+    </aside>
+  </div>
+</main>
+
+<section class="band"><h2>Weihnachtsprognose</h2><p class="note">Modellwahrscheinlichkeit für mindestens 1 cm Schneehöhe um 07 Uhr MEZ am 24.12. bzw. an allen drei Tagen. Modellgitter und Stationshöhe können abweichen; lange Vorhersagen sind sehr unsicher.</p><button class="action" id="forecast">Modellprognose für ausgewählte Station laden</button><div id="forecastResult" aria-live="polite"></div><p class="note">Langfristig: <a href="https://charts.ecmwf.int/" target="_blank" rel="noopener">ECMWF Extended Range · Temperatur und Niederschlag</a> (Wochenanomalien, keine Schneewahrscheinlichkeit). Kurzfristige Ergänzung: <a href="mosmix.html">MOSMIX</a>.</p></section>
+<section class="band">
+  <h2 id="barTitle">Anteil der Stationen mit Schnee an Heiligabend</h2>
+  <p class="note">Ein Balken pro Jahr. Antippen zeigt das Jahr auf der Karte.</p>
+  <div class="bars" id="bars"></div>
+  <div class="axis" id="axis"></div>
+</section>
+
+<section class="band two">
+  <div><h2 id="topTitle">Am häufigsten weiß</h2><ol class="top" id="top"></ol></div>
+  <div><h2>Am häufigsten weiß unter 200 m</h2><ol class="top" id="topLow"></ol></div>
+</section>
+
+<section class="band two">
+  <div>
+    <h2>So ist gerechnet</h2>
+    <p class="note">Grundlage ist die tägliche Schneehöhe der Morgenmessung an DWD-Klima- und Niederschlagsstationen. Als weiß zählt ein Tag ab 1 cm Schneehöhe. <b>Heiligabend</b> prüft nur den 24.12., <b>alle drei Feiertage</b> verlangt Schnee am 24., 25. und 26.12., dies entspricht der hier verwendeten Drei-Tage-Definition.</p>
+    <p class="note">Die Häufigkeit ist der Anteil der Jahre mit Messwert. Stationen mit weniger als 20 Jahren im gewählten Zeitraum (30 für die gesamte Reihe) bleiben auf der Karte leer. Fehlwerte zählen nie als 0 cm. Das Messnetz ist seit etwa 2005 deutlich kleiner geworden, deshalb sind die Jahresbalken Anteile statt Stationszahlen.</p>
+  </div>
+  <div>
+    <h2>Quelle</h2>
+    <p class="note" id="src">Deutscher Wetterdienst, Climate Data Center (KL: SHK_TAG, RR: SH_TAG).</p>
+  </div>
+</section>
+<footer class="band" id="foot"></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=n=>Number(n).toLocaleString('de-DE');
+const pct=r=>Number.isFinite(r)?Math.round(r*100)+' %':'–';
+const dDate=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):'';
+const norm=s=>String(s).toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/[̀-ͯ]/g,'');
+const RATE=[[.05,'#4f6e4b'],[.15,'#6c8a86'],[.3,'#7ea6c4'],[.5,'#b3d0e7'],[.7,'#dcecf8'],[9,'#ffffff']];
+const RATE_L=['unter 5 %','5–15 %','15–30 %','30–50 %','50–70 %','über 70 %'];
+const DEP=[[1,'#4f6e4b'],[5,'#7ea6c4'],[15,'#cfe3f3'],[1e9,'#ffffff']];
+const DEP_L=['kein Schnee','1–4 cm','5–14 cm','ab 15 cm'];
+const colR=r=>RATE.find(x=>r<x[0])[1];
+const colD=v=>DEP.find(x=>v<x[0])[1];
+const st={def:'h',view:'rate',period:'9120',compare:'6190',year:2010,sel:null};
+let ALL=[],S=[],GER=[],LY=2025,CUR=null,byId=new Map(),drawn=[],proj=null,yearly={};
+const PER={'5180':[1951,1980,20,'1951–1980'],'7100':[1971,2000,20,'1971–2000'],'8110':[1981,2010,20,'1981–2010'],'6190':[1961,1990,20,'1961–1990'],'9120':[1991,2020,20,'1991–2020'],'last':[1996,2025,20,'1996–2025'],'all':[1700,2025,30,'gesamte Messreihe']};
+const defTxt=()=>st.def==='h'?'an Heiligabend':'an allen drei Feiertagen';
+const series=s=>st.def==='h'?s.d24:s.m3;
+const lastY=s=>s.y0+s.d24.length-1;
+function val(s,y,key){const a=key?s[key]:series(s),i=y-s.y0;return i<0||i>=a.length?null:a[i]}
+function rate(s,a,b,min){const arr=series(s);let n=0,w=0;for(let y=Math.max(a,s.y0);y<=Math.min(b,lastY(s));y++){const v=arr[y-s.y0];if(v==null)continue;n++;if(v>=1)w++}return n>=min&&n?{r:w/n,n,w}:null}
+const per=()=>PER[st.period];
+const curOk=s=>s.cur&&CUR&&s.cur[1]>=CUR.minDate;
+
+function share(y){const k=st.def+y;if(yearly[k])return yearly[k];let n=0,w=0;for(const s of S){const v=val(s,y);if(v==null)continue;n++;if(v>=1)w++}return yearly[k]={n,w,r:n?w/n:NaN}}
+
+function setProj(W,H){const x0=5.7,x1=15.2,y0=47.15,y1=55.15,K=Math.cos(51.2*Math.PI/180);const sc=Math.min((W-16)/((x1-x0)*K),(H-16)/(y1-y0));const ox=(W-(x1-x0)*K*sc)/2,oy=(H-(y1-y0)*sc)/2;proj=(lon,lat)=>[ox+(lon-x0)*K*sc,oy+(y1-lat)*sc]}
+
+function draw(){
+  const c=$('map'),W=c.clientWidth,H=c.clientHeight;if(!W||!H||!ALL.length)return;
+  const dpr=window.devicePixelRatio||1;c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);
+  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);setProj(W,H);
+  g.beginPath();for(const poly of GER){poly.forEach(([x,y],i)=>{const[p,q]=proj(x,y);i?g.lineTo(p,q):g.moveTo(p,q)});g.closePath()}
+  g.fillStyle='#16294a';g.fill();g.strokeStyle='#3b5782';g.lineWidth=1;g.stroke();
+  const [a,b,min]=per(),items=[];
+  for(const s of S){let v,col,rank;
+    if(st.view==='rate'){v=rate(s,a,b,min);if(!v)continue;col=colR(v.r);rank=v.r}
+    else if(st.view==='diff'){const r1=rate(s,a,b,min),r2=rate(s,...PER[st.compare].slice(0,3));if(!r1||!r2)continue;v=(r1.r-r2.r)*100;col=v<=-20?'#b2182b':v<-5?'#ef8a62':v<=5?'#eeeeee':v<20?'#67a9cf':'#2166ac';rank=Math.abs(v)}
+else if(st.view==='year'){v=val(s,st.year);if(v==null)continue;col=colD(v);rank=v}
+    else{if(!curOk(s))continue;v=s.cur[0];col=colD(v);rank=v}
+    const[x,y]=proj(s.lon,s.lat);items.push({s,x,y,v,col,rank})}
+  items.sort((p,q)=>p.rank-q.rank);
+  const rad=W<420?2.1:2.7;
+  for(const it of items){g.beginPath();g.arc(it.x,it.y,rad,0,7);g.fillStyle=it.col;g.fill()}
+  drawn=items;
+  if(st.sel){const[x,y]=proj(st.sel.lon,st.sel.lat);g.beginPath();g.arc(x,y,7.5,0,7);g.strokeStyle='#e5483d';g.lineWidth=2.5;g.stroke()}
+  caption(items);
+}
+const mapObs=new ResizeObserver(draw);mapObs.observe($('map'));
+
+function caption(items){
+  let h,sub;
+  if(st.view==='rate'){h=`Wie oft lag Schnee ${defTxt()}? ${per()[3]}`;sub=`${nf(items.length)} Stationen mit mindestens ${per()[2]} Jahren Messwerten`}
+  else if(st.view==='diff'){h=`Differenz ${per()[3]} minus ${PER[st.compare][3]}`;sub=`${nf(items.length)} Stationen · Prozentpunkte`}
+else if(st.view==='year'){const o=share(st.year);h=`Weihnachten ${st.year}: an ${pct(o.r)} der Stationen Schnee ${defTxt()}`;sub=`${nf(o.w)} von ${nf(o.n)} Stationen`}
+  else{h=`Schneehöhe am ${dDate(CUR&&CUR.date)}`;sub=`${nf(items.length)} Stationen mit Meldungen innerhalb der letzten drei Datentage`}
+  $('cap').innerHTML=`${esc(h)}<small>${esc(sub)}</small>`;
+  const L=st.view==='diff'?[['#b2182b','≤ −20 PP'],['#ef8a62','−20 bis −5 PP'],['#eeeeee','−5 bis +5 PP'],['#67a9cf','+5 bis +20 PP'],['#2166ac','≥ +20 PP']]:st.view==='rate'?RATE.map((x,i)=>[x[1],RATE_L[i]]):DEP.map((x,i)=>[x[1],DEP_L[i]]);
+  $('legend').innerHTML=L.map(([c,t])=>`<span><i style="background:${c}"></i>${esc(t)}</span>`).join('');
+}
+
+function near(e){const r=$('map').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=14*14;for(const it of drawn){const d=(it.x-x)**2+(it.y-y)**2;if(d<bd){bd=d;best=it}}return best}
+function fmt(it){return st.view==='diff'?`${it.v.toFixed(1)} Prozentpunkte`:st.view==='rate'?`${pct(it.v.r)} (${it.v.w} von ${it.v.n} Jahren)`:`${nf(it.v)} cm`}
+$('map').addEventListener('pointermove',e=>{const t=$('tip');if(e.pointerType!=='mouse'){t.hidden=true;return}const it=near(e);if(!it){t.hidden=true;return}t.hidden=false;t.textContent=`${it.s.name}: ${fmt(it)}`;t.style.left=it.x+'px';t.style.top=it.y+'px'});
+$('map').addEventListener('pointerleave',()=>{$('tip').hidden=true});
+$('map').addEventListener('click',e=>{const it=near(e);if(it)select(it.s)});
+
+function select(s){if(!s)return;st.sel=s;if(location.hash!=='#s'+s.id){try{location.hash='s'+s.id}catch(e){}}renderPanel();draw()}
+window.addEventListener('hashchange',()=>{const s=byId.get(location.hash.slice(2));if(s&&s!==st.sel)select(s)});
+
+function renderPanel(){
+  const s=st.sel,box=$('detail');if(!s)return;
+  const [a,b]=per(),r=rate(s,a,b,1),arr=series(s),ly=lastY(s);
+  let last=null,mx=-1,my=null,n=0;
+  arr.forEach((v,i)=>{if(v==null)return;n++;if(v>=1)last=s.y0+i});
+  s.d24.forEach((v,i)=>{if(v!=null&&v>mx){mx=v;my=s.y0+i}});
+  const big=r?`<p class="big">${pct(r.r)}</p><p class="mute">${esc(defTxt())} weiß, in ${r.w} von ${r.n} Jahren (${esc(per()[3])})</p>`:`<p class="big">–</p><p class="mute">Keine Messwerte im Zeitraum ${esc(per()[3])}</p>`;
+  const now=curOk(s)?`${nf(s.cur[0])} cm am ${dDate(s.cur[1])}`:'keine aktuelle Meldung';
+  let dec='';
+  for(let d=Math.floor(s.y0/10)*10;d<=ly;d+=10){
+    dec+=`<div class="dec"><span>${d}</span>`;
+    for(let y=d;y<d+10;y++){
+      if(y<s.y0||y>ly){dec+='<i class="off"></i>';continue}
+      const v=val(s,y);
+      dec+=v==null?`<i class="na" title="${y}: kein Messwert"></i>`:`<i style="background:${colD(v)}" title="${y}: ${v} cm">${v>=1?v:''}</i>`}
+    dec+='</div>'}
+  box.innerHTML=`<h2 class="sname">${esc(s.name)}</h2><p class="mute">${esc(s.state)} · ${s.h==null?'–':nf(s.h)} m · Station ${esc(s.id)}</p>${big}
+  <dl><dt>Zuletzt weiß</dt><dd>${last?last:'nie gemessen'}</dd><dt>Am meisten Schnee am 24.12.</dt><dd>${mx>=0?`${mx} cm (${my})`:'–'}</dd><dt>Messreihe</dt><dd>${s.y0}–${ly} · ${n} Jahre</dd><dt>Aktuell</dt><dd>${esc(now)}</dd></dl>
+  <p class="mute">Schneehöhe ${esc(defTxt())}${st.def==='a'?' (kleinster der drei Werte)':''}, Jahr für Jahr:</p>${dec}`;
+}
+
+$('q').addEventListener('input',()=>{const q=norm($('q').value.trim()),ul=$('hits');if(q.length<2){ul.innerHTML='';return}
+  const hits=S.filter(s=>s.k.includes(q)).sort((x,y)=>x.k.indexOf(q)-y.k.indexOf(q)||y.d24.length-x.d24.length).slice(0,8);
+  ul.innerHTML=hits.map(s=>`<li><button data-id="${esc(s.id)}">${esc(s.name)} <span>${esc(s.state)} · ${s.h==null?'–':nf(s.h)} m · ${s.y0}–${lastY(s)}</span></button></li>`).join('')||'<li class="mute">Keine Station gefunden</li>'});
+$('hits').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;select(byId.get(b.dataset.id));$('hits').innerHTML='';$('q').value=''});
+
+function renderBars(){
+  const ys=[];for(let y=1950;y<=LY;y++)ys.push([y,share(y)]);
+  $('barTitle').textContent=`Anteil der Stationen mit Schnee ${defTxt()}, 1950–${LY}`;
+  $('bars').innerHTML=ys.map(([y,o])=>`<button class="bar${st.view==='year'&&y===st.year?' on':''}" data-y="${y}" title="${y}: ${pct(o.r)} von ${nf(o.n)} Stationen" aria-label="${y}: ${pct(o.r)}"><i style="height:${Number.isFinite(o.r)?Math.max(o.r*100,.8):0}%;background:${Number.isFinite(o.r)?colR(o.r):'transparent'}"></i></button>`).join('');
+  const narrow=$('bars').clientWidth<520;
+  $('axis').innerHTML=ys.map(([y])=>`<span>${y%(narrow?20:10)===0?y:''}</span>`).join('');
+}
+$('bars').addEventListener('click',e=>{const b=e.target.closest('.bar');if(!b)return;st.year=+b.dataset.y;st.view='year';$('year').value=st.year;sync();$('fig').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})});
+
+function renderTop(){
+  const [a,b,min]=per(),rows=[];
+  for(const s of S){const r=rate(s,a,b,min);if(r)rows.push([s,r])}
+  rows.sort((x,y)=>y[1].r-x[1].r||y[1].n-x[1].n);
+  const li=([s,r])=>`<li><button data-id="${esc(s.id)}">${esc(s.name)} <span>${s.h==null?'–':nf(s.h)} m</span></button><b>${pct(r.r)}</b></li>`;
+  $('topTitle').textContent=`Am häufigsten weiß, ${per()[3]}`;
+  $('top').innerHTML=rows.slice(0,10).map(li).join('');
+  $('topLow').innerHTML=rows.filter(([s])=>s.h!=null&&s.h<200).slice(0,10).map(li).join('');
+}
+for(const id of ['top','topLow'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){select(byId.get(b.dataset.id));$('detail').scrollIntoView({block:'nearest'})}});
+
+function renderHead(){
+  let n=0,a=0,b=0;const [l0,l1]=PER.last;
+  for(const s of S){const r1=rate(s,1961,1990,20),r2=rate(s,l0,l1,20);if(r1&&r2){n++;a+=r1.r;b+=r2.r}}
+  a=n?a/n:NaN;b=n?b/n:NaN;
+  $('lede').innerHTML=`Im ungewichteten Mittel derselben DWD-Stationen lag 1961–1990 in <strong>${pct(a)}</strong> der Jahre Schnee ${esc(defTxt())}, ${l0}–${l1} nur noch in <strong>${pct(b)}</strong>. Verglichen sind ${nf(n)} Stationen mit Messwerten in beiden Zeiträumen.`;
+  let lastWide=null;for(let y=LY;y>=1950;y--){if(share(y).r>=.5){lastWide=y;break}}
+  const cur=S.filter(curOk),snow=cur.filter(s=>s.cur[0]>=1).length;
+  $('kpis').innerHTML=[[pct(a),'1961–1990'],[pct(b),`${l0}–${l1}`],[lastWide??'–','zuletzt an über der Hälfte der Stationen weiß'],[`${nf(snow)} / ${nf(cur.length)}`,`Stationen mit Schnee am ${dDate(CUR&&CUR.date)}`]].map(([v,t])=>`<div class="kpi"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('');
+}
+
+function sync(){
+  for(const[id,key]of[['segDef','def'],['segView','view']])for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===st[key]));
+  $('perWrap').hidden=!['rate','diff'].includes(st.view);$('compareWrap').hidden=st.view!=='diff';$('yearWrap').hidden=st.view!=='year';
+  draw();renderPanel();renderBars();renderTop();renderHead();
+}
+$('segDef').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.def=b.dataset.v;sync()}});
+$('segView').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.view=b.dataset.v;sync()}});
+$('period').addEventListener('change',e=>{st.period=e.target.value;sync()});
+$('year').addEventListener('change',e=>{st.year=+e.target.value;sync()});
+const barObs=new ResizeObserver(()=>{if(S.length)renderBars()});barObs.observe($('bars'));
+
+async function load(){
+  const res=await fetch('weisse_weihnachten.json');if(!res.ok)throw new Error('HTTP '+res.status);
+  const parts=[];let got=0;
+  if(res.body&&res.body.getReader){const rd=res.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('load').textContent=`Lade Stationsdaten … ${(got/1e6).toFixed(1).replace('.',',')} MB`}}
+  else parts.push(await res.arrayBuffer());
+  const D=JSON.parse(await new Blob(parts).text());
+  LY=D.last_year;GER=D.germany;
+  S=ALL=D.stations.map(r=>({id:r[0],name:r[1],state:r[2],h:r[3],lat:r[4],lon:r[5],y0:r[6],d24:r[7],m3:r[8],cur:r[9],k:norm(r[1])}));
+  byId=new Map(S.map(s=>[s.id,s]));
+  if(D.current_through){const d=new Date(D.current_through+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-3);CUR={date:D.current_through,minDate:d.toISOString().slice(0,10)}}
+  const now=new Date(),end=Math.min(LY,now.getFullYear()-(now.getMonth()===11&&now.getDate()>=27?0:1));PER.last=[end-29,end,20,`${end-29}–${end}`];PER.all[1]=LY;
+  $('period').innerHTML=[['5180','1951–1980'],['6190','1961–1990'],['7100','1971–2000'],['8110','1981–2010'],['9120','1991–2020'],['last',PER.last[3]],['all','Gesamte Messreihe']].map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join('');
+  $('period').value=st.period;$('compare').innerHTML=$('period').innerHTML;$('compare').value=st.compare;
+for(const name of [...new Set(ALL.map(s=>s.state).filter(Boolean))].sort())$('region').add(new Option(name,name));
+const yrs=[];for(let y=LY;y>=1800;y--)if(share(y).n>0)yrs.push(y);
+  $('year').innerHTML=yrs.map(y=>`<option>${y}</option>`).join('');if(!yrs.includes(st.year))st.year=yrs[0];$('year').value=st.year;
+  $('src').textContent=D.source_note;
+  $('foot').textContent=`Daten: Deutscher Wetterdienst (CC BY 4.0) · ${nf(S.length)} Stationen · erzeugt ${dDate(D.generated_at.slice(0,10))}`;
+  $('load').hidden=true;
+  st.sel=byId.get(location.hash.slice(2))||byId.get('01420')||S[0];
+  sync();
+}
+function filter(){
+const region=$('region').value,h=$('height').value.split(',').map(Number);
+S=ALL.filter(s=>(!region||s.state===region)&&(!$('height').value||(s.h!=null&&s.h>=h[0]&&s.h<h[1])));yearly={};if(!S.includes(st.sel))st.sel=S[0]||null;if(!st.sel)$('detail').textContent='Keine Station im Filter.';sync();
+}
+$('region').addEventListener('change',filter);$('height').addEventListener('change',filter);$('compare').addEventListener('change',e=>{st.compare=e.target.value;sync()});
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('csv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const lines=[['Station','Name','Bundesland','Hoehe_m','Breite','Laenge','Ansicht','Definition','Zeitraum','Wert','Einheit','Beobachtungsdatum'],...drawn.map(it=>[it.s.id,it.s.name,it.s.state,it.s.h,it.s.lat,it.s.lon,st.view,st.def,st.view==='year'?st.year:st.view==='now'?'aktuell':st.view==='diff'?per()[3]+' minus '+PER[st.compare][3]:per()[3],st.view==='rate'?it.v.r*100:it.v,st.view==='rate'?'%':st.view==='diff'?'Prozentpunkte':'cm',st.view==='now'?it.s.cur[1]:''])];save(new Blob(['\ufeff'+lines.map(r=>r.map(q).join(';')).join('\n')],{type:'text/csv;charset=utf-8'}),'weisse_weihnachten.csv')};
+$('png').onclick=()=>{const c=$('map'),o=document.createElement('canvas');o.width=c.width;o.height=c.height+100;const g=o.getContext('2d');g.fillStyle='#0c1726';g.fillRect(0,0,o.width,o.height);g.fillStyle='white';g.font='18px sans-serif';g.fillText('Weiße Weihnachten · '+$('cap').textContent.slice(0,90),12,28,o.width-24);g.font='13px sans-serif';g.fillText($('legend').textContent,12,52,o.width-24);g.fillText('DWD CDC · Climate Dashboard',12,o.height-12);g.drawImage(c,0,66);o.toBlob(b=>save(b,'weisse_weihnachten.png'))};
+$('pdf').onclick=async()=>{try{if(!window.jspdf){await new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/jspdf/4.2.1/dist/jspdf.umd.min.js';s.onload=ok;s.onerror=no;document.head.append(s)})}const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),w=$('map').clientWidth,h=$('map').clientHeight,scale=Math.min(180/w,220/h),xy=(x,y)=>[15+x*scale,35+y*scale];doc.setFontSize(15);doc.text('Weiße Weihnachten',15,15);doc.setFontSize(9);doc.text(doc.splitTextToSize($('cap').textContent,180),15,21);doc.setDrawColor('#526981');doc.setFillColor('#16294a');for(const poly of GER){const p=poly.map(([x,y])=>xy(...proj(x,y)));doc.lines(p.slice(1).map((v,i)=>[v[0]-p[i][0],v[1]-p[i][1]]),...p[0],[1,1],'FD',true)}for(const it of drawn){doc.setFillColor(it.col);doc.circle(...xy(it.x,it.y),0.65,'F')}doc.setFontSize(8);doc.text(doc.splitTextToSize($('legend').textContent+' · Quelle DWD CDC',180),15,270);doc.save('weisse_weihnachten.pdf')}catch(e){alert('PDF nicht verfügbar: '+e.message)}};
+$('forecast').onclick=async()=>{const s=st.sel,out=$('forecastResult');if(!s){out.textContent='Bitte Station auswählen.';return}const now=new Date(),year=now.getFullYear()+(now.getMonth()===11&&now.getDate()>26?1:0),dates=(st.def==='h'?[24]:[24,25,26]).map(d=>year+'-12-'+d+'T06:00');const days=(Date.parse(dates.at(-1)+'Z')-Date.now())/86400000;out.textContent='Lade Modellwerte für '+s.name+' …';const base=rate(s,...per().slice(0,3));const models=[['GEFS 0,5°','gfs05',35,31],['ECMWF IFS ENS','ecmwf_ifs025',15,51],['ICON EPS','icon_global',7,40]];
+const rows=await Promise.all(models.map(async([label,model,horizon,expected])=>{if(days>horizon||days<0)return [label,'Noch nicht im vollständigen Vorhersagezeitraum'];try{const params=new URLSearchParams({latitude:s.lat,longitude:s.lon,hourly:'snow_depth',models:model,forecast_days:String(Math.min(36,Math.ceil(days)+1)),timezone:'GMT'});const res=await fetch('https://ensemble-api.open-meteo.com/v1/ensemble?'+params);if(!res.ok)throw Error('HTTP '+res.status);const d=await res.json(),h=d.hourly,idx=dates.map(t=>h.time.indexOf(t));if(idx.some(i=>i<0)||d.hourly_units.snow_depth!=='m')throw Error('Zeit oder Einheit fehlt');const members=Object.entries(h).filter(([k,v])=>/^snow_depth(?:_member\d+)?$/.test(k)&&Array.isArray(v)).map(([k,v])=>idx.map(i=>v[i])).filter(v=>v.every(x=>typeof x==='number'&&Number.isFinite(x)&&x>=0));if(members.length<Math.ceil(expected*.8))throw Error('zu wenige gültige Member ('+members.length+')');const snow=members.filter(v=>v.every(x=>x>=.01)).length;return [label,pct(snow/members.length)+' ('+snow+'/'+members.length+' Member)']}catch(e){return [label,'Keine verifizierbaren Daten: '+e.message]}}));
+out.replaceChildren();const head=document.createElement('p');head.textContent=s.name+' · Weihnachten '+year+' · Historisch '+(base?pct(base.r):'–')+' ('+per()[3]+') · Abruf '+new Date().toLocaleString('de-DE');out.append(head);for(const [a,b] of rows){const p=document.createElement('p');p.textContent=a+': '+b;out.append(p)}};
+load().catch(err=>{$('load').textContent='Die Stationsdaten konnten nicht geladen werden ('+err.message+').'});
+}
+</script>
+</body>
+</html>

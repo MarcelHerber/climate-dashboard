@@ -212,6 +212,7 @@ required_root_files=(
   dekadenrekorde.html
   jahresextremwerte.html
   feiertagsextremwerte.html
+  weisse_weihnachten.html
   data.json
   daily_tmax_1881_2026.json
   station_records.json
@@ -223,6 +224,11 @@ required_root_files=(
   station_snow_height_current_index.json
   update_status.json
 )
+
+if [[ ! -s weisse_weihnachten.json ]]; then
+  python scripts/build_white_christmas.py
+fi
+cp weisse_weihnachten.json _site/
 
 for file in "${required_root_files[@]}"; do
   if [[ ! -f "$file" ]]; then
