@@ -50,8 +50,8 @@ function score(e,values,base){
   });
   const used=metrics.filter(x=>x.p!=null).length;
   const calculated=used?Math.round(metrics.reduce((n,x)=>n+(x.p??0),0)*1e9)/1e9:null;
-  const daily=extra?calculated:checkpoint?(pub&&prior.size===0&&e.rows.some(t=>key(t.name)===k)?pub.points:null):calculated;
-  const total=extra?(used===e.columns.length&&(prior.size===0||old!=null)?Math.round(((old??0)+daily)*1e9)/1e9:null):checkpoint?pub?.points??null:old!=null?(daily==null?old:Math.round((old+daily)*1e9)/1e9):prior.size===0?daily:null;
+  const daily=extra?calculated:checkpoint?(pub&&prior.size===0&&e.rows.some(t=>key(t.name)===k)?pub.points:pub&&used===e.columns.length?calculated:null):calculated;
+  const total=extra?((prior.size===0||old!=null)?(daily!=null?Math.round(((old??0)+daily)*1e9)/1e9:old??null):null):checkpoint?pub?.points??null:old!=null?(daily==null?old:Math.round((old+daily)*1e9)/1e9):prior.size===0?daily:null;
   return {name:r.name,tips:r.tips,metrics,daily,total,rank:null,originalRank:pub?.rank??null,dailyRank:null,used,comparison:extra,comparisonProvisional:extra&&(!rule.confirmed||e.columns.some(c=>c.status!=='offiziell'))};
  });
  const regular=rows.filter(r=>!r.comparison),extra=rows.find(r=>r.comparison);
