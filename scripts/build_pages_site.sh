@@ -225,9 +225,10 @@ required_root_files=(
   update_status.json
 )
 
-if [[ -s weisse_weihnachten.json ]]; then
-  cp weisse_weihnachten.json _site/
+if [[ ! -s weisse_weihnachten.json ]]; then
+  python scripts/build_white_christmas.py
 fi
+cp weisse_weihnachten.json _site/
 
 for file in "${required_root_files[@]}"; do
   if [[ ! -f "$file" ]]; then
