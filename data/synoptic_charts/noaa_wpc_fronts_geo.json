@@ -6,8 +6,8 @@
   "coordinate_reference_system": "EPSG:4326",
   "georeferencing_verified": true,
   "front_source_format": "CODSUS-HIRES",
-  "valid_utc": "2026-11-30T21:00Z",
-  "checked_at": "2026-11-30T23:42Z",
+  "valid_utc": "2026-12-01T15:00Z",
+  "checked_at": "2026-12-01T18:06Z",
   "source_url": "https://tgftp.nws.noaa.gov/data/raw/as/asus02.kwbc.cod.sus.txt",
   "documentation_url": "https://www.wpc.ncep.noaa.gov/html/read_coded_bull_hr.shtml",
   "analysis_domain": "North America and western North Atlantic; not the DWD manual Europe analysis",
@@ -19,24 +19,57 @@
         "type": "LineString",
         "coordinates": [
           [
-            -176.2,
-            61.8
+            -120.1,
+            33.6
           ],
           [
-            -168.9,
-            61.2
+            -120.6,
+            30.2
           ],
           [
-            -160.1,
-            58.6
+            -123.4,
+            26.2
           ],
           [
-            -155.8,
-            55.6
+            -126.5,
+            23.7
           ],
           [
-            -153.6,
-            52.8
+            -129.1,
+            22.9
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "cold",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -149.9,
+            59.4
+          ],
+          [
+            -147.4,
+            58.7
+          ],
+          [
+            -142.7,
+            57.1
+          ],
+          [
+            -140.0,
+            54.5
+          ],
+          [
+            -139.4,
+            53.7
           ]
         ]
       },
@@ -52,20 +85,45 @@
         "type": "LineString",
         "coordinates": [
           [
-            -118.2,
-            35.9
+            -143.6,
+            56.8
           ],
           [
-            -119.7,
-            32.9
+            -143.5,
+            56.8
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "occluded",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -139.4,
+            53.7
           ],
           [
-            -123.9,
-            30.1
+            -140.4,
+            51.9
           ],
           [
-            -131.1,
-            26.8
+            -142.2,
+            49.6
+          ],
+          [
+            -145.0,
+            48.1
+          ],
+          [
+            -147.5,
+            47.4
           ]
         ]
       },
@@ -81,183 +139,20 @@
         "type": "LineString",
         "coordinates": [
           [
-            -121.7,
-            46.0
+            -139.4,
+            53.7
           ],
           [
-            -120.8,
-            44.2
+            -138.5,
+            52.4
           ],
           [
-            -120.2,
-            43.1
+            -138.3,
+            50.1
           ],
           [
-            -120.0,
-            42.4
-          ],
-          [
-            -119.1,
-            41.0
-          ],
-          [
-            -118.8,
-            39.4
-          ],
-          [
-            -118.4,
-            37.7
-          ],
-          [
-            -118.2,
-            35.9
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "stationary",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -93.4,
-            43.7
-          ],
-          [
-            -96.4,
-            43.9
-          ],
-          [
-            -100.4,
-            43.9
-          ],
-          [
-            -104.4,
-            44.6
-          ],
-          [
-            -106.8,
-            45.9
-          ],
-          [
-            -108.8,
-            46.7
-          ],
-          [
-            -109.9,
-            47.1
-          ],
-          [
-            -110.5,
-            47.2
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "stationary",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -66.3,
-            43.4
-          ],
-          [
-            -66.0,
-            39.7
-          ],
-          [
-            -67.4,
-            36.6
-          ],
-          [
-            -71.0,
-            34.2
-          ],
-          [
-            -75.9,
-            31.7
-          ],
-          [
-            -80.2,
-            29.6
-          ],
-          [
-            -81.7,
-            29.0
-          ],
-          [
-            -82.4,
-            28.2
-          ],
-          [
-            -82.7,
-            27.8
-          ],
-          [
-            -82.9,
-            27.5
-          ],
-          [
-            -83.1,
-            27.3
-          ],
-          [
-            -83.6,
-            26.6
-          ],
-          [
-            -84.7,
-            24.5
-          ],
-          [
-            -87.4,
-            20.7
-          ],
-          [
-            -89.5,
-            19.1
-          ],
-          [
-            -90.7,
-            18.4
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "cold",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -66.2,
-            43.4
-          ],
-          [
-            -62.7,
-            42.2
-          ],
-          [
-            -59.5,
-            39.7
+            -138.5,
+            46.8
           ]
         ]
       },
@@ -273,25 +168,376 @@
         "type": "LineString",
         "coordinates": [
           [
-            -68.4,
-            47.6
+            -58.7,
+            50.3
           ],
           [
-            -66.7,
-            46.4
+            -53.7,
+            50.5
           ],
           [
-            -66.3,
-            44.5
+            -50.0,
+            48.1
           ],
           [
-            -66.3,
+            -49.6,
+            46.2
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "occluded",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -75.3,
+            65.1
+          ],
+          [
+            -71.8,
+            64.0
+          ],
+          [
+            -69.2,
+            63.2
+          ],
+          [
+            -67.2,
+            62.3
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "occluded",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -55.8,
+            60.2
+          ],
+          [
+            -59.8,
+            61.3
+          ],
+          [
+            -65.1,
+            62.2
+          ],
+          [
+            -67.2,
+            62.3
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "stationary",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -67.2,
+            62.3
+          ],
+          [
+            -62.3,
+            59.6
+          ],
+          [
+            -60.4,
+            57.1
+          ],
+          [
+            -61.2,
+            54.8
+          ],
+          [
+            -62.3,
+            53.4
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "cold",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -108.2,
+            50.2
+          ],
+          [
+            -109.9,
+            50.6
+          ],
+          [
+            -111.1,
+            50.9
+          ],
+          [
+            -115.3,
+            52.3
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "stationary",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -178.3,
+            60.6
+          ],
+          [
+            -176.3,
+            62.2
+          ],
+          [
+            -171.6,
+            63.4
+          ],
+          [
+            -164.2,
+            63.7
+          ],
+          [
+            -160.2,
+            62.3
+          ],
+          [
+            -156.0,
+            61.3
+          ],
+          [
+            -150.0,
+            59.4
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "occluded",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -117.6,
+            34.8
+          ],
+          [
+            -117.2,
+            35.1
+          ],
+          [
+            -116.7,
+            35.5
+          ],
+          [
+            -115.4,
+            36.4
+          ],
+          [
+            -114.7,
+            36.5
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "warm",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -117.6,
+            34.7
+          ],
+          [
+            -118.2,
+            34.5
+          ],
+          [
+            -119.7,
+            34.2
+          ],
+          [
+            -120.1,
+            33.6
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "stationary",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -124.8,
+            31.5
+          ],
+          [
+            -122.7,
+            32.8
+          ],
+          [
+            -120.1,
+            33.6
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "occluded",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -68.5,
+            32.4
+          ],
+          [
+            -72.6,
+            31.5
+          ],
+          [
+            -77.7,
+            29.3
+          ],
+          [
+            -79.3,
+            28.5
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "stationary",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -79.3,
+            28.5
+          ],
+          [
+            -81.3,
+            27.1
+          ],
+          [
+            -85.6,
+            25.9
+          ],
+          [
+            -89.2,
+            24.2
+          ],
+          [
+            -92.4,
+            22.7
+          ],
+          [
+            -93.3,
+            21.4
+          ],
+          [
+            -93.1,
+            18.2
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "stationary",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -97.6,
+            45.0
+          ],
+          [
+            -98.1,
+            43.6
+          ],
+          [
+            -99.7,
+            43.0
+          ],
+          [
+            -101.1,
+            43.1
+          ],
+          [
+            -101.9,
             43.5
           ]
         ]
       },
       "properties": {
-        "front_type": "occluded",
+        "front_type": "cold",
         "symbol_orientation_verified": false,
         "origin": "WPC high-resolution coded surface analysis"
       }
@@ -302,409 +548,149 @@
         "type": "LineString",
         "coordinates": [
           [
-            -71.3,
-            49.4
+            -101.9,
+            43.5
           ],
           [
-            -71.1,
-            48.5
+            -102.4,
+            43.9
           ],
           [
-            -70.4,
-            46.7
+            -103.1,
+            44.5
           ],
           [
-            -70.0,
-            43.8
+            -105.3,
+            46.4
           ],
           [
-            -70.8,
-            41.1
+            -105.9,
+            48.7
           ],
           [
-            -72.4,
-            38.8
+            -108.3,
+            50.3
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "stationary",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -115.3,
+            52.3
           ],
           [
-            -74.2,
-            37.5
+            -119.1,
+            54.7
           ],
           [
-            -75.3,
-            36.6
+            -121.2,
+            57.7
           ],
           [
-            -77.9,
+            -123.7,
+            61.2
+          ],
+          [
+            -126.1,
+            62.9
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "stationary",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -146.5,
+            61.3
+          ],
+          [
+            -146.6,
+            61.3
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "stationary",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -40.1,
+            64.0
+          ],
+          [
+            -40.0,
+            64.4
+          ],
+          [
+            -36.5,
+            65.8
+          ],
+          [
+            -33.6,
+            66.8
+          ],
+          [
+            -33.2,
+            67.0
+          ]
+        ]
+      },
+      "properties": {
+        "front_type": "stationary",
+        "symbol_orientation_verified": false,
+        "origin": "WPC high-resolution coded surface analysis"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -98.2,
+            36.5
+          ],
+          [
+            -97.1,
+            36.1
+          ],
+          [
+            -96.0,
             35.3
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "cold",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -66.2,
-            59.3
           ],
           [
-            -66.3,
-            56.9
-          ],
-          [
-            -67.7,
-            54.5
-          ],
-          [
-            -69.8,
-            51.5
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "cold",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -78.5,
-            63.7
-          ],
-          [
-            -74.8,
-            62.7
-          ],
-          [
-            -71.5,
-            60.6
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "occluded",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -94.7,
-            51.1
-          ],
-          [
-            -98.1,
-            52.0
-          ],
-          [
-            -101.0,
-            52.2
-          ],
-          [
-            -102.8,
-            51.7
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "stationary",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -103.0,
-            51.6
-          ],
-          [
-            -106.8,
-            50.8
-          ],
-          [
-            -108.6,
-            50.7
-          ],
-          [
-            -110.7,
-            50.7
-          ],
-          [
-            -112.3,
-            50.9
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "cold",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -110.9,
-            47.2
-          ],
-          [
-            -112.0,
-            47.6
-          ],
-          [
-            -114.0,
-            48.8
-          ],
-          [
-            -115.2,
-            50.4
-          ],
-          [
-            -117.7,
-            51.7
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "stationary",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -66.1,
-            59.3
-          ],
-          [
-            -61.6,
-            59.6
-          ],
-          [
-            -55.8,
-            56.1
+            -95.7,
+            34.0
           ]
         ]
       },
       "properties": {
         "front_type": "warm",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -71.4,
-            60.6
-          ],
-          [
-            -69.2,
-            60.4
-          ],
-          [
-            -66.2,
-            59.2
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "occluded",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -127.8,
-            51.4
-          ],
-          [
-            -128.5,
-            52.3
-          ],
-          [
-            -129.1,
-            53.1
-          ],
-          [
-            -130.9,
-            54.7
-          ],
-          [
-            -132.2,
-            55.6
-          ],
-          [
-            -133.5,
-            56.6
-          ],
-          [
-            -135.2,
-            57.5
-          ],
-          [
-            -136.3,
-            58.2
-          ],
-          [
-            -137.9,
-            58.8
-          ],
-          [
-            -140.3,
-            59.2
-          ],
-          [
-            -143.5,
-            59.7
-          ],
-          [
-            -150.5,
-            59.4
-          ],
-          [
-            -152.9,
-            58.9
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "stationary",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -125.9,
-            47.4
-          ],
-          [
-            -125.2,
-            47.9
-          ],
-          [
-            -123.3,
-            47.6
-          ],
-          [
-            -121.6,
-            46.0
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "occluded",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -136.3,
-            37.7
-          ],
-          [
-            -133.9,
-            37.2
-          ],
-          [
-            -132.5,
-            35.7
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "occluded",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -132.4,
-            35.7
-          ],
-          [
-            -133.0,
-            34.0
-          ],
-          [
-            -135.1,
-            31.8
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "cold",
-        "symbol_orientation_verified": false,
-        "origin": "WPC high-resolution coded surface analysis"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            -69.8,
-            51.5
-          ],
-          [
-            -71.3,
-            49.5
-          ]
-        ]
-      },
-      "properties": {
-        "front_type": "stationary",
         "symbol_orientation_verified": false,
         "origin": "WPC high-resolution coded surface analysis"
       }
