@@ -153,7 +153,10 @@ function barsSummary(rows){
  return {first:rows.length?rows[0].year:null,years:rows.filter(r=>!r.none).length,max,low:rows.filter(r=>r.low).length,none:rows.filter(r=>r.none).length,partial:rows.find(r=>r.partial)||null};
 }
 function svgAxes(md,aria){
- const f=md.fr;let s='<svg class="kt-svg" viewBox="0 0 '+f.W+' '+f.H+'" role="img" aria-label="'+escText(aria)+'">';
+ const f=md.fr;return '<svg class="kt-svg" viewBox="0 0 '+f.W+' '+f.H+'" role="img" aria-label="'+escText(aria)+'">'+axesBody(md);
+}
+function axesBody(md){
+ const f=md.fr;let s="";
  for(const t of md.yTicks)s+='<line class="kt-grid" x1="'+f.x0+'" x2="'+f.x1+'" y1="'+t.y.toFixed(1)+'" y2="'+t.y.toFixed(1)+'"/><text class="kt-tick" x="'+(f.x0-6)+'" y="'+(t.y+4).toFixed(1)+'" text-anchor="end">'+escText(t.label)+'</text>';
  s+='<line class="kt-axis" x1="'+f.x0+'" x2="'+f.x1+'" y1="'+f.y1+'" y2="'+f.y1+'"/>';
  for(const t of md.xTicks)s+='<line class="kt-axis" x1="'+t.x.toFixed(1)+'" x2="'+t.x.toFixed(1)+'" y1="'+f.y1+'" y2="'+(f.y1+4)+'"/><text class="kt-tick" x="'+t.x.toFixed(1)+'" y="'+(f.y1+17)+'" text-anchor="middle">'+escText(t.label)+'</text>';
@@ -210,7 +213,183 @@ function climateStats(rows){
  return {refs,trend,rank};
 }
 
-if(typeof module!=="undefined"&&module.exports){module.exports={defs,event,accumulate,fresh,datesBetween,value,niceTicks,pathWithGaps,isolatedPoints,xTicksFor,courseModel,cumModel,familyOf,validHistoryEntry,validCurrentEntry,barsModel,barsSummary,svgLines,svgBars,daysInYear,dayOfYear,BAR_MIN_COVERAGE,NA,climateStats};return;}
+// ---- Länderansicht: reine Funktionen ohne DOM (getestet in tests/test_europa_kenntage.cjs)
+// Ein Tag zählt für ein Land, sobald mindestens eine Station die Schwelle erreicht. Dafür liegen je Land und Tag
+// die höchsten/niedrigsten Tmax/Tmin aller Stationen vor (Zehntelgrad) sowie ein Frostwechsel-Merker; die Quellen werden nie gemischt.
+const COUNTRY_SERIES=["tx_max","tx_min","tn_max","tn_min","thaw"],VALUE_LIMIT=1500;
+const COUNTRY_NAMES={AJ:"Aserbaidschan",AL:"Albanien",AM:"Armenien",AU:"Österreich",BE:"Belgien",BK:"Bosnien und Herzegowina",BO:"Belarus",BU:"Bulgarien",CH:"Schweiz",CY:"Zypern",CZ:"Tschechien",DE:"Deutschland",DK:"Dänemark",EI:"Irland",EN:"Estland",ES:"Spanien",FI:"Finnland",FR:"Frankreich",GG:"Georgien",GI:"Gibraltar",GR:"Griechenland",HR:"Kroatien",HU:"Ungarn",IC:"Island",IT:"Italien",JN:"Jan Mayen",LG:"Lettland",LH:"Litauen",LO:"Slowakei",LU:"Luxemburg",MD:"Moldau",MJ:"Montenegro",MK:"Nordmazedonien",MT:"Malta",NL:"Niederlande",NO:"Norwegen",PL:"Polen",PO:"Portugal",RI:"Serbien",RO:"Rumänien",RS:"Russland",SE:"Schweden",SI:"Slowenien",TU:"Türkei",UK:"Vereinigtes Königreich",UP:"Ukraine"};
+const countryName=c=>COUNTRY_NAMES[c]||c;
+const CMP_SYM={ge:"≥",le:"≤",gt:">",lt:"<"};
+const STATION_KEYS={x:["nx","gx"],n:["nn","gn"],b:["nb","gb"]},DAYS_KEY={x:"dx",n:"dn",b:"db"};
+// Schwellenvorgabe -> {kind,label,field,op,threshold}; null, wenn für Länder nicht definiert (Tmean, Anomalien).
+function countrySpec(kind,custom,defsMap){
+ if(kind==="thaw")return {kind,label:defsMap.thaw[0],field:null,op:null,threshold:null};
+ if(kind==="custom"){
+  if(!custom||(custom.param!=="tx"&&custom.param!=="tn")||!["ge","gt","le","lt"].includes(custom.op)||!finite(custom.threshold)||Math.abs(custom.threshold)>100)return null;
+  return {kind,label:(custom.param==="tx"?"Tmax ":"Tmin ")+CMP_SYM[custom.op]+" "+num1(custom.threshold)+" °C",field:custom.param,op:custom.op,threshold:custom.threshold};
+ }
+ const d=defsMap[kind];
+ return d&&(d[1]==="tx"||d[1]==="tn")?{kind,label:d[0],field:d[1],op:d[2],threshold:d[3]}:null;
+}
+// Gespeicherte Reihe und Vergleich: "mindestens eine Station ≥ Schwelle" liest das Tagesmaximum, "≤/< Schwelle" das Tagesminimum.
+function countrySelector(spec){
+ if(!spec)return null;
+ if(spec.kind==="thaw")return {series:"thaw",family:"b"};
+ const up=spec.op==="ge"||spec.op==="gt";
+ return {series:spec.field+(up?"_max":"_min"),family:spec.field==="tx"?"x":"n",op:spec.op,t:spec.threshold*10};
+}
+// Ereignistage und gültige Tage einer Jahresreihe (null = an keiner Station gemessen, wird nicht als Nicht-Ereignis gezählt).
+function countDays(values,sel){
+ let valid=0,count=0;
+ for(const v of values){
+  if(v===null)continue;
+  valid++;
+  if(sel.series==="thaw"){if(v===1)count++;}else if(compare(v,sel.op,sel.t))count++;
+ }
+ return {count,valid};
+}
+// Übersicht eines Landes (countries.json.gz): Längen, ganze Zahlen, Stationszahlen und gültige Tage in sich stimmig.
+function validCountryMeta(e,lastYear){
+ if(!e||typeof e!=="object"||typeof e.source!=="string"||!Number.isInteger(e.y0)||e.y0<1700||e.y0>lastYear)return false;
+ const L=lastYear-e.y0+1,int=v=>Number.isInteger(v)&&v>=0;
+ if(!int(e.stations_total)||!int(e.stations_history)||e.stations_history>e.stations_total||!Array.isArray(e.provisional)||!e.provisional.every(y=>Number.isInteger(y)&&y>=e.y0&&y<=lastYear))return false;
+ for(const k of ["nx","nn","nb","gx","gn","gb","dx","dn","db"])if(!Array.isArray(e[k])||e[k].length!==L||!e[k].every(int))return false;
+ for(let t=0;t<L;t++){
+  const days=daysInYear(e.y0+t);
+  if(e.dx[t]>days||e.dn[t]>days||e.db[t]>days||e.db[t]>Math.min(e.dx[t],e.dn[t]))return false;
+  for(const [a,g] of Object.values(STATION_KEYS))if(e[a][t]>e.stations_history||e[g][t]>e[a][t])return false;
+  if(e.nb[t]>Math.min(e.nx[t],e.nn[t]))return false;
+  if((e.dx[t]>0)!==(e.nx[t]>0)||(e.dn[t]>0)!==(e.nn[t]>0)||(e.db[t]>0)!==(e.nb[t]>0))return false;
+ }
+ return true;
+}
+// Eine Reihendatei {CC}.{reihe}.json.gz gegen Index, Land, Reihe und die gültigen Tage der Übersicht prüfen.
+function validCountrySeries(file,entry,cc,name,o){
+ if(!file||file.format!==1||file.stations_id!==o.stationsId||file.country!==cc||file.series!==name||file.y0!==entry.y0||file.last_year!==o.lastYear||!Array.isArray(file.years))return false;
+ const L=o.lastYear-entry.y0+1,key=DAYS_KEY[name==="thaw"?"b":name.slice(0,2)==="tx"?"x":"n"];
+ if(file.years.length!==L)return false;
+ for(let t=0;t<L;t++){
+  const a=file.years[t];
+  if(!Array.isArray(a)||a.length!==daysInYear(entry.y0+t))return false;
+  let n=0;
+  for(const v of a){
+   if(v===null)continue;
+   n++;
+   if(!Number.isInteger(v)||(name==="thaw"?v!==0&&v!==1:Math.abs(v)>VALUE_LIMIT))return false;
+  }
+  if(n!==entry[key][t])return false;
+ }
+ return true;
+}
+// Laufendes Jahr eines Landes: Reihen bis zum Datenstand, Stationszahlen nicht größer als das Stationsverzeichnis.
+function validCountryCurrent(c,elapsed){
+ if(!c||typeof c!=="object")return false;
+ const int=v=>Number.isInteger(v)&&v>=0;
+ if(!int(c.stations_total))return false;
+ for(const k of ["nx","nn","nb","gx","gn","gb"])if(!int(c[k])||c[k]>c.stations_total)return false;
+ if(c.gx>c.nx||c.gn>c.nn||c.gb>c.nb||c.nb>Math.min(c.nx,c.nn))return false;
+ const valid={};
+ for(const name of COUNTRY_SERIES){
+  const a=c[name];
+  if(!Array.isArray(a)||a.length!==elapsed)return false;
+  let n=0;
+  for(const v of a){
+   if(v===null)continue;
+   n++;
+   if(!Number.isInteger(v)||(name==="thaw"?v!==0&&v!==1:Math.abs(v)>VALUE_LIMIT))return false;
+  }
+  valid[name]=n;
+ }
+ if(valid.tx_max!==valid.tx_min||valid.tn_max!==valid.tn_min||valid.thaw>Math.min(valid.tx_max,valid.tn_max))return false;
+ return (valid.tx_max>0)===(c.nx>0)&&(valid.tn_max>0)===(c.nn>0)&&(valid.thaw>0)===(c.nb>0);
+}
+// Jahreszeile eines Landes (kompatibel zu svgBars/climateStats). any/good: Stationen mit Messwert / mit ≥ 80 % der Tage.
+function countryYearRow(o){
+ const [anyK,goodK]=STATION_KEYS[o.sel.family];
+ const mk=(year,count,valid,days,partial,any,good,provisional)=>{const cov=days?valid/days:0;return {year,count,valid,days,cov,partial,none:valid===0,low:valid>0&&cov<BAR_MIN_COVERAGE,provisional,any,good,stations:o.useGood?good:any};};
+ if(o.current&&o.year===o.currentYear){
+  const c=countDays(o.current[o.sel.series],o.sel);
+  return mk(o.year,c.count,c.valid,Math.max(1,dayOfYear(o.through)),true,o.current[anyK],o.current[goodK],false);
+ }
+ if(!o.entry||!o.years||o.year<o.entry.y0||o.year>o.lastYear)return null;
+ const t=o.year-o.entry.y0,c=countDays(o.years[t],o.sel);
+ return mk(o.year,c.count,c.valid,daysInYear(o.year),false,o.entry[anyK][t],o.entry[goodK][t],o.entry.provisional.includes(o.year));
+}
+// Alle Jahre eines Landes. Modus B (minStations>0) blendet Jahre mit weniger Stationen aus und meldet sie in hidden.
+function countryRows(o){
+ const rows=[],hidden=[],years=[];
+ if(o.entry)for(let y=o.entry.y0;y<=o.lastYear;y++)years.push(y);
+ if(o.current)years.push(o.currentYear);
+ for(const year of years){
+  const r=countryYearRow({...o,year});
+  if(!r)continue;
+  if(o.minStations>0&&r.stations<o.minStations)hidden.push(r);else rows.push(r);
+ }
+ return {rows,hidden};
+}
+// Rangliste aller Länder in einem Jahr. items: [{cc,entry,years,current,error}], Länder ohne Wert stehen in missing, nie stillschweigend weg.
+function rankYear(o){
+ const ranked=[],below=[],missing=[];
+ for(const it of o.items){
+  if(it.error){missing.push({cc:it.cc,reason:it.error});continue;}
+  const r=countryYearRow({...o,entry:it.entry,years:it.years,current:it.current});
+  if(!r||r.valid===0){missing.push({cc:it.cc,reason:"keine Messung in "+o.year});continue;}
+  r.cc=it.cc;
+  if(o.minStations>0&&r.stations<o.minStations)below.push(r);else ranked.push(r);
+ }
+ const order=(a,b)=>b.count-a.count||b.cov-a.cov||countryName(a.cc).localeCompare(countryName(b.cc),"de");
+ ranked.sort(order);below.sort(order);
+ return {ranked,below,missing};
+}
+// Zwei Felder in einer SVG: Ereignistage je Jahr (oben) und Stationszahl je Jahr (unten), gleiche Jahresachse.
+function svgCountryChart(rows,aria,dims){
+ const n=rows.length;
+ if(!n)return "";
+ const W=dims.W||LAYOUT.W,H1=dims.H1||230,H2=dims.H2||150,L=LAYOUT,x0=L.l,x1=W-L.r,iw=x1-x0,overlays=dims.overlays||[],minN=dims.minStations||0;
+ const f1={W,H:H1+H2,x0,x1,y0:L.t,y1:H1-6,iw,ih:H1-6-L.t},f2={W,H:H1+H2,x0,x1,y0:H1+22,y1:H1+H2-L.b,iw,ih:H1+H2-L.b-H1-22};
+ const maxCount=Math.max(1,...rows.map(r=>r.count),...overlays.flatMap(o=>[o.v0,o.v1])),t1=niceTicks(0,maxCount,5),top1=t1[t1.length-1];
+ const maxSt=Math.max(1,minN,...rows.map(r=>r.any)),t2=niceTicks(0,maxSt,3),top2=t2[t2.length-1];
+ const slot=iw/n,bw=Math.max(1.5,Math.min(26,slot*.78)),X=i=>x0+slot*i+slot/2,Y1=v=>f1.y0+f1.ih*(1-v/top1),Y2=v=>f2.y0+f2.ih*(1-v/top2);
+ const every=n<=14?1:n<=40?5:10,xt=[];
+ rows.forEach((r,i)=>{if(r.year%every===0||i===0||i===n-1){const c={i,x:X(i),label:String(r.year)},last=xt[xt.length-1];if(!last||c.x-last.x>=30)xt.push(c);else if(i===n-1)xt[xt.length-1]=c;}});
+ const md1={fr:f1,yTicks:t1.map(v=>({v,y:Y1(v),label:num1(v)})),xTicks:[]},md2={fr:f2,yTicks:t2.map(v=>({v,y:Y2(v),label:num1(v)})),xTicks:xt};
+ let s='<svg class="kt-svg" viewBox="0 0 '+W+' '+(H1+H2)+'" role="img" aria-label="'+escText(aria)+'">'+axesBody(md1)+axesBody(md2);
+ s+='<defs><pattern id="ktcHatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" class="kt-hatch-bg"/><line x1="0" y1="0" x2="0" y2="5" class="kt-hatch-line" stroke-width="2"/></pattern></defs>';
+ s+='<text class="kt-unit" x="'+x0+'" y="10">Tage mit Ereignis im Land</text><text class="kt-unit" x="'+x0+'" y="'+(H1+14)+'">Stationen im Land</text>';
+ rows.forEach((r,i)=>{
+  const title=r.year+": "+(r.none?"keine Messung im Land":r.count+" Tage bei "+r.valid+" von "+r.days+" "+(r.partial?"bisher möglichen ":"")+"Tagen mit Messung ("+Math.round(100*r.cov)+" %)"+(r.low?" · lückenhaft":"")+(r.partial?" · Jahr läuft noch":"")+(r.provisional?" · vorläufiger Jahresabschluss":""))+" · "+r.any+" Stationen mit Messwert, davon "+r.good+" mit mindestens "+Math.round(100*BAR_MIN_COVERAGE)+" % der Tage";
+  const x=(X(i)-bw/2).toFixed(1),w=bw.toFixed(1);
+  if(r.none)s+='<g><title>'+escText(title)+'</title><line class="kt-none" x1="'+x+'" x2="'+(X(i)+bw/2).toFixed(1)+'" y1="'+(f1.y1-2)+'" y2="'+(f1.y1-2)+'"/></g>';
+  else{
+   const h=Math.max(r.count>0?1:0,f1.ih*r.count/top1),cls="kt-bar"+(r.low?" kt-cbar-low":"")+((r.partial||r.provisional)?" kt-bar-partial":"");
+   s+='<g><title>'+escText(title)+'</title><rect class="'+cls+'" x="'+x+'" y="'+(f1.y1-h).toFixed(1)+'" width="'+w+'" height="'+h.toFixed(1)+'"'+(r.low?' fill="url(#ktcHatch)"':'')+'/></g>';
+  }
+  const ha=f2.ih*r.any/top2,hg=f2.ih*r.good/top2;
+  if(r.any>0)s+='<g><title>'+escText(title)+'</title><rect class="kt-sbar" x="'+x+'" y="'+(f2.y1-ha).toFixed(1)+'" width="'+w+'" height="'+ha.toFixed(1)+'"/>'+(r.good>0?'<rect class="kt-sbar-good" x="'+x+'" y="'+(f2.y1-hg).toFixed(1)+'" width="'+w+'" height="'+hg.toFixed(1)+'"/>':'')+'</g>';
+ });
+ for(const o of overlays){const y0=Y1(o.v0),y1=Y1(o.v1),xa=o.start===undefined?x0:X(rows.findIndex(r=>r.year===o.start)),xb=o.end===undefined?x1:X(rows.findIndex(r=>r.year===o.end));s+='<line x1="'+xa.toFixed(1)+'" y1="'+y0.toFixed(1)+'" x2="'+xb.toFixed(1)+'" y2="'+y1.toFixed(1)+'" stroke="'+escText(o.color)+'" stroke-width="1.6" stroke-dasharray="'+(o.trend?"5 3":"8 4")+'"><title>'+escText(o.label)+'</title></line>';}
+ if(minN>0){const y=Y2(minN);s+='<line class="kt-threshold" x1="'+x0+'" x2="'+x1+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'"/><text class="kt-threshold-label" x="'+x1+'" y="'+(y-4).toFixed(1)+'" text-anchor="end">Mindestzahl '+minN+'</text>';}
+ return s+'</svg>';
+}
+// Waagerechte Rangliste eines Jahres. items: Zeilen aus rankYear().ranked
+function svgRank(items,aria,dims){
+ const n=items.length;
+ if(!n)return "";
+ const W=dims.W||LAYOUT.W,left=Math.min(190,Math.round(W*.34)),right=Math.ceil(6.4*Math.max(...items.map(r=>(r.count+" · "+r.any+" St.").length)))+14,rh=22,top=22,bottom=34,H=top+n*rh+bottom,x0=left,x1=W-right,iw=x1-x0,maxChars=Math.max(6,Math.floor((left-10)/6)),shown=name=>name.length>maxChars?name.slice(0,maxChars-1)+"…":name;
+ const maxCount=Math.max(1,...items.map(r=>r.count)),ticks=niceTicks(0,maxCount,5),topV=ticks[ticks.length-1],X=v=>x0+iw*v/topV;
+ let s='<svg class="kt-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escText(aria)+'">';
+ s+='<defs><pattern id="ktcHatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" class="kt-hatch-bg"/><line x1="0" y1="0" x2="0" y2="5" class="kt-hatch-line" stroke-width="2"/></pattern></defs>';
+ for(const v of ticks){const x=X(v).toFixed(1);s+='<line class="kt-grid" x1="'+x+'" x2="'+x+'" y1="'+top+'" y2="'+(top+n*rh)+'"/><text class="kt-tick" x="'+x+'" y="'+(top+n*rh+16)+'" text-anchor="middle">'+escText(num1(v))+'</text>';}
+ s+='<text class="kt-unit" x="'+x0+'" y="12">Tage mit Ereignis im Land</text>';
+ items.forEach((r,i)=>{
+  const y=top+i*rh,bw=Math.max(r.count>0?1:0,X(r.count)-x0),cls="kt-bar"+(r.low?" kt-cbar-low":"")+((r.partial||r.provisional)?" kt-bar-partial":"");
+  const title=countryName(r.cc)+": "+r.count+" Tage bei "+r.valid+" von "+r.days+" Tagen mit Messung ("+Math.round(100*r.cov)+" %)"+(r.low?" · lückenhaft":"")+(r.partial?" · Jahr läuft noch":"")+(r.provisional?" · vorläufiger Jahresabschluss":"")+" · "+r.any+" Stationen mit Messwert";
+  s+='<g><title>'+escText(title)+'</title><text class="kt-tick" x="'+(x0-6)+'" y="'+(y+14)+'" text-anchor="end">'+escText(shown(countryName(r.cc)))+'</text><rect class="'+cls+'" x="'+x0+'" y="'+(y+3)+'" width="'+bw.toFixed(1)+'" height="'+(rh-6)+'"'+(r.low?' fill="url(#ktcHatch)"':'')+'/><text class="kt-tick kt-rank-val" x="'+(x0+bw+5).toFixed(1)+'" y="'+(y+14)+'">'+escText(r.count+" · "+r.any+" St.")+'</text></g>';
+ });
+ s+='<line class="kt-axis" x1="'+x0+'" x2="'+x0+'" y1="'+top+'" y2="'+(top+n*rh)+'"/>';
+ return s+'</svg>';
+}
+if(typeof module!=="undefined"&&module.exports){module.exports={defs,event,accumulate,fresh,datesBetween,value,niceTicks,pathWithGaps,isolatedPoints,xTicksFor,courseModel,cumModel,familyOf,validHistoryEntry,validCurrentEntry,barsModel,barsSummary,svgLines,svgBars,daysInYear,dayOfYear,BAR_MIN_COVERAGE,NA,climateStats,COUNTRY_SERIES,COUNTRY_NAMES,countryName,countrySpec,countrySelector,countDays,validCountryMeta,validCountrySeries,validCountryCurrent,countryYearRow,countryRows,rankYear,svgCountryChart,svgRank};return;}
 const $=id=>document.getElementById(id);
 const fmt=x=>Number(x).toLocaleString("de-DE",{maximumFractionDigits:1});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -437,21 +616,23 @@ function render(){
 function downloadBlob(blob,name){
  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
+const T_STATION={box:"ktChartBox",legend:"ktChartLegend",note:"ktChartNote",table:"ktChartTable",status:"ktChartExportStatus",ready:()=>selected!==null,title:()=>$("ktStationTitle").textContent+" · "+lastSpec.label,name:()=>chartName()};
+const T_COUNTRY={box:"ktcChartBox",legend:"ktcChartLegend",note:"ktcChartNote",table:"ktcChartTable",status:"ktcChartExportStatus",ready:()=>!!cLast,title:()=>cLast.title,name:()=>cLast.name};
 function chartName(){const name=(stations[selected]?.name||"station").normalize("NFKD").replace(/[^a-zA-Z0-9_-]+/g,"_").slice(0,65);return "kenntage_"+name+"_"+lastSpec.kind+"_"+$("ktChart").value+"_"+lastSpec.start+"_"+lastSpec.end;}
 const SVG_NS="http://www.w3.org/2000/svg";
 function svgElement(tag,attrs={},text){const el=document.createElementNS(SVG_NS,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(text!==undefined)el.textContent=text;return el;}
 function wrapWords(text,n){const lines=[];let line="";for(const word of String(text).split(/\s+/)){if(line&&line.length+word.length+1>n){lines.push(line);line="";}line+=(line?" ":"")+word;}if(line)lines.push(line);return lines;}
-function chartLayout(){
- const svg=$("ktChartBox").querySelector("svg");if(!svg||selected===null)throw Error("Kein Diagramm verfügbar.");
+function chartLayout(T=T_STATION){
+ const svg=$(T.box).querySelector("svg");if(!svg||!T.ready())throw Error("Kein Diagramm verfügbar.");
  const v=svg.viewBox.baseVal,w=v.width,h=v.height,theme=getComputedStyle(document.documentElement),ink=theme.getPropertyValue("--ea-ink").trim()||"#1b3045",bg=theme.getPropertyValue("--ea-card").trim()||"#fff";
- const title=wrapWords($("ktStationTitle").textContent+" · "+lastSpec.label,Math.max(20,Math.floor(w/8))),notes=wrapWords($("ktChartLegend").innerText.replace(/\s+/g," ").trim()+" · "+$("ktChartNote").textContent,Math.max(25,Math.floor(w/6)));
+ const title=wrapWords(T.title(),Math.max(20,Math.floor(w/8))),notes=wrapWords($(T.legend).innerText.replace(/\s+/g," ").trim()+" · "+$(T.note).textContent,Math.max(25,Math.floor(w/6)));
  const top=12+title.length*17,bottom=12+notes.length*13;
  return {svg,w,h,top,bottom,title,notes,bg,ink,total:h+top+bottom};
 }
 function standaloneSVG(l){
  const clone=l.svg.cloneNode(true),a=[l.svg,...l.svg.querySelectorAll("*")],b=[clone,...clone.querySelectorAll("*")];
- const styles=["fill","fill-opacity","stroke","stroke-opacity","stroke-width","stroke-dasharray","stroke-linejoin","stroke-linecap","opacity","font-family","font-size","font-weight","text-anchor"];
- a.forEach((el,i)=>{const cs=getComputedStyle(el);for(const k of styles){let v=cs.getPropertyValue(k);if(k==="fill"&&v.includes("#ktHatch"))v="url(#ktHatch)";if(v)b[i].style.setProperty(k,v);}});
+ const styles=["fill","fill-opacity","stroke","stroke-opacity","stroke-width","stroke-dasharray","stroke-linejoin","stroke-linecap","paint-order","opacity","font-family","font-size","font-weight","text-anchor"];
+ a.forEach((el,i)=>{const cs=getComputedStyle(el);for(const k of styles){let v=cs.getPropertyValue(k);const hm=k==="fill"?/#(ktc?Hatch)/.exec(v):null;if(hm)v="url(#"+hm[1]+")";if(v)b[i].style.setProperty(k,v);}});
  const outer=svgElement("svg",{width:l.w,height:l.total,viewBox:"0 0 "+l.w+" "+l.total});
  outer.append(svgElement("rect",{width:l.w,height:l.total,fill:l.bg}));
  l.title.forEach((t,i)=>outer.append(svgElement("text",{x:8,y:16+i*17,fill:l.ink,"font-family":"Arial,sans-serif","font-size":13,"font-weight":700},t)));
@@ -488,7 +669,7 @@ async function saveVectorPDF(l,name){
   if(tag==="line"&&stroke)doc.line(at(el,"x1"),yy(el,"y1"),at(el,"x2"),yy(el,"y2"));
   if(tag==="rect"){
    const x=at(el,"x"),y=yy(el,"y"),w=at(el,"width"),h=at(el,"height");
-   if(cs.fill.includes("ktHatch")){
+   if(/ktc?Hatch/.test(cs.fill)){
     const theme=getComputedStyle(document.documentElement),c1=pdfColor(theme.getPropertyValue("--kt-bar-low"),bg)||[160,180,200],c2=pdfColor(theme.getPropertyValue("--kt-bar"),bg)||[50,100,150];
     doc.setFillColor(...c1);doc.rect(x,y,w,h,"F");doc.setDrawColor(...c2);doc.setLineWidth(.9);doc.setLineDashPattern([],0);
     for(let d=-h;d<=w;d+=5){const x0=Math.max(0,d),x1=Math.min(w,d+h);if(x1>=x0)doc.line(x+x0,y+h-(x0-d),x+x1,y+h-(x1-d));}
@@ -502,12 +683,12 @@ async function saveVectorPDF(l,name){
  doc.setLineDashPattern([],0);doc.setFont("helvetica","normal");doc.setTextColor(...ink);doc.setFontSize(10);l.notes.forEach((t,i)=>doc.text(pdfText(t),8,l.top+l.h+12+i*13));
  doc.save(name+".pdf");
 }
-async function exportChart(kind){
- const msg=$("ktChartExportStatus");
+async function exportChart(kind,T=T_STATION){
+ const msg=$(T.status);
  try{
-  const l=chartLayout(),name=chartName();msg.textContent="Export wird erstellt …";
+  const l=chartLayout(T),name=T.name();msg.textContent="Export wird erstellt …";
   if(kind==="csv"){
-   const q=v=>'"'+v.replace(/"/g,'""')+'"',rows=[...$("ktChartTable").querySelectorAll("tr")].map(r=>[...r.querySelectorAll("th,td")].map(c=>q(c.textContent)).join(";"));
+   const q=v=>'"'+v.replace(/"/g,'""')+'"',rows=[...$(T.table).querySelectorAll("tr")].map(r=>[...r.querySelectorAll("th,td")].map(c=>q(c.textContent)).join(";"));
    downloadBlob(new Blob(["\ufeff"+rows.join("\n")],{type:"text/csv;charset=utf-8"}),name+".csv");
   }else if(kind==="pdf")await saveVectorPDF(l,name);
   else{
@@ -526,6 +707,172 @@ async function exportChart(kind){
 }
 
 function csv(){const quote=v=>'"'+String(v??"").replace(/"/g,'""')+'"';const s=lastSpec;const rows=[["station","land","lat","lon","kriterium","referenz","von","bis","kalendertage","gueltig","anzahl","anteil_prozent","laengste_serie","erstes","letztes"],...results.map(x=>[x.station.name,x.station.country,x.station.lat,x.station.lon,s.label,s.kind==="anomaly"?s.ref:"",s.start,s.end,s.n,x.valid,x.count,(100*x.count/x.valid).toFixed(2),x.longest,x.first,x.last])];const url=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(quote).join(";")).join("\n")],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="europa_kenntage_"+s.start+"_"+s.end+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+// ---- Länderansicht (DOM): Tage, an denen mindestens eine Station des Landes die Schwelle erreicht
+const cs={state:"idle",promise:null,meta:null,countries:{},invalid:{},cur:null,curError:null,curInvalid:{},error:null},cfiles=new Map(),cdata=new Map();
+let cseq=0,cLast=null,cLastW=0,cLastView="";
+const cPath=p=>{if(typeof p!=="string"||!/^kenntage\/[\w./-]+$/.test(p)||p.includes(".."))throw Error("Ungültiger Pfad im Index.");return p;};
+const cVersion=()=>encodeURIComponent(idx.generated_at);
+const sourceLabelByKey=key=>{const s=(idx.sources||[]).find(x=>x.key===key);return s&&s.label?s.label:key;};
+function loadCountryMeta(){
+ if(cs.promise)return cs.promise;
+ cs.promise=(async()=>{
+  const k=idx.kenntage,c=k&&typeof k==="object"?k.countries:null;
+  if(!c||typeof c!=="object"){cs.state="absent";cs.error=k&&typeof k.countries_error==="string"?k.countries_error:null;return;}
+  cs.state="loading";
+  try{
+   const v=cVersion(),m=await read(base+cPath(c.meta)+"?v="+v);
+   if(m.synthetic)throw Error("Die Länderauswertung enthält Beispieldaten und wird nicht angezeigt.");
+   if(m.format!==1||m.stations_id!==idx.stations_id||m.last_year!==idx.year-1||JSON.stringify(m.series)!==JSON.stringify(COUNTRY_SERIES)||!m.countries||typeof m.countries!=="object")throw Error("Die Länderauswertung passt nicht zum Stationsindex.");
+   const countries={},invalid={};
+   for(const [cc,e] of Object.entries(m.countries)){if(validCountryMeta(e,m.last_year))countries[cc]=e;else invalid[cc]="inkonsistente Länderübersicht im Export";}
+   for(const [cc,reason] of Object.entries(m.skipped&&typeof m.skipped==="object"?m.skipped:{}))if(!countries[cc])invalid[cc]=String(reason);
+   let cur=null,curError=null;const curInvalid={};
+   try{
+    const cu=await read(base+cPath(c.current)+"?v="+v);
+    if(cu.synthetic)throw Error("Beispieldaten");
+    if(cu.format!==1||cu.stations_id!==idx.stations_id||cu.year!==idx.year||cu.through!==idx.data_through||!cu.countries||typeof cu.countries!=="object")throw Error("passt nicht zum Stationsindex");
+    cur={};const elapsed=dayOfYear(idx.data_through);
+    for(const [cc,e] of Object.entries(cu.countries)){if(validCountryCurrent(e,elapsed))cur[cc]=e;else curInvalid[cc]="inkonsistente Werte im Export";}
+   }catch(e){cur=null;curError=e.message;}
+   Object.assign(cs,{meta:m,countries,invalid,cur,curError,curInvalid,state:"ready"});
+  }catch(e){cs.state="error";cs.error=e.message;}
+ })();
+ return cs.promise;
+}
+function loadCountrySeries(cc,name){
+ const key=cc+"."+name;
+ if(!cfiles.has(key))cfiles.set(key,(async()=>{
+  try{
+   const f=await read(base+cPath(idx.kenntage.countries.dir)+cc+"."+name+".json.gz?v="+cVersion());
+   if(f.synthetic)throw Error("Beispieldaten werden nicht angezeigt");
+   if(!validCountrySeries(f,cs.countries[cc],cc,name,{stationsId:idx.stations_id,lastYear:cs.meta.last_year}))throw Error("Datei passt nicht zur Länderübersicht");
+   const r={ok:true,years:f.years};cdata.set(key,r);return r;
+  }catch(e){cfiles.delete(key);return {ok:false,error:e.message};}
+ })());
+ return cfiles.get(key);
+}
+const cDims=()=>{const w=Math.max(300,Math.min(980,Math.round(($("ktcChartBox").clientWidth||720))));return {W:w,H1:Math.round(Math.max(200,Math.min(320,w*.36))),H2:150};};
+function setC(svg,legend,note,table,exportInfo){
+ $("ktcChartBox").innerHTML=svg;$("ktcChartLegend").innerHTML=legend;$("ktcChartNote").textContent=note;
+ $("ktcChartTable").innerHTML=table||"";$("ktcChartTableBox").hidden=!table;
+ $("ktcChartDownloads").hidden=!svg;$("ktcChartExportStatus").textContent="";cLast=svg?exportInfo:null;
+}
+function cControls(){
+ const kind=$("ktcKind").value;
+ return {view:$("ktcView").value,kind,custom:kind==="custom"?{param:$("ktcParam").value,op:$("ktcOp").value,threshold:$("ktcThreshold").valueAsNumber}:null,cc:$("ktcCountry").value,mode:$("ktcMode").value,
+  n:Math.max(1,Math.floor($("ktcMin").valueAsNumber)||1),basis:$("ktcBasis").value,year:+$("ktcYear").value,ref:$("ktcClimateRef").value,trend:$("ktcTrend").checked};
+}
+function cVisibility(){
+ const view=$("ktcView").value,kind=$("ktcKind").value;
+ $("ktcCustomWrap").hidden=kind!=="custom";$("ktcCountryWrap").hidden=view!=="bars";$("ktcYearWrap").hidden=view!=="rank";
+ $("ktcMinWrap").hidden=$("ktcMode").value!=="B";$("ktcClimateWrap").hidden=view!=="bars";$("ktcTrendWrap").hidden=view!=="bars";
+}
+const basisText=b=>b==="good"?"Stationen mit mindestens "+Math.round(100*BAR_MIN_COVERAGE)+" % der Tage":"Stationen mit mindestens einem Messwert";
+function cStationHint(entry,extra){
+ const parts=[];
+ if(entry&&entry.stations_total<5)parts.push("Im Stationsverzeichnis stehen nur "+entry.stations_total+" Stationen; die Zahl der Ereignistage ist dann nur ein Mindestwert für das ganze Land.");
+ return parts.join(" ")+(extra||"");
+}
+async function cBars(token,o,spec,sel){
+ const cc=o.cc;
+ if(!cc){setC("","","Bitte ein Land wählen.","");return;}
+ const entry=cs.countries[cc]||null,curC=cs.cur?cs.cur[cc]||null:null,msgs=[],key=cc+"."+sel.series;
+ let years=null;
+ if(entry){
+  let r=cdata.get(key);
+  if(!r){setC("","","Länderdaten werden geladen …","");r=await loadCountrySeries(cc,sel.series);if(token!==cseq)return;}
+  if(r.ok)years=r.years;else msgs.push("Die Länderdatei ist nicht lesbar ("+r.error+"); es wird nichts aus anderen Quellen ergänzt.");
+ }else msgs.push("Für "+countryName(cc)+" liegt keine Länderhistorie vor"+(cs.invalid[cc]?" ("+cs.invalid[cc]+")":"")+"; es wird nichts aus anderen Quellen ergänzt.");
+ if(!cs.cur)msgs.push(cs.curError?"Die Werte für "+idx.year+" sind nicht lesbar ("+cs.curError+").":"Die Werte für "+idx.year+" fehlen im Export.");
+ else if(!curC)msgs.push("Für "+idx.year+" liegen für "+countryName(cc)+" keine"+(cs.curInvalid[cc]?" gültigen ("+cs.curInvalid[cc]+")":"")+" Werte vor.");
+ const minN=o.mode==="B"?o.n:0;
+ const {rows,hidden}=countryRows({entry,years,sel,lastYear:cs.meta.last_year,current:curC,currentYear:idx.year,through:idx.data_through,useGood:o.basis==="good",minStations:minN});
+ if(!rows.length){setC("","",msgs.join(" ")+(hidden.length?" Alle "+hidden.length+" Jahre haben weniger als "+minN+" Stationen ("+basisText(o.basis)+"); Modus A zeigt sie trotzdem.":" Es liegen keine Werte vor."),"");return;}
+ const sm=barsSummary(rows),stats=climateStats(rows),overlays=[];
+ for(const r of stats.refs)if((o.ref==="all"||o.ref===String(r.start))&&r.mean!==null)overlays.push({v0:r.mean,v1:r.mean,color:r.color,label:r.label+": "+num1(r.mean)+" Tage ("+r.years+" Jahre)"});
+ if(o.trend&&stats.trend)overlays.push({...stats.trend,color:"#8054a3",trend:true,label:"Trend: "+num1(stats.trend.perDecade)+" Tage/Dekade ("+stats.trend.n+" Jahre)"});
+ const title=countryName(cc)+" ("+cc+") · "+spec.label,first=rows[0].year,lastRow=rows[rows.length-1];
+ const aria=title+": Tage mit Ereignis an mindestens einer Station je Jahr "+first+" bis "+lastRow.year+" und Stationszahl";
+ const legend=legendItem("kt-sw-bar","Jahr mit Messung an mindestens "+Math.round(100*BAR_MIN_COVERAGE)+" % der Tage")+legendItem("kt-sw-bar-low","lückenhaftes Jahr: nur ein Mindestwert")+(sm.partial?legendItem("kt-sw-bar-partial","laufendes Jahr bis "+dmy(idx.data_through)):"")+(sm.none?legendItem("kt-sw-none","keine Messung im Land"):"")
+  +legendItem("kt-sw-sbar",basisText("any"))+legendItem("kt-sw-sgood","davon "+basisText("good").replace("Stationen mit ",""))+(minN?legendItem("kt-sw-threshold","Mindestzahl "+minN+" Stationen"):"")
+  +overlays.map(x=>'<span><i class="kt-sw" style="border-top:2px dashed '+x.color+'"></i>'+esc(x.label)+'</span>').join("");
+ const hiddenText=hidden.length?" · "+hidden.length+" Jahre mit weniger als "+minN+" Stationen ("+basisText(o.basis)+") ausgeblendet: "+(hidden.length>6?hidden[0].year+"–"+hidden[hidden.length-1].year:hidden.map(h=>h.year).join(", "))+".":"";
+ const omitted=stats.refs.filter(r=>(o.ref==="all"||o.ref===String(r.start))&&r.mean===null).map(r=>r.label+" ("+r.years+"/30 Jahre)");
+ const provisional=rows.some(r=>r.provisional&&!r.partial);
+ const note=(entry?"Quelle: "+sourceLabelByKey(entry.source)+" · ":"")+"Seit "+sm.first+" · "+sm.years+" Jahre mit Messung im Land"+(sm.max?" · Maximum "+sm.max.count+" Tage ("+sm.max.year+", nur Jahre mit ausreichend vielen Tagen mit Messung)":"")+(sm.low?" · "+sm.low+" lückenhafte Jahre (schraffiert)":"")+(sm.partial?" · "+idx.year+" bis "+dmy(idx.data_through)+": "+sm.partial.count+" Tage":"")
+  +" · Stationen "+lastRow.year+": "+lastRow.any+" mit Messwert, davon "+lastRow.good+" mit mindestens "+Math.round(100*BAR_MIN_COVERAGE)+" % der Tage"+(entry?" (Stationsverzeichnis: "+entry.stations_total+", davon mit Historie: "+entry.stations_history+")":"")+"."
+  +hiddenText+" "+cStationHint(entry,"")+(msgs.length?" "+msgs.join(" "):"")+(omitted.length?" Kein Klimamittel für "+omitted.join(", ")+" (mindestens 24 ausreichend vollständige Jahre nötig).":"")+(provisional?" Vorläufige Jahresabschlüsse zählen nicht für Maximum, Klimamittel und Trend.":"")
+  +" Die Ereignistage hängen von der Stationszahl ab: je mehr Stationen, desto eher erreicht irgendeine die Schwelle. Es zählen nur Stationen des aktuellen Stationsverzeichnisses.";
+ const table=tableRows(["Jahr","Ereignistage","Tage mit Messung","Abdeckung","Stationen mit Messwert","davon ≥ "+Math.round(100*BAR_MIN_COVERAGE)+" % der Tage","Hinweis"],rows.map(r=>[String(r.year),r.none?"–":String(r.count),String(r.valid),Math.round(100*r.cov)+" %",String(r.any),String(r.good),r.none?"keine Messung im Land":[r.low?"lückenhaft":"",r.partial?"Jahr läuft noch":"",r.provisional?"vorläufiger Abschluss":""].filter(Boolean).join(", ")]));
+ const name="kenntage_land_"+cc+"_"+spec.kind+"_"+(spec.kind==="custom"?[spec.field,spec.op,spec.threshold].join("").replace(/[^\w-]+/g,"_"):"")+"_jahre";
+ setC(svgCountryChart(rows,aria,{...cDims(),overlays,minStations:minN}),legend,note,table,{title,name});
+}
+async function cRank(token,o,spec,sel){
+ const year=o.year,list=[...new Set([...Object.keys(cs.countries),...Object.keys(cs.invalid),...Object.keys(cs.cur||{})])].sort((a,b)=>countryName(a).localeCompare(countryName(b),"de"));
+ const need=year!==idx.year,loaded=new Map(),queue=need?list.filter(cc=>cs.countries[cc]):[];let done=0;
+ const total=queue.length;
+ if(total&&!queue.every(cc=>cdata.has(cc+"."+sel.series)))setC("","","Länderdaten werden geladen … 0 / "+total,"");
+ const work=async()=>{while(queue.length){const cc=queue.shift(),r=cdata.get(cc+"."+sel.series)||await loadCountrySeries(cc,sel.series);loaded.set(cc,r);done++;if(token===cseq&&done<total)$("ktcChartNote").textContent="Länderdaten werden geladen … "+done+" / "+total;if(token!==cseq)return;}};
+ await Promise.all(Array.from({length:Math.min(6,total)},work));
+ if(token!==cseq)return;
+ const items=list.map(cc=>{
+  if(!need){const reason=cs.cur?null:(cs.curError?"Werte für "+idx.year+" nicht lesbar ("+cs.curError+")":"Werte für "+idx.year+" fehlen im Export");return {cc,current:cs.cur?cs.cur[cc]||null:null,error:reason};}
+  const entry=cs.countries[cc];
+  if(!entry)return {cc,error:"keine Länderhistorie"+(cs.invalid[cc]?" ("+cs.invalid[cc]+")":"")};
+  const r=loaded.get(cc);
+  return r&&r.ok?{cc,entry,years:r.years}:{cc,error:"Länderdatei nicht lesbar ("+(r?r.error:"nicht geladen")+")"};
+ });
+ const minN=o.mode==="B"?o.n:0,res=rankYear({year,items,sel,lastYear:cs.meta.last_year,currentYear:idx.year,through:idx.data_through,useGood:o.basis==="good",minStations:minN});
+ for(const m of res.missing)if(cs.invalid[m.cc]&&!m.reason.includes(cs.invalid[m.cc])&&need===false)m.reason+=" · "+countryName(m.cc)+": "+cs.invalid[m.cc];
+ const title="Länder im Jahr "+year+" · "+spec.label;
+ if(!res.ranked.length&&!res.below.length){setC("","","Für "+year+" liegt in keinem Land ein Wert vor. "+res.missing.map(m=>countryName(m.cc)+": "+m.reason).join("; "),"");return;}
+ const aria=title+": Tage mit Ereignis an mindestens einer Station je Land";
+ const legend=legendItem("kt-sw-bar","Land mit Messung an mindestens "+Math.round(100*BAR_MIN_COVERAGE)+" % der Tage")+legendItem("kt-sw-bar-low","lückenhaft: nur ein Mindestwert")+(year===idx.year?legendItem("kt-sw-bar-partial","laufendes Jahr bis "+dmy(idx.data_through)):"");
+ const src=r=>{const e=cs.countries[r.cc];return e?sourceLabelByKey(e.source):"";};
+ const hint=r=>[r.low?"lückenhaft":"",r.partial?"Jahr läuft noch":"",r.provisional?"vorläufiger Abschluss":"",r.any<5?"nur "+r.any+" Station"+(r.any===1?"":"en"):""].filter(Boolean).join(", ");
+ const rows=[...res.ranked.map((r,i)=>[String(i+1),r.cc,src(r),String(r.count),String(r.valid),Math.round(100*r.cov)+" %",String(r.any),String(r.good),hint(r)]),
+  ...res.below.map(r=>["–",r.cc,src(r),String(r.count),String(r.valid),Math.round(100*r.cov)+" %",String(r.any),String(r.good),"nicht gewertet: weniger als "+minN+" Stationen ("+basisText(o.basis)+")"]),
+  ...res.missing.map(m=>["–",m.cc,cs.countries[m.cc]?sourceLabelByKey(cs.countries[m.cc].source):"","–","–","–","–","–",m.reason])];
+ const table='<table><thead><tr>'+["Rang","Land","Quelle","Ereignistage","Tage mit Messung","Abdeckung","Stationen mit Messwert","davon ≥ "+Math.round(100*BAR_MIN_COVERAGE)+" %","Hinweis"].map(h=>'<th scope="col">'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td><button type="button" data-cc="'+esc(r[1])+'">'+esc(countryName(r[1]))+'</button></td>'+r.slice(2).map((c,i)=>'<td'+(i===0||i===6?' style="text-align:left"':'')+'>'+esc(c)+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
+ const note="Jahr "+year+(year===idx.year?" bis "+dmy(idx.data_through):"")+" · "+res.ranked.length+" Länder gewertet"+(minN?" (mindestens "+minN+" Stationen, "+basisText(o.basis)+")":"")+(res.below.length?" · "+res.below.length+" Länder wegen zu weniger Stationen nicht gewertet: "+res.below.map(r=>countryName(r.cc)).join(", "):"")
+  +(res.missing.length?" · "+res.missing.length+" Länder ohne Wert: "+res.missing.map(m=>countryName(m.cc)+" ("+m.reason+")").join("; "):"")+". Jedes Land wird nur aus seiner eigenen Quelle gezählt. Die Zahl der Ereignistage hängt von der Stationszahl ab (siehe Tabelle); Länder mit wenigen Stationen sind nicht direkt vergleichbar.";
+ const dims=cDims();
+ setC(svgRank(res.ranked,aria,{W:dims.W}),legend,note,table,{title,name:"kenntage_laender_"+year+"_"+spec.kind+(spec.kind==="custom"?"_"+[spec.field,spec.op,spec.threshold].join("").replace(/[^\w-]+/g,"_"):"")});
+}
+async function cRender(){
+ const token=++cseq;
+ if(!idx)return;
+ cVisibility();
+ if(cs.state==="idle"||cs.state==="loading"){setC("","","Länderauswertung wird geladen …","");await loadCountryMeta();if(token!==cseq)return;cPopulate();}
+ if(cs.state==="absent"){setC("","","Die Länderauswertung ist im veröffentlichten Export noch nicht enthalten."+(cs.error?" Grund laut Export: "+cs.error+".":"")+" Es wird nichts aus anderen Quellen ergänzt.","");return;}
+ if(cs.state==="error"){setC("","","Länderauswertung nicht lesbar: "+cs.error,"");return;}
+ const o=cControls(),spec=countrySpec(o.kind,o.custom,defs);
+ if(o.view!==cLastView){$("ktcChartTableBox").open=o.view==="rank";cLastView=o.view;}   // Rangliste: Tabelle (mit fehlenden Ländern, Klick auf ein Land) standardmäßig offen
+ if(!spec){setC("","",o.kind==="custom"?"Bitte eine gültige Schwelle zwischen −100 und 100 °C angeben (Tmax oder Tmin).":"Für diese Auswahl gibt es keine Länderauswertung.","");return;}
+ const sel=countrySelector(spec);
+ try{if(o.view==="rank")await cRank(token,o,spec,sel);else await cBars(token,o,spec,sel);}
+ catch(e){if(token===cseq)setC("","","Länderauswertung nicht möglich: "+e.message,"");}
+}
+let cPopulated=false;
+function cPopulate(){
+ if(cPopulated||cs.state!=="ready")return;
+ cPopulated=true;
+ const codes=[...new Set([...Object.keys(cs.countries),...Object.keys(cs.invalid),...Object.keys(cs.cur||{}),...stations.map(s=>s.country)])].sort((a,b)=>countryName(a).localeCompare(countryName(b),"de"));
+ $("ktcCountry").replaceChildren(...codes.map(cc=>new Option(countryName(cc)+" ("+cc+")"+(cs.countries[cc]?"":" · keine Länderhistorie"),cc)));
+ $("ktcCountry").value=codes.includes("DE")?"DE":codes[0];
+ const first=Math.min(...Object.values(cs.countries).map(e=>e.y0),idx.year);
+ const ys=[];for(let y=idx.year;y>=first;y--)ys.push(new Option(y===idx.year?y+" · laufendes Datenjahr":String(y),String(y)));
+ $("ktcYear").replaceChildren(...ys);
+}
+function initCountries(){
+ const kinds=Object.entries(defs).filter(([k])=>k!=="anomaly").map(([k,v])=>new Option(k==="custom"?"Freie Temperaturschwelle (°C)":v[0],k));
+ $("ktcKind").replaceChildren(...kinds);$("ktcKind").value="hot";
+ for(const id of ["ktcView","ktcKind","ktcParam","ktcOp","ktcThreshold","ktcCountry","ktcYear","ktcMode","ktcMin","ktcBasis","ktcClimateRef","ktcTrend"])$(id).onchange=cRender;
+ $("ktcChartTable").onclick=e=>{const b=e.target.closest("button[data-cc]");if(b&&$("ktcCountry").querySelector('option[value="'+b.dataset.cc+'"]')){$("ktcCountry").value=b.dataset.cc;$("ktcView").value="bars";cRender();$("ktcPanel").scrollIntoView({block:"start",behavior:"auto"});}};
+ for(const [id,kind] of [["ktcChartPng","png"],["ktcChartPdf","pdf"],["ktcChartSvg","svg"],["ktcChartCsv","csv"]])$(id).onclick=()=>exportChart(kind,T_COUNTRY);
+ addEventListener("resize",()=>{const w=$("ktcChartBox").clientWidth;if(w&&Math.abs(w-cLastW)>8&&$("ktcChartBox").querySelector("svg")){cLastW=w;cRender();}});
+ return cRender();
+}
 async function init(){
  try{
  idx=await read(base+"index.json?v="+Date.now());if(!idx.ready||idx.synthetic)throw Error("Kein echter Stationsdatenexport verfügbar.");
@@ -547,7 +894,7 @@ async function init(){
  yearSelect.replaceChildren(new Option(idx.year+" · laufendes Datenjahr",idx.year));
  if(Number.isInteger(minYear)&&minYear>=1700&&minYear<idx.year){for(let y=idx.year-1;y>=minYear;y--)yearSelect.add(new Option(String(y),String(y)));$("ktMapYearWrap").hidden=false;}
  yearSelect.onchange=()=>{updateYearControls();calculate();};
- controls();period();$("ktRun").disabled=false;await calculate();
+ controls();period();$("ktRun").disabled=false;initCountries().catch(e=>{$("ktcChartNote").textContent="Länderauswertung nicht möglich: "+e.message;});await calculate();
  }catch(e){status("Kenntagemonitor: "+e.message);}
 }
 init();

@@ -36,9 +36,14 @@ html[data-theme="dark"]{--kt-tx:#fb923c;--kt-tn:#7ab8ff;--kt-hit:#ff8a80;--kt-cu
 .kt-sw-missing,.kt-sw-none{background:var(--kt-miss);height:6px;width:3px;border-radius:0}.kt-sw-bar{background:var(--kt-bar)}
 .kt-sw-bar-low{background:repeating-linear-gradient(45deg,var(--kt-bar-low) 0 3px,var(--kt-bar) 3px 5px);border-color:var(--kt-bar)}.kt-sw-bar-partial{background:var(--kt-bar);border:1px dashed var(--ea-ink)}
 .kt-station .kt-table{max-height:320px}
+.kt-cbar-low{fill:url(#ktcHatch);stroke:var(--kt-bar);stroke-width:1}
+.kt-sbar{fill:var(--kt-bar-low);stroke:var(--kt-bar);stroke-width:1}.kt-sbar-good{fill:var(--kt-bar)}
+.kt-sw-sbar{background:var(--kt-bar-low)}.kt-sw-sgood{background:var(--kt-bar)}
+.kt-country .kt-controls{margin-bottom:6px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}.kt-country .kt-controls .kt-check{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:44px;font-size:.84rem;font-weight:600}.kt-country .kt-controls .kt-check input{width:auto;min-height:0;min-width:0;margin:0}.kt-country .kt-controls[hidden],.kt-country .ea-field[hidden]{display:none}
+.kt-country-box{max-width:980px;margin-top:10px}.kt-country-box .kt-threshold-label,.kt-country-box .kt-rank-val{paint-order:stroke;stroke:var(--ea-card);stroke-width:4px;stroke-linejoin:round}.kt-country .kt-table button{font-weight:600}
 </style>
 <script async id="dashboardLeafletScript" src="vendor/leaflet/1.9.4/dist/leaflet.js" onerror="this.dataset.failed='1'"></script>
-<script defer src="dashboard_theme.js"></script><script defer src="europe_station_basemap.js"></script><script defer src="europa_kenntage.js?v=3"></script>
+<script defer src="dashboard_theme.js"></script><script defer src="europe_station_basemap.js"></script><script defer src="europa_kenntage.js?v=4"></script>
 </head><body><header class="ea-header"><div class="ea-header-inner"><a class="ea-back" href="europa_stationsanomalien.html">← Europa-Anomalien &amp; Rekorde</a><div class="ea-eyebrow">Europa · Stationsbeobachtungen</div><h1>Kenntage und Schwellenwerte</h1><p>Temperaturkenntage und Anomaliehäufigkeiten aus den verfügbaren täglichen Stationsmessungen.</p></div></header>
 <main><section class="ea-panel"><h2>Auswertung</h2><div class="kt-controls">
 <div class="ea-field"><label for="ktKind">Kenntag / Schwelle</label><select id="ktKind"></select></div>
@@ -63,4 +68,25 @@ html[data-theme="dark"]{--kt-tx:#fb923c;--kt-tn:#7ab8ff;--kt-hit:#ff8a80;--kt-cu
 </section><button id="ktCsv" class="ea-action" disabled>CSV Stationen</button></section>
 <section class="ea-panel"><h2>Stationsrangliste</h2><div id="ktStations" class="kt-table"></div></section>
 <section class="ea-panel"><h2>Länderübersicht</h2><p class="ea-note">Mittel der berücksichtigten Stationen, nicht flächengewichtet.</p><div id="ktCountries" class="kt-table"></div></section>
+<section class="ea-panel kt-country" id="ktcPanel" aria-labelledby="ktcTitle"><h2 id="ktcTitle">Länder: Tage mit Schwellenüberschreitung an mindestens einer Station</h2>
+<p class="ea-note">Ein Tag zählt für ein Land als 1, sobald mindestens eine Station des Landes die Schwelle erreicht, sonst als 0. Fehlt an einem Tag in einem Land jede Messung, ist der Tag fehlend und wird nicht als Nicht-Ereignis gezählt. Jedes Land stammt aus genau einer Quelle; Quellen werden nicht gemischt. Es zählen nur Stationen des aktuellen Stationsverzeichnisses, keine früheren Messnetze. Die Zahl hängt von der Stationszahl ab: Je dichter das Netz, desto eher erreicht irgendeine Station die Schwelle.</p>
+<div class="kt-controls">
+<div class="ea-field"><label for="ktcView">Ansicht</label><select id="ktcView"><option value="bars">Jahresbalken eines Landes</option><option value="rank">Länderrangliste eines Jahres</option></select></div>
+<div class="ea-field"><label for="ktcKind">Kenntag / Schwelle</label><select id="ktcKind"></select></div>
+<div class="ea-field" id="ktcCountryWrap"><label for="ktcCountry">Land</label><select id="ktcCountry"></select></div>
+<div class="ea-field" id="ktcYearWrap" hidden><label for="ktcYear">Jahr</label><select id="ktcYear"></select></div>
+<div id="ktcCustomWrap" class="kt-controls" hidden style="grid-column:1/-1"><div class="ea-field"><label for="ktcParam">Parameter</label><select id="ktcParam"><option value="tx">Tmax</option><option value="tn">Tmin</option></select></div><div class="ea-field"><label for="ktcOp">Bedingung</label><select id="ktcOp"><option value="ge">≥</option><option value="le">≤</option><option value="gt">&gt;</option><option value="lt">&lt;</option></select></div><div class="ea-field"><label for="ktcThreshold">Schwelle (°C)</label><input id="ktcThreshold" type="number" step="0.1" value="30" min="-100" max="100"></div></div>
+<div class="ea-field"><label for="ktcMode">Jahre</label><select id="ktcMode"><option value="A">A · alle Jahre mit Station</option><option value="B">B · nur Jahre mit Mindestzahl</option></select></div>
+<div class="ea-field" id="ktcMinWrap" hidden><label for="ktcMin">Mindestzahl Stationen (N)</label><input id="ktcMin" type="number" step="1" min="1" max="9999" value="5"></div>
+<div class="ea-field"><label for="ktcBasis">Zählung der Stationen</label><select id="ktcBasis"><option value="any">mit Messwert im Jahr</option><option value="good">mit ≥ 80 % der Tage</option></select></div>
+<div class="ea-field" id="ktcClimateWrap"><label for="ktcClimateRef">Klimamittel der Jahressummen</label><select id="ktcClimateRef"><option value="">Ohne Klimamittel</option><option value="1951">1951–1980</option><option value="1961">1961–1990</option><option value="1971">1971–2000</option><option value="1981">1981–2010</option><option value="1991" selected>1991–2020</option><option value="all">Alle fünf Referenzen</option></select></div>
+<label id="ktcTrendWrap" class="kt-check"><input id="ktcTrend" type="checkbox" checked> Langfristiger linearer Trend</label>
+</div>
+<div id="ktcChartBox" class="kt-chart kt-country-box" aria-live="polite"></div>
+<div id="ktcChartDownloads" class="kt-chart-controls" hidden><button type="button" class="ea-action" id="ktcChartPng">PNG</button><button type="button" class="ea-action" id="ktcChartPdf">PDF (Vektor)</button><button type="button" class="ea-action" id="ktcChartSvg">SVG (Vektor)</button><button type="button" class="ea-action" id="ktcChartCsv">CSV</button></div>
+<p id="ktcChartExportStatus" class="ea-note" role="status"></p>
+<div id="ktcChartLegend" class="kt-chart-legend"></div>
+<p id="ktcChartNote" class="ea-note" role="status" aria-live="polite">Länderauswertung wird geladen …</p>
+<details id="ktcChartTableBox" class="ea-fold" hidden><summary>Werte als Tabelle</summary><div id="ktcChartTable" class="kt-table"></div></details>
+</section>
 <section class="ea-panel"><h2>Archiv und Klimavergleich</h2><p class="ea-note">Historische Jahreskarten sind für die vordefinierten Kenntage verfügbar, sobald die Originaldaten-Historie im Export enthalten ist. Sie zeigen nur Stationen des aktuellen Stationsverzeichnisses mit historischen Messwerten, keine vollständigen historischen Stationsnetze. Frei wählbare Schwellen und einzelne historische Monate benötigen zusätzliche Tagesarchive.</p></section></main></body></html>

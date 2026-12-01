@@ -96,6 +96,14 @@ jobs:
           key: europe-anomaly-v1-cont-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             europe-anomaly-v1-
+      - name: Länderhistorie aus separatem Validierungscache übernehmen (nur wenn noch nicht vorhanden)
+        if: hashFiles('.cache/europe-anomaly/kenntage_countries_v1/*.pkl.gz') == ''
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/europe-anomaly/kenntage_countries_v1
+          key: kenntage-countries-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            kenntage-countries-v1-
       - name: Geprüften Island-Historiencache laden
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[vedur-promote]')
         uses: actions/cache/restore@v5

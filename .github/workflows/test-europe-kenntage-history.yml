@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/europe_kenntage_history.py'
       - 'scripts/test_europe_kenntage_history.py'
+      - 'scripts/test_europe_kenntage_countries.py'
       - 'tests/test_europa_kenntage.cjs'
       - 'scripts/test_europe_kenntage_browser.py'
       - 'europa_kenntage.js'
@@ -32,6 +33,7 @@ jobs:
           node --check europa_kenntage.js
           node tests/test_europa_kenntage.cjs
           python scripts/test_europe_kenntage_history.py
+          python scripts/test_europe_kenntage_countries.py
           python -m py_compile scripts/europe_anomaly_sources.py scripts/update_europe_anomaly_map.py
           python scripts/update_europe_anomaly_map.py --self-test
       - name: Historischen Originalcache nur lesen
@@ -61,6 +63,8 @@ jobs:
               raise SystemExit("Mindestens eine aktive Quelle hat keine historische Reihe")
           if result["historical_stations"] < old["station_count"] * .8:
               raise SystemExit("Weniger als 80 Prozent der aktuell exportierten Stationen haben Historie")
+          if not result.get("countries") or result.get("countries_error"):
+              raise SystemExit(f"Länderhistorie nicht erzeugt: {result.get('countries_error')}")
           PY
       - name: Browser-Prüfung mit echten Daten (Desktop und Mobil)
         run: |
@@ -77,6 +81,12 @@ jobs:
             kenntage-validation.json
             kenntage-browser-report/
           if-no-files-found: warn
+      - name: Geprüfte Länder-Zwischenstände für den Jahresabschluss sichern
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v5
+        with:
+          path: .cache/europe-anomaly/kenntage_countries_v1
+          key: kenntage-countries-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Geprüfte Kenntage-Daten veröffentlichen
         if: github.ref == 'refs/heads/main'
         id: publish
