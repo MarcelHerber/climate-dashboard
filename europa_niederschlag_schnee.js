@@ -314,7 +314,7 @@ async function initMap() {
   if (!window.ensureEuropeStationLeaflet) throw new Error("Die Kartenhilfe (europe_station_basemap.js) wurde nicht geladen.");
   await window.ensureEuropeStationLeaflet();
   S.map = L.map("psMap", { preferCanvas: true, minZoom: 3, maxZoom: 12, zoomSnap: .5 });
-  S.map.fitBounds([[45, 4], [70.5, 31]]);
+  S.map.fitBounds([[44.5, 3], [71.3, 32]]);
   window.attachEuropeStationBasemap?.(S.map);
   S.renderer = L.canvas({ padding: .4 });
   S.layer = L.layerGroup().addTo(S.map);
@@ -423,8 +423,8 @@ function render(day, iso) {
 }
 function windowNote(key) {
   const m = METRICS[key];
-  if (m.param === "sd") return "Morgentermin je Land: DWD 05:50 UTC, GeoSphere, SMHI und FMI um 06 UTC.";
-  return "Datum = Beginn des 24-Stunden-Fensters. DWD 05:50–05:50 UTC, GeoSphere 06:01–06:00 UTC, SMHI und FMI 06–06 UTC." + (m.month ? " Gerankt werden nur Stationen mit allen Tagen des Monats bis zum gewählten Tag." : m.days > 1 ? " Summen nur, wenn alle Einzeltage vorliegen." : "");
+  if (m.param === "sd") return "Morgentermin je Land: DWD 05:50 UTC, alle anderen Dienste um 06 UTC.";
+  return "Datum = Beginn des 24-Stunden-Fensters. DWD 05:50–05:50 UTC, GeoSphere 06:01–06:00 UTC, SMHI, FMI, MET Norway und MeteoSchweiz 06–06 UTC (MET Norway datiert auf das Fensterende und ist umgerechnet)." + (m.month ? " Gerankt werden nur Stationen mit allen Tagen des Monats bis zum gewählten Tag." : m.days > 1 ? " Summen nur, wenn alle Einzeltage vorliegen." : "");
 }
 
 function kpis(s, key) {
@@ -780,8 +780,8 @@ function method() {
     "<dt>48 Stunden, 7 Tage</dt><dd>" + esc(idx.rules.rr48) + "; " + esc(idx.rules.rr7) + ".</dd>" +
     "<dt>Monatssumme bis Tag</dt><dd>" + esc(idx.rules.rrm) + ". Karte, Ranglisten und Kennzahlen verwenden nur Stationen, die an allen Tagen des Monats bis zum gewählten Tag einen Wert haben.</dd>" +
     "<dt>Änderung der Schneehöhe</dt><dd>" + esc(idx.rules.sd_d1) + "; " + esc(idx.rules.sd_d7) + ". Eine Zunahme ist nicht automatisch Neuschnee: Setzung, Verwehung und Schmelze wirken gleichzeitig, und automatische Pegel reagieren anders als die Handmessung.</dd>" +
-    "<dt>Codes „kein Niederschlag“, „kein Schnee“</dt><dd>FMI und die GeoSphere-Handmessung melden −1. Das wird als 0 gespeichert und in der Stationsansicht gekennzeichnet.</dd>" +
-    "<dt>Vorläufige Werte</dt><dd>SMHI-Werte der Qualitätsstufe Y gelten als vorläufig. Über mehrere Tage aufsummierte SMHI-Werte werden verworfen, weil sie keinem Tag zuzuordnen sind.</dd>" +
+    "<dt>Codes „kein Niederschlag“, „kein Schnee“</dt><dd>FMI, MET Norway und die GeoSphere-Handmessung melden −1. Das wird als 0 gespeichert und in der Stationsansicht gekennzeichnet. Bei MET Norway steht −1 für keine oder nur lückenhafte Schneedecke; −3 (Schneehöhe nicht messbar) wird verworfen.</dd>" +
+    "<dt>Vorläufige Werte</dt><dd>SMHI-Werte der Qualitätsstufe Y und MET-Norway-Werte mit Qualitätscode 2 bis 4 gelten als vorläufig. Über mehrere Tage aufsummierte SMHI-Werte werden verworfen, weil sie keinem Tag zuzuordnen sind.</dd>" +
     "<dt>Vollständigkeit</dt><dd>" + esc(idx.rules.complete_day) + ". Viele Niederschlagsstationen melden mit Verzögerung; der neueste Tag ist oft noch lückenhaft.</dd>" +
     "<dt>Plausibilität</dt><dd>Tagesniederschlag über 600 mm und Schneehöhen über 20 m werden verworfen. Sonst werden die Werte so übernommen, wie die Dienste sie veröffentlichen.</dd></dl>" +
     '<h3>Quellen und Messfenster</h3><div class="ea-table-wrap"><table><thead><tr><th>Land</th><th>Quelle</th><th>Status</th><th>Niederschlag</th><th>Schneehöhe</th><th class="num">Stationen N / S</th><th>Datenstand N / S</th><th>Lizenz</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
@@ -832,7 +832,7 @@ function fitCountry() {
   const cc = $("psCountry").value;
   if (!S.map) return;
   const pts = S.stations.filter(s => !cc || s.country === cc).map(s => [s.lat, s.lon]);
-  if (cc && pts.length) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 8, animate: false }); else S.map.fitBounds([[45, 4], [70.5, 31]], { animate: false });
+  if (cc && pts.length) S.map.fitBounds(pts, { padding: [30, 30], maxZoom: 8, animate: false }); else S.map.fitBounds([[44.5, 3], [71.3, 32]], { animate: false });
 }
 function bind() {
   for (const r of document.querySelectorAll('input[name="psParam"]')) r.addEventListener("change", () => {

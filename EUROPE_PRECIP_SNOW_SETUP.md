@@ -3,7 +3,7 @@
 Neue Seite `europa_niederschlag_schnee.html` mit eigenem Datenordner `europe_precip_snow/` und eigenem Workflow.
 Sie läuft unabhängig von der Temperatur-Anomalie-Pipeline.
 
-## Quellen (Stufe 1)
+## Quellen
 
 | Land | Quelle | Niederschlag | Schneehöhe | Abruf |
 |---|---|---|---|---|
@@ -11,18 +11,29 @@ Sie läuft unabhängig von der Temperatur-Anomalie-Pipeline.
 | Österreich | GeoSphere `klima-v2-1d` | `rr` (06:01–06:00 UTC) | `sh_manu` (Handmessung, −1 = kein Schnee), sonst `sh` | eine API-Anfrage |
 | Schweden | SMHI Open Data | Parameter 5 (mm) | Parameter 8 (**Meter**, wird in cm umgerechnet) | je Station `latest-months`, nacheinander wie von SMHI erbeten |
 | Finnland | FMI WFS | `rrday` (−1 = kein Niederschlag) | `snow` (−1 = kein Schnee) | `daily::multipointcoverage`, Blöcke von 31 Tagen |
+| Norwegen | MET Norway Frost (Secret `FROST_CLIENT_ID`) | `sum(precipitation_amount P1D)`, nur Zeitversatz PT6H | `surface_snow_thickness` (−1 = keine oder lückenhafte Schneedecke → 0, −3 = nicht messbar → verworfen) | Stationshalter MET.NO, Blöcke à 40 Stationen |
+| Schweiz | MeteoSchweiz OGD | `rre150d0` (06–06 UTC) | SwissMetNet `htoautd0` (automatisch), manuelle Stationen `hto000d0` | `*_d_recent.csv` je Station aus `ogd-smn` und `ogd-nime`; gleiche Abkürzung: SwissMetNet gewinnt |
 
 Die Adapter verwenden die vorhandenen Module (`update_station_records`, `update_geosphere_austria_station_cache`,
-`update_smhi_sweden_station_cache`, `update_fmi_finland_station_cache`) für Endpunkte, Wiederholungen, Metadaten und XML.
+`update_smhi_sweden_station_cache`, `update_fmi_finland_station_cache`,
+`update_frost_norway_station_cache`, `update_meteoswiss_switzerland_station_cache`) für Endpunkte, Wiederholungen, Metadaten und XML.
 Neu ist nur die Auswahl der Messgrößen (`scripts/europe_precip_snow_sources.py`).
 
 Für Niederschlag und Schnee werden **alle aktiven Stationen** verwendet, nicht nur die Temperaturstationen.
-Bei SMHI also auch das Netz `ADDITIONAL`, beim DWD das erweiterte Niederschlagsnetz.
+Bei SMHI also auch das Netz `ADDITIONAL`, beim DWD das erweiterte Niederschlagsnetz, bei MeteoSchweiz die manuellen
+Niederschlagsstationen (`ogd-nime`).
+
+## Hinweise zur Aktualität
+
+* MeteoSchweiz veröffentlicht die Tagesdateien (`*_d_recent.csv`) mit einigen Tagen Verzug, die manuellen
+  Stationen teils deutlich später. Der Datenstand je Land steht in der Länderrangliste und im Methodenteil.
+* Frost liefert vorläufige Werte (Qualitätscode 2–4); sie sind auf der Seite als vorläufig markiert.
 
 ## Datumskonvention
 
 * **Niederschlag:** Datum = Beginn des 24-Stunden-Fensters (06 UTC des Tages bis 06 UTC des Folgetags).
-  DWD, GeoSphere, SMHI und FMI liefern so. Bei SMHI wird das Datum aus dem Fensterbeginn `from` bestimmt,
+  DWD, GeoSphere, SMHI, FMI und MeteoSchweiz liefern so. **MET Norway datiert auf das Fensterende**
+  (referenceTime D + PT6H = D−1 06 UTC bis D 06 UTC); diese Werte werden um einen Tag zurückgesetzt. Bei SMHI wird das Datum aus dem Fensterbeginn `from` bestimmt,
   über mehrere Tage aufsummierte Werte werden verworfen. Bei FMI wurde die Zuordnung mit Stundensummen
   geprüft (Sodankylä, 30.11.2026: `rrday` 7,7 mm = Summe 30.11. 07 UTC bis 01.12. 06 UTC).
 * **Schneehöhe:** Datum = Morgentermin (um 06 UTC; DWD 05:50 UTC).
@@ -72,6 +83,6 @@ Der Pages-Build lehnt Beispieldaten ab (`synthetic` oder `SAMPLE:`-Stationen).
 
 ## Nächste Quellen
 
-Als „geplant“ angelegt und auf der Karte schraffiert: MeteoSchweiz, MET Norway Frost, Météo-France, DMI.
+Als „geplant“ angelegt und auf der Karte schraffiert: Météo-France, DMI.
 Ein neuer Adapter ist eine Funktion `fetch_<quelle>(start, end, log=...) -> SourceData` plus Eintrag in `FETCHERS`
 und im Workflow-Standard `sources`.

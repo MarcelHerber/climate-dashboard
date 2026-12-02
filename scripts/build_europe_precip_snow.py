@@ -39,7 +39,7 @@ PAYLOAD_VERSION = 1
 DEFAULT_OUT = Path("europe_precip_snow")
 DEFAULT_CACHE = Path(".cache/europe-precip-snow")
 DEFAULT_DAYS = 100
-DEFAULT_SOURCES = ("dwd", "geosphere", "smhi", "fmi")
+DEFAULT_SOURCES = ("dwd", "geosphere", "smhi", "fmi", "frost", "meteoswiss")
 DAY_FIELDS = ["idx", "rr", "rr_f", "rr48", "rr7", "rrm", "rrm_n", "sd", "sd_f", "sd_d1", "sd_d7"]
 STATION_FIELDS = ["id", "name", "country", "source", "lat", "lon", "elev", "net"]
 COMPLETE_SHARE = 0.7          # Tag gilt als ausreichend vollständig ab 70 % der höchsten Stationszahl der letzten 21 Tage
@@ -255,9 +255,8 @@ def run(args: argparse.Namespace) -> int:
     now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     log(f"=== EUROPA NIEDERSCHLAG UND SCHNEE · {start} bis {end} · Quellen: {', '.join(keys)} ===")
     results = []
-    labels = {"dwd": ("DWD CDC", ["DE"]), "geosphere": ("GeoSphere Austria", ["AT"]), "smhi": ("SMHI Open Data", ["SE"]), "fmi": ("FMI Open Data", ["FI"])}
     for key in keys:
-        label, countries = labels.get(key, (key, []))
+        label, countries = S.LABELS.get(key, (key, []))
         try:
             src = S.FETCHERS[key](start, end, log=log)
             src.restrict(start, end)
@@ -293,7 +292,7 @@ def run(args: argparse.Namespace) -> int:
 
 # =========================================================================== Beispieldaten (nur lokal)
 SAMPLE_BOXES = {"DE": (47.4, 54.9, 6.0, 14.9, 1100), "AT": (46.5, 48.9, 9.6, 16.9, 260), "SE": (55.4, 68.8, 11.5, 23.5, 700),
-                "FI": (60.0, 69.9, 21.0, 31.0, 320)}
+                "FI": (60.0, 69.9, 21.0, 31.0, 320), "NO": (58.0, 70.5, 5.5, 29.0, 450), "CH": (45.9, 47.7, 6.1, 10.4, 380)}
 
 
 def build_sample(out_dir: Path, end: date, days: int) -> None:
@@ -301,13 +300,13 @@ def build_sample(out_dir: Path, end: date, days: int) -> None:
     start = end - timedelta(days=days - 1)
     window = iso_days(start, end)
     results = []
-    for key, cc in (("dwd", "DE"), ("geosphere", "AT"), ("smhi", "SE"), ("fmi", "FI")):
-        src = S.SourceData(key, {"dwd": "DWD CDC", "geosphere": "GeoSphere Austria", "smhi": "SMHI Open Data", "fmi": "FMI Open Data"}[key],
+    for key, cc in (("dwd", "DE"), ("geosphere", "AT"), ("smhi", "SE"), ("fmi", "FI"), ("frost", "NO"), ("meteoswiss", "CH")):
+        src = S.SourceData(key, S.LABELS[key][0],
                            (cc,), "https://example.invalid/", "Beispieldaten", {"rr": "06 UTC bis 06 UTC (Beispiel)", "sd": "06 UTC (Beispiel)"})
         la0, la1, lo0, lo1, n = SAMPLE_BOXES[cc]
         for i in range(n):
             lat, lon = rnd.uniform(la0, la1), rnd.uniform(lo0, lo1)
-            elev = max(0.0, rnd.gauss(1400 if cc == "AT" else 250, 700 if cc == "AT" else 200))
+            elev = max(0.0, rnd.gauss(1400 if cc in ("AT", "CH") else 250, 700 if cc in ("AT", "CH") else 200))
             sid = f"SAMPLE:{cc}{i:04d}"
             src.stations[sid] = S.Station(sid, f"Beispiel {cc} {i + 1}", cc, lat, lon, round(elev), "Beispiel")
             snow, has_snow_gauge = 0.0, rnd.random() < 0.55
@@ -393,6 +392,29 @@ def self_test() -> None:
     S.parse_fmi(_fmi_xml([(e0, "-1.0", "11.0"), (e0 + 86400, "7.7", "NaN")]), src, d("2026-11-01"), d("2026-12-01"))
     assert src.rr["FMI:101932"] == {"2026-11-29": (0, S.FLAG_CODED_ZERO), "2026-11-30": (77, 0)}
     assert src.sd["FMI:101932"] == {"2026-11-29": (11, 0)} and src.stations["FMI:101932"].name == "Sodankylä Tähtelä"
+    # --- Frost: Niederschlag auf Fensterbeginn (Vortag), −1 = 0 (Code), −3 verworfen, bester Qualitätscode, nur PT6H
+    src = S.SourceData("frost", "Frost", ("NO",), "", "", {})
+    S.parse_frost([
+        {"sourceId": "SN18700:0", "referenceTime": "2026-12-02T00:00:00.000Z", "observations": [
+            {"elementId": S.FROST_RR, "value": 12.3, "timeOffset": "PT6H", "timeResolution": "P1D", "qualityCode": 2},
+            {"elementId": S.FROST_RR, "value": 12.0, "timeOffset": "PT6H", "timeResolution": "P1D", "qualityCode": 0},
+            {"elementId": S.FROST_SD, "value": 35, "timeOffset": "PT6H", "timeResolution": "P1D", "qualityCode": 0},
+            {"elementId": S.FROST_RR, "value": 99.0, "timeOffset": "PT18H", "timeResolution": "P1D", "qualityCode": 0}]},
+        {"sourceId": "SN18700:0", "referenceTime": "2026-12-01T00:00:00.000Z", "observations": [
+            {"elementId": S.FROST_SD, "value": -1, "timeOffset": "PT6H", "timeResolution": "P1D", "qualityCode": 4},
+            {"elementId": S.FROST_RR, "value": -1, "timeOffset": "PT6H", "timeResolution": "P1D", "qualityCode": 0}]},
+        {"sourceId": "SN50540:0", "referenceTime": "2026-12-02T00:00:00.000Z", "observations": [
+            {"elementId": S.FROST_SD, "value": -3, "timeOffset": "PT6H", "timeResolution": "P1D", "qualityCode": 0}]}],
+        src, d("2026-11-01"), d("2026-12-02"))
+    assert src.rr["FROST:SN18700"] == {"2026-12-01": (120, 0), "2026-11-30": (0, S.FLAG_CODED_ZERO)}, src.rr
+    assert src.sd["FROST:SN18700"] == {"2026-12-02": (35, 0), "2026-12-01": (0, S.FLAG_CODED_ZERO | S.FLAG_PROVISIONAL)}, src.sd
+    assert "FROST:SN50540" not in src.sd and src.counters["sd_not_measurable"] == 1 and src.counters["offset_not_pt6h"] == 1
+    # --- MeteoSchweiz: Semikolon-CSV, Datum TT.MM.JJJJ, leere Felder fehlen
+    src = S.SourceData("meteoswiss", "MeteoSchweiz", ("CH",), "", "", {})
+    csv_raw = ("station_abbr;reference_timestamp;rre150d0;hns000d0;hto000d0\n"
+               "ABO;30.11.2026 00:00;4.2;5;31\nABO;01.12.2026 00:00;;0;30\nABO;02.12.2026 00:00;0;;\n").encode("utf-8")
+    assert S.parse_meteoswiss_csv(csv_raw, "rre150d0", "hto000d0", src, "MCH:ABO", d("2026-11-01"), d("2026-12-02")) == 4
+    assert src.rr["MCH:ABO"] == {"2026-11-30": (42, 0), "2026-12-02": (0, 0)} and src.sd["MCH:ABO"] == {"2026-11-30": (31, 0), "2026-12-01": (30, 0)}
     # --- Plausibilität
     assert not src.put_rr("x", d("2026-11-30"), 900.0) and not src.put_sd("x", d("2026-11-30"), -5.0)
     # --- Kennzahlen: 48 h, 7 Tage, Monatssumme über Monatsgrenze, Schneehöhenänderung
@@ -430,7 +452,7 @@ def self_test() -> None:
         index = json.loads((out / "index.json").read_text(encoding="utf-8"))
         assert index["dates"] == ["2026-12-01", "2026-12-02"] and index["counts"]["2026-12-02"] == [0, 1]
         assert index["latest_date"] == {"rr": "2026-12-01", "sd": "2026-12-02"} and [s["status"] for s in index["sources"]] == ["ok", "failed"]
-        assert {p["key"] for p in index["planned"]} == {"meteoswiss", "frost", "meteofrance", "dmi"}
+        assert {p["key"] for p in index["planned"]} == {"meteofrance", "dmi"}
         day = read_gz_json(out / "days" / "2026-12-01.json.gz")
         assert day["fields"] == DAY_FIELDS and day["rows"] == [[0, 15, 0, None, None, 15, 1, None, 0, None, None]]
         ser = read_gz_json(out / "series" / "FI.json.gz")

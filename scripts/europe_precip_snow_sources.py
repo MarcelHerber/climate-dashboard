@@ -8,10 +8,11 @@ Grundsätze
   Auswahl der Messgrößen Niederschlag und Schneehöhe.
 * Jede Quelle liefert Rohwerte pro Station und Datum, ohne Mittelwerte oder Lücken-Auffüllung.
 * Einheitliche Datumskonvention für den Tagesniederschlag: Das Datum ist der Tag, an dem das
-  24-Stunden-Messfenster BEGINNT (06 UTC des Tages bis 06 UTC des Folgetags). DWD, GeoSphere, SMHI und
-  FMI liefern so (bei SMHI wird das Datum unabhängig vom Feld ``ref`` aus dem Fensterbeginn ``from``
-  bestimmt, bei FMI mit Stundensummen gegengeprüft). Die Schneehöhe gehört zum Morgentermin des
-  Datums (um 06 UTC).
+  24-Stunden-Messfenster BEGINNT (06 UTC des Tages bis 06 UTC des Folgetags). DWD, GeoSphere, SMHI,
+  FMI und MeteoSchweiz liefern so (bei SMHI wird das Datum unabhängig vom Feld ``ref`` aus dem
+  Fensterbeginn ``from`` bestimmt, bei FMI mit Stundensummen gegengeprüft). Frost datiert auf das ENDE
+  des Fensters (referenceTime + PT6H) und wird um einen Tag zurückgesetzt. Die Schneehöhe gehört zum
+  Morgentermin des Datums (um 06 UTC).
 * Eine Zunahme der Schneehöhe ist kein Neuschnee. Neuschnee wird hier nicht abgeleitet.
 
 Werte
@@ -482,18 +483,253 @@ def fetch_fmi(start: date, end: date, *, log: Log = default_log, block_days: int
     return src
 
 
+# =========================================================================== Norwegen · MET Norway Frost
+FROST_KEY = "frost"
+FROST_RR = "sum(precipitation_amount P1D)"
+FROST_SD = "surface_snow_thickness"
+FROST_QUALITIES = "0,1,2,3,4"            # wie der bestehende Frost-Adapter; 2–4 gelten hier als vorläufig
+FROST_CHUNK = 40
+FROST_WINDOWS = {
+    "rr": "06 UTC des Tages bis 06 UTC des Folgetags (Frost-Datum = Ende des Fensters, hier auf den Beginn umgerechnet)",
+    "sd": "Morgentermin 06 UTC (Frost surface_snow_thickness; −1 = keine oder lückenhafte Schneedecke, −3 = nicht messbar)",
+}
+
+
+def _offset_hours(text: Any) -> Optional[float]:
+    m = re.fullmatch(r"PT(\d+(?:\.\d+)?)H", str(text or "").strip().upper())
+    return float(m.group(1)) if m else (0.0 if str(text or "").strip().upper() in ("PT0H", "PT0S") else None)
+
+
+def parse_frost(rows: Iterable[dict], src: SourceData, start: date, end: date) -> None:
+    """Frost-Beobachtungen -> Tageswerte.
+
+    Frost datiert Tageswerte mit Zeitversatz auf das ENDE des Fensters: referenceTime D + PT6H = Fenster
+    D−1 06 UTC bis D 06 UTC. Der Niederschlag wird deshalb dem Vortag (Fensterbeginn) zugeordnet. Die
+    Schneehöhe ist ein Momentanwert um D 06 UTC und bleibt am Tag D. Pro Station, Tag und Größe gilt der
+    Wert mit dem besten (kleinsten) Qualitätscode.
+    """
+    import update_frost_norway_station_cache as frost
+
+    best: Dict[Tuple[str, str, date], Tuple[int, float]] = {}
+    for row in rows:
+        sid = frost.canonical_station_id(row.get("sourceId") or "")
+        ref = frost.parse_iso_date(row.get("referenceTime"))
+        if not sid or ref is None:
+            continue
+        for obs in row.get("observations") or []:
+            if not isinstance(obs, dict):
+                continue
+            element = str(obs.get("elementId") or "")
+            if element not in (FROST_RR, FROST_SD) or str(obs.get("timeResolution") or "P1D") != "P1D":
+                continue
+            if _offset_hours(obs.get("timeOffset")) != 6.0:          # nur das Standardfenster 06 UTC
+                src.bump("offset_not_pt6h")
+                continue
+            value = as_float(obs.get("value"))
+            if value is None:
+                continue
+            if element == FROST_SD and abs(value + 3.0) < 1e-9:      # −3: Schneehöhe nicht messbar
+                src.bump("sd_not_measurable")
+                continue
+            kind = "rr" if element == FROST_RR else "sd"
+            day = ref - timedelta(days=1) if kind == "rr" else ref
+            q = frost.quality_rank(obs.get("qualityCode"))
+            key = (sid, kind, day)
+            if key not in best or q < best[key][0]:
+                best[key] = (q, value)
+    for (sid, kind, day), (q, value) in best.items():
+        if not start <= day <= end:
+            continue
+        flags = FLAG_PROVISIONAL if q >= 2 else 0
+        sid_full = "FROST:" + sid
+        if kind == "rr":
+            src.put_rr(sid_full, day, value, flags)
+        else:
+            src.put_sd(sid_full, day, value, flags)
+
+
+def fetch_frost(start: date, end: date, *, log: Log = default_log) -> SourceData:
+    import os
+    import update_frost_norway_station_cache as frost
+
+    client_id = os.environ.get("FROST_CLIENT_ID", "").strip()
+    if not client_id:
+        raise RuntimeError("FROST_CLIENT_ID fehlt (Repository-Secret).")
+    src = SourceData(FROST_KEY, "MET Norway Frost", ("NO",), frost.PUBLIC_URL, "MET Norway, CC BY 4.0", dict(FROST_WINDOWS))
+    validtime = f"{start.isoformat()}/{(end + timedelta(days=1)).isoformat()}"
+    inventory: Dict[str, dict] = {}
+    for element in (FROST_RR, FROST_SD):
+        for row in frost.paged_data("/sources/v0.jsonld", client_id,
+                                    {"types": "SensorSystem", "country": "NO", "elements": element, "validtime": validtime}):
+            sid = frost.canonical_station_id(row.get("id") or row.get("sourceId") or "")
+            if sid and frost.is_metno_holder(row):
+                inventory[sid] = frost.inventory_entry(row)
+    if not inventory:
+        raise RuntimeError("Frost: keine MET.NO-Stationen mit Niederschlag oder Schneehöhe im Fenster.")
+    ids = sorted(inventory)
+    log(f"Frost: {len(ids)} MET.NO-Stationen mit Niederschlag oder Schneehöhe")
+    # Niederschlag mit referenceTime D gehört zum Fenster ab D−1: einen Tag weiter abfragen (Ende exklusiv).
+    ref_from, ref_to = start, end + timedelta(days=2)
+
+    def observations(sources: List[str], a: date, b: date) -> List[dict]:
+        try:
+            payload = frost.get_json("/observations/v0.jsonld", client_id, {
+                "sources": ",".join(sources), "referencetime": f"{a.isoformat()}/{b.isoformat()}",
+                "elements": f"{FROST_RR},{FROST_SD}", "timeoffsets": "default", "levels": "default",
+                "timeseriesids": "0", "qualities": FROST_QUALITIES}, allow_no_data=True)
+        except frost.FrostTooManyObservations:
+            if len(sources) > 1:
+                mid = len(sources) // 2
+                return observations(sources[:mid], a, b) + observations(sources[mid:], a, b)
+            (l0, l1), (r0, r1) = frost.split_date_range(a, b)
+            return observations(sources, l0, l1) + observations(sources, r0, r1)
+        data = (payload or {}).get("data") or []
+        return [x for x in data if isinstance(x, dict)]
+
+    for n, chunk in enumerate([ids[i:i + FROST_CHUNK] for i in range(0, len(ids), FROST_CHUNK)], 1):
+        parse_frost(observations(chunk, ref_from, ref_to), src, start, end)
+        log(f"  Frost: Block {n} · {len(set(src.rr) | set(src.sd))} Stationen mit Werten")
+    for key in set(src.rr) | set(src.sd):
+        meta = inventory.get(key.split(":", 1)[1], {})
+        if meta.get("lat") is None or meta.get("lon") is None:
+            src.bump("no_coordinates")
+            continue
+        src.stations[key] = Station(key, str(meta.get("name") or key).strip(), "NO", float(meta["lat"]), float(meta["lon"]),
+                                    as_float(meta.get("elevation_m")), "MET.NO")
+    return src
+
+
+# =========================================================================== Schweiz · MeteoSchweiz
+MCH_KEY = "meteoswiss"
+# (Collection, Kurzname, Niederschlag, Schneehöhe, Netz). SwissMetNet zuerst: Bei gleicher Stationsabkürzung gewinnt SMN.
+MCH_COLLECTIONS = (
+    ("ch.meteoschweiz.ogd-smn", "smn", "rre150d0", "htoautd0", "SwissMetNet"),
+    ("ch.meteoschweiz.ogd-nime", "nime", "rre150d0", "hto000d0", "Manuelle Niederschlagsstationen"),
+)
+MCH_WINDOWS = {
+    "rr": "06 UTC des Tages bis 06 UTC des Folgetags (MeteoSchweiz rre150d0)",
+    "sd": "Morgenmessung 06 UTC (SwissMetNet htoautd0 automatisch, manuelle Stationen hto000d0)",
+}
+
+
+def parse_meteoswiss_csv(raw: bytes, rr_param: str, sd_param: str, src: SourceData, sid: str, start: date, end: date) -> int:
+    import update_meteoswiss_switzerland_station_cache as mch
+
+    fields, rows = mch.read_csv(raw)
+    date_col = mch.pick_column(fields, ("reference_timestamp", "timestamp", "date"), ("timestamp", "date"))
+    if not date_col:
+        raise RuntimeError("MeteoSchweiz: Datumsspalte nicht erkannt: " + " | ".join(fields))
+    got = 0
+    for row in rows:
+        day = mch.parse_day(row.get(date_col))
+        if day is None or not start <= day <= end:
+            continue
+        if rr_param in fields and src.put_rr(sid, day, as_float(row.get(rr_param))):
+            got += 1
+        if sd_param in fields and src.put_sd(sid, day, as_float(row.get(sd_param))):
+            got += 1
+    return got
+
+
+def meteoswiss_stations(collection: str, short: str) -> Dict[str, dict]:
+    import update_meteoswiss_switzerland_station_cache as mch
+
+    fields, rows = mch.read_csv(mch.request_bytes(f"https://data.geo.admin.ch/{collection}/ogd-{short}_meta_stations.csv", accept="text/csv,*/*"))
+    col = lambda exact, contains=(): mch.pick_column(fields, exact, contains)
+    c_id, c_name = col(("station_abbr",), ("abbr",)), col(("station_name",), ("station_name",))
+    c_lat = col(("station_coordinates_wgs84_lat",), ("wgs84_lat",))
+    c_lon = col(("station_coordinates_wgs84_lon",), ("wgs84_lon",))
+    c_elev = col(("station_height_masl",), ("height_masl",))
+    if not (c_id and c_lat and c_lon):
+        raise RuntimeError(f"MeteoSchweiz {short}: Stationsmetadaten-Spalten nicht erkannt: {fields[:12]}")
+    out = {}
+    for row in rows:
+        abbr = str(row.get(c_id) or "").strip().upper()
+        if abbr:
+            out[abbr] = {"name": str(row.get(c_name) or abbr).strip() if c_name else abbr,
+                         "lat": as_float(row.get(c_lat)), "lon": as_float(row.get(c_lon)),
+                         "elev": as_float(row.get(c_elev)) if c_elev else None}
+    return out
+
+
+def meteoswiss_recent_assets(collection: str) -> Dict[str, str]:
+    """Stationsabkürzung -> URL der Datei *_d_recent.csv (alle Seiten der STAC-Items)."""
+    import update_meteoswiss_switzerland_station_cache as mch
+
+    url: Optional[str] = f"https://data.geo.admin.ch/api/stac/v1/collections/{collection}/items"
+    params: Optional[dict] = {"limit": 100}
+    out: Dict[str, str] = {}
+    seen = set()
+    while url:
+        if url in seen:
+            raise RuntimeError("MeteoSchweiz: STAC-Paginierung läuft im Kreis.")
+        seen.add(url)
+        payload = mch.get_json(url, params)
+        for item in payload.get("features") or []:
+            for key, meta in (item.get("assets") or {}).items():
+                href = str((meta or {}).get("href") or "")
+                m = re.search(r"ogd-[a-z]+_([a-z0-9]{3})_d_recent\.csv$", href.lower())
+                if m:
+                    out[m.group(1).upper()] = href
+        url = next((str(l["href"]) for l in payload.get("links") or [] if isinstance(l, dict) and l.get("rel") == "next" and l.get("href")), None)
+        params = None
+    return out
+
+
+def fetch_meteoswiss(start: date, end: date, *, log: Log = default_log, workers: int = 6) -> SourceData:
+    import update_meteoswiss_switzerland_station_cache as mch
+
+    src = SourceData(MCH_KEY, "MeteoSchweiz", ("CH",), "https://opendatadocs.meteoswiss.ch/", "Quelle: MeteoSchweiz", dict(MCH_WINDOWS))
+    taken: set = set()
+    for collection, short, rr_param, sd_param, network in MCH_COLLECTIONS:
+        meta = meteoswiss_stations(collection, short)
+        all_assets = meteoswiss_recent_assets(collection)
+        assets = {abbr: href for abbr, href in all_assets.items() if abbr not in taken}
+        if len(all_assets) > len(assets):
+            src.counters[f"{short}_same_abbr_as_smn"] = len(all_assets) - len(assets)
+        log(f"MeteoSchweiz {short}: {len(assets)} Stationsdateien")
+
+        def one(item):
+            abbr, href = item
+            return abbr, mch.request_bytes(href, accept="text/csv,*/*")
+
+        failures = 0
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for fut in as_completed([pool.submit(one, it) for it in assets.items()]):
+                try:
+                    abbr, raw = fut.result()
+                    sid = "MCH:" + abbr
+                    if parse_meteoswiss_csv(raw, rr_param, sd_param, src, sid, start, end):
+                        m = meta.get(abbr, {})
+                        if m.get("lat") is None or m.get("lon") is None:
+                            src.bump("no_coordinates")
+                            continue
+                        src.stations[sid] = Station(sid, m["name"], "CH", m["lat"], m["lon"], m.get("elev"), network)
+                except Exception as exc:
+                    failures += 1
+                    if failures <= 10:
+                        log(f"  MeteoSchweiz {short}: Datei übersprungen: {exc}")
+        taken |= set(assets)
+        src.counters[f"{short}_files_failed"] = failures
+        if failures > 0.2 * max(1, len(assets)):
+            raise RuntimeError(f"MeteoSchweiz {short}: {failures} von {len(assets)} Dateien nicht lesbar.")
+    return src
+
+
 # =========================================================================== Register
 FETCHERS: Dict[str, Callable[..., SourceData]] = {
     DWD_KEY: fetch_dwd,
     GSA_KEY: fetch_geosphere,
     SMHI_KEY: fetch_smhi,
     FMI_KEY: fetch_fmi,
+    FROST_KEY: fetch_frost,
+    MCH_KEY: fetch_meteoswiss,
 }
+LABELS = {DWD_KEY: ("DWD CDC", ["DE"]), GSA_KEY: ("GeoSphere Austria", ["AT"]), SMHI_KEY: ("SMHI Open Data", ["SE"]),
+          FMI_KEY: ("FMI Open Data", ["FI"]), FROST_KEY: ("MET Norway Frost", ["NO"]), MCH_KEY: ("MeteoSchweiz", ["CH"])}
 
 # Geplante Quellen: erscheinen auf der Seite ausdrücklich als „geplant“, nie durch eine andere Quelle ersetzt.
 PLANNED = [
-    {"key": "meteoswiss", "label": "MeteoSchweiz", "countries": ["CH"]},
-    {"key": "frost", "label": "MET Norway Frost", "countries": ["NO"]},
     {"key": "meteofrance", "label": "Météo-France", "countries": ["FR"]},
     {"key": "dmi", "label": "DMI", "countries": ["DK"]},
 ]
