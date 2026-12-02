@@ -173,6 +173,8 @@ function renderTable(){
  $('body').replaceChildren(...m.rows.map(r=>{const tr=el('tr');if(key(r.name)==='marcel herber')tr.className='own';r.cells.forEach((v,i)=>{const td=el('td',v);if(i===r.cells.length-1)td.className='total';tr.append(td)});return tr}));
  $('count').textContent=rows.length+' von '+d.rows.length+' Teilnehmern · '+(d.checkpoint?'Dashboard-Gesamtwertung auf Basis der veröffentlichten WZ-Punkte':d.provisional?'Vorläufige Gesamtwertung':d.has?'Berechnung aus hinterlegten Werten':'Bisherige Gesamtpunkte; noch keine Tageswerte');
  $('notice').textContent=d.checkpoint?'Veröffentlichte WZ-Punkte bleiben unverändert; die Gesamtplätze des Dashboards schließen Isobarenlotse ein, sobald seine Messwerte vorliegen. Der WZ-Originalplatz steht separat. Fehlende Einzelwerte können lokal ergänzt werden.':d.provisional?'Vorläufige Wertung · '+d.known+'/'+e.columns.length+' Messwerte. Die hinterlegte Punkteregel ist '+(e.rule.confirmed?'bestätigt.':'noch nicht unabhängig bestätigt.')+' Lokale Eingaben sind keine offiziellen Ergebnisse.':d.has?'Wertung aus hinterlegten Messwerten.':'Noch keine Messwerte für diesen Tag. Die Punkte der bisherigen Spieltage bleiben sichtbar.';
+ const missing=data.events.filter(p=>p.date<e.date&&!(Array.isArray(p.published)&&p.published.length)&&observations(p,overrides).some(v=>!Number.isFinite(v)));
+ if(missing.length){const warning='ACHTUNG: Unvollständige Gesamtwertung – fehlende Ergebnisse für '+missing.map(p=>p.date).join(', ')+'. Punkte dieser Spieltage fehlen ganz oder teilweise.';$('notice').textContent=warning+' '+$('notice').textContent;$('count').textContent+=' · Gesamtwertung unvollständig';}
  renderHistory();
 }
 function renderDay(){
