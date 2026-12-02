@@ -1597,7 +1597,7 @@ def test_export() -> None:
             assert "Quellenwechsel" in str(exc)
         # --- Deterministisch: gleiche Eingabe = byte-identische Dateien (kein Git-Rauschen)
         out2 = Path(tmp) / "again"
-        emap.write_map(out2, results, year, generated_at="2026-11-27T05:00:00+00:00", log=lambda m: None)
+        emap.write_map(out2, results, year, generated_at="2026-11-27T05:00:00+00:00", log=lambda m: None, previous_dir=out)
         files1 = sorted(p.relative_to(out) for p in out.rglob("*") if p.is_file())
         files2 = sorted(p.relative_to(out2) for p in out2.rglob("*") if p.is_file())
         assert files1 == files2 and all((out / p).read_bytes() == (out2 / p).read_bytes() for p in files1)
@@ -2795,6 +2795,27 @@ def test_vedur_iceland() -> None:
 
 
 TESTS.extend([test_anm_romania, test_anm_ghcn_provenance, test_vedur_iceland])
+
+
+def test_chmi_month_rollover_cache() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        ctx = src.Ctx(year=2026, cache_dir=Path(tmp), log=lambda m:None)
+        prev = {"CHMI:X":{"TMAX":{"10-31":(110,20261031),"11-28":(90,20261128)},"TMIN":{"11-28":(10,20261128)}},
+                "CHMI:Y":{"TMAX":{"11-28":(100,20261128)}}}
+        src.update_year_store(ctx,"chmi_cz",2026,prev)
+        current = {"CHMI:X":{"TMAX":{"10-31":(120,20261031)}}}
+        n, latest = src.restore_chmi_missing_months(ctx,current,{"CHMI:X":object()})
+        assert (n,latest)==(2,20261128)
+        assert current["CHMI:X"]["TMAX"]["10-31"]==(120,20261031)
+        assert current["CHMI:X"]["TMAX"]["11-28"]==(90,20261128)
+        assert "CHMI:Y" not in current
+        current = {"CHMI:X":{"TMAX":{"11-29":(130,20261129)}}}
+        n, latest = src.restore_chmi_missing_months(ctx,current,{"CHMI:X":object()})
+        assert "11-28" not in current["CHMI:X"]["TMAX"]
+    passed("CHMI: fehlender Monat aus gleicher Quelle erhalten, Korrekturen und Metadaten geschützt")
+
+
+TESTS.append(test_chmi_month_rollover_cache)
 
 
 def run_all(only: str = "") -> None:

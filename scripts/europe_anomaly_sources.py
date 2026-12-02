@@ -886,7 +886,18 @@ def run_chmi(ctx: Ctx, res: SourceResult) -> SourceResult:
     current = allsrc.chmi_packed_to_core_current(cur_payload.get("stations", {}))
     if not current:
         raise RuntimeError(f"CHMI lieferte für {ctx.year} keine aktuellen Stationsdaten.")
-    return _finish(res, ctx, {s: e for s, e in engines.items() if s in stations}, stations, current, [])
+    # CHMI can temporarily withdraw the preceding month's recent files during
+    # monthly rollover. Recover only gaps from the identical national source.
+    fresh_latest = _year_days(current, ctx.year)[1]
+    kept, recovered_latest = restore_chmi_missing_months(ctx, current, stations)
+    notes = []
+    if kept:
+        note = (f"ČHMÚ: {kept} bereits gespeicherte Messwerte aus vorübergehend fehlenden Monatsdateien "
+                f"beibehalten (neuer Abruf bis {_stamp_iso(fresh_latest)}, übernommene Werte bis "
+                f"{_stamp_iso(recovered_latest)}). Keine Schätzung oder Fremdquelle.")
+        notes.append(note)
+        ctx.log("::warning::" + note)
+    return _finish(res, ctx, {s: e for s, e in engines.items() if s in stations}, stations, current, notes)
 
 
 # ---- Österreich (GeoSphere Austria)
@@ -1621,6 +1632,28 @@ def store_days(store: dict, sids: Iterable[str]) -> Tuple[Dict[str, List[tuple]]
         if rows:
             out[sid] = rows
     return out, latest
+
+
+def restore_chmi_missing_months(ctx: Ctx, current: dict, stations: dict) -> Tuple[int, int]:
+    """Recover whole absent months only; never override returned values or invent dates."""
+    store = load_year_store(ctx, "chmi_cz", ctx.year)
+    present_months = {m for rows in _year_days(current, ctx.year)[0].values() for m, _, _, _ in rows}
+    previous, _ = store_days(store, stations.keys())
+    kept, latest = 0, 0
+    for sid, rows in previous.items():
+        for month, day, tx, tn in rows:
+            if month in present_months:
+                continue
+            mmdd = f"{month:02d}-{day:02d}"
+            stamp = ctx.year * 10000 + month * 100 + day
+            for element, value in (("TMAX", tx), ("TMIN", tn)):
+                if value is not None:
+                    values = current.setdefault(sid, {}).setdefault(element, {})
+                    if mmdd not in values:
+                        values[mmdd] = (value, stamp)
+                        kept += 1
+                        latest = max(latest, stamp)
+    return kept, latest
 
 
 def drop_year_stores(ctx: Ctx, key: str, through: int) -> None:
