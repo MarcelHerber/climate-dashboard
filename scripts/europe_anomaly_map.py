@@ -46,10 +46,18 @@ REF_LABELS = {k: f"{a}–{b}" for k, (a, b) in zip(E.REF_KEYS, E.REFERENCES)}
 REF_ORDER = [E.DEFAULT_REF_INDEX] + [i for i in range(len(E.REFERENCES)) if i != E.DEFAULT_REF_INDEX]
 
 
-def _gz_json(path: Path, payload: Any) -> int:
+def _gz_json(path: Path, payload: Any, previous: Optional[Path] = None) -> int:
     """Deterministisch (mtime=0, feste Schlüsselreihenfolge): unveränderte Tage ergeben identische Dateien."""
     path.parent.mkdir(parents=True, exist_ok=True)
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if previous is not None and previous.is_file() and previous.resolve() != path.resolve():
+        try:
+            with gzip.open(previous, "rb") as old:
+                if old.read() == raw:
+                    shutil.copyfile(previous, path)
+                    return path.stat().st_size
+        except (OSError, EOFError):
+            pass
     buf = io.BytesIO()
     with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0, compresslevel=9) as gz:
         gz.write(raw)
@@ -186,8 +194,12 @@ def ensure_cleanable(output_dir: Path) -> None:
 
 
 def write_map(output_dir: Path, results: List[Any], year: int, *, generated_at: Optional[str] = None,
-              log=print, clean: bool = True) -> dict:
+              log=print, clean: bool = True, previous_dir: Optional[Path] = None) -> dict:
     output_dir = Path(output_dir)
+    if previous_dir is not None and previous_dir.resolve() == output_dir.resolve():
+        previous_dir = None
+    def previous(relative):
+        return previous_dir / relative if previous_dir is not None else None
     ids, meta, source_of, without_meta = station_order(results)
     if not ids:
         raise RuntimeError("Keine Station mit Metadaten und aktuellen Daten – es gibt nichts zu exportieren.")
@@ -257,12 +269,12 @@ def write_map(output_dir: Path, results: List[Any], year: int, *, generated_at: 
                 cc["with_anomaly"] += 1 if has_any else 0
         iso_date = f"{year}-{mmdd}"
         size_days += _gz_json(output_dir / "calendar" / f"{mmdd}.json.gz", {
-            "date": iso_date, "mmdd": mmdd, "stations_id": stations_id, "fields": DAY_FIELDS, "rows": rows})
+            "date": iso_date, "mmdd": mmdd, "stations_id": stations_id, "fields": DAY_FIELDS, "rows": rows}, previous(f"calendar/{mmdd}.json.gz"))
         for ri, key in enumerate(E.REF_KEYS):
             if ri == E.DEFAULT_REF_INDEX:
                 continue
             size_refs += _gz_json(output_dir / "calendar_ref" / key / f"{mmdd}.json.gz", {
-                "date": iso_date, "mmdd": mmdd, "stations_id": stations_id, "ref": key, "fields": REF_FIELDS, "rows": ref_rows[ri]})
+                "date": iso_date, "mmdd": mmdd, "stations_id": stations_id, "ref": key, "fields": REF_FIELDS, "rows": ref_rows[ri]}, previous(f"calendar_ref/{key}/{mmdd}.json.gz"))
         if mmdd == default_mmdd:
             for ri, key in enumerate(E.REF_KEYS):
                 ref_counts_default[key] = len(ref_rows[ri])

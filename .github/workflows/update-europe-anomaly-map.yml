@@ -1,6 +1,12 @@
 name: Update Europe anomaly map
 
 on:
+  pull_request:
+    paths:
+      - 'scripts/europe_anomaly*.py'
+      - 'scripts/update_europe_anomaly_map.py'
+      - 'scripts/update_aemet_spain_current.py'
+      - '.github/workflows/update-europe-anomaly-map.yml'
   schedule:
     # Four full current-data refreshes per day (UTC); reuse historical caches.
     - cron: '17 */6 * * *'
@@ -52,6 +58,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python scripts/update_aemet_spain_current.py --self-test
           python -m py_compile scripts/europe_climate_engine.py scripts/europe_anomaly_sources.py scripts/europe_anomaly_map.py scripts/update_europe_anomaly_map.py scripts/test_europe_anomaly.py
           python - <<'PY'
           import sys
@@ -223,6 +230,9 @@ jobs:
         run: |
           set -euo pipefail
           args=(--year "$YEAR" --cache-dir .cache/europe-anomaly --workers 6 --max-runtime-minutes "$RUNTIME_MINUTES" --output "$RUNNER_TEMP/europe_anomaly")
+          if [[ "$FULL_PUBLISH" == "true" ]]; then
+            args+=(--fast-current --previous-output europe_anomaly)
+          fi
           if [[ "$FULL_PUBLISH" != "true" ]]; then
             args+=(--sources "$SOURCES")
           else

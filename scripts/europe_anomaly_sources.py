@@ -93,6 +93,7 @@ class Ctx:
     shadow: List["SourceResult"] = field(default_factory=list)   # Ergebnisse des Prüfmodus (werden nicht exportiert)
     stage_c_report: Optional[dict] = None
     _ghcn_all: Optional[dict] = None
+    incremental_current: bool = False
 
     @property
     def cutoff(self) -> int:
@@ -974,7 +975,7 @@ def run_aemet(ctx: Ctx, res: SourceResult) -> SourceResult:
         return _finish(res, ctx, {s: e for s, e in engines.items() if s in stations}, stations, {}, [])
     uninstall_hooks()                                   # laufendes Jahr: unveränderte Adapter, keine Reihen-Erfassung
     with history_fallback(ctx, res.key, ctx.year):
-        cur_path = cur_mod.build_current(api_key=api_key, year=ctx.year, cache_dir=ctx.adapters_dir)
+        cur_path = cur_mod.build_current(api_key=api_key, year=ctx.year, cache_dir=ctx.adapters_dir, incremental=ctx.incremental_current)
     cur_payload = aemet._load_pickle_gz(cur_path)
     inventory = dict(inventory)
     inventory.update(cur_payload.get("inventory", {}))
@@ -2000,3 +2001,42 @@ def run_sources(ctx: Ctx, specs: List[Spec]) -> List[SourceResult]:
             ctx.stage_c_report = {"error": f"{type(exc).__name__}: {exc}"}
             ctx.log(f"Stufe-C-Prüfbericht nicht erstellt: {exc}")
     return results
+
+
+def _isolated_source(ctx: Ctx, key: str) -> SourceResult:
+    """Process isolation is necessary because historical adapters install module-global hooks."""
+    return next(r for r in run_sources(ctx, [SPEC_BY_KEY[key]]) if r.key == key)
+
+
+def run_sources_parallel(ctx: Ctx, specs: List[Spec], jobs: int = 2) -> List[SourceResult]:
+    """Only warm, live-source updates are parallel; baseline and year-close stay serial."""
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+    import multiprocessing
+    chosen = {s.key for s in specs}
+    if (jobs < 2 or ctx.baseline_only or ctx.force or not specs or
+        any(not s.run or (s.stage == "C" and not stage_c_live(s,ctx.ghcn_handover)) or
+            not engine_cache_path(ctx,s.key).is_file() for s in specs)):
+        ctx.log("Parallel refresh not eligible (cold baseline, shadow, or maintenance); using serial path.")
+        return run_sources(ctx,specs)
+    # A provisional year closure may need the adapter cache even if an engine file exists.
+    if _today().month == 1:
+        return run_sources(ctx,specs)
+    ctx.shadow = []
+    ctx.stage_c_report = None
+    results = {}
+    child = replace(ctx, workers=max(2,ctx.workers//jobs), log=default_log, shadow=[], _ghcn_all=None)
+    with ProcessPoolExecutor(max_workers=jobs, mp_context=multiprocessing.get_context("spawn")) as pool:
+        futures = {pool.submit(_isolated_source,child,s.key):s.key for s in specs}
+        for f in as_completed(futures):
+            key = futures[f]
+            # Do not silently publish an incomplete result if a worker crashes.
+            results[key] = f.result()
+    ordered = []
+    for spec in SPECS:
+        if spec.key in chosen:
+            ordered.append(results[spec.key])
+        elif not (spec.stage == "C" and spec.ghcn_codes and not stage_c_live(spec,ctx.ghcn_handover)):
+            r = SourceResult(spec.key,spec.label,spec.stage,spec.countries)
+            r.message = "noch nicht angebunden" if spec.run is None else "in diesem Lauf nicht ausgewählt"
+            ordered.append(r)
+    return ordered
