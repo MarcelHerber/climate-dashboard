@@ -1,6 +1,6 @@
 {
   "ready": true,
-  "data_through": "2026-11-25",
+  "data_through": "2026-11-26",
   "current_year": 2026,
   "history_start": 1950,
   "history_end": 2025,
@@ -11,17 +11,17 @@
   "products": {
     "day": {
       "file": "era5_land_europe/running/temperature_ranks/temperature_day_rank.png",
-      "label": "25.11.2026",
+      "label": "26.11.2026",
       "unit": "Rang",
       "history_start": 1950,
       "history_end": 2025,
       "comparison_years": 76,
       "total_rank_positions": 77,
       "rank_direction": "1 = wärmster",
-      "note": "Vergleich des 25.11. mit demselben Kalendertag 1950–2025.",
+      "note": "Vergleich des 26.11. mit demselben Kalendertag 1950–2025.",
       "stats": {
-        "rank1_area_percent": 1.5956352400884402,
-        "top3_area_percent": 4.312396052781132,
+        "rank1_area_percent": 0.400365984449602,
+        "top3_area_percent": 1.6944680612367207,
         "valid_gridpoints": 125942,
         "min_rank": 1,
         "max_rank": 77
@@ -29,25 +29,25 @@
     },
     "month_to_date": {
       "file": "era5_land_europe/running/temperature_ranks/temperature_month_to_date_rank.png",
-      "label": "01.–25.11.2026",
+      "label": "01.–26.11.2026",
       "unit": "Rang",
       "history_start": 1950,
       "history_end": 2025,
       "comparison_years": 76,
       "total_rank_positions": 77,
       "rank_direction": "1 = wärmster",
-      "note": "Vergleich 01.–25.11. mit demselben Monatsabschnitt 1950–2025.",
+      "note": "Vergleich 01.–26.11. mit demselben Monatsabschnitt 1950–2025.",
       "stats": {
-        "rank1_area_percent": 3.8765930767302863,
-        "top3_area_percent": 6.930294901451285,
+        "rank1_area_percent": 3.8402575553890315,
+        "top3_area_percent": 6.743619178430549,
         "valid_gridpoints": 125942,
         "min_rank": 1,
-        "max_rank": 73
+        "max_rank": 74
       }
     },
     "season_to_date": {
       "file": "era5_land_europe/running/temperature_ranks/temperature_season_to_date_rank.png",
-      "label": "Herbst · 01.09.2026–25.11.2026",
+      "label": "Herbst · 01.09.2026–26.11.2026",
       "unit": "Rang",
       "season_key": "autumn",
       "season_name": "Herbst",
@@ -56,28 +56,28 @@
       "comparison_years": 76,
       "total_rank_positions": 77,
       "rank_direction": "1 = wärmster",
-      "note": "Vergleich Herbst ab 01.09. bis 25.11. mit demselben Jahreszeitenabschnitt 1950–2025.",
+      "note": "Vergleich Herbst ab 01.09. bis 26.11. mit demselben Jahreszeitenabschnitt 1950–2025.",
       "stats": {
-        "rank1_area_percent": 10.899688399319576,
-        "top3_area_percent": 32.88935986090617,
+        "rank1_area_percent": 10.513980809953093,
+        "top3_area_percent": 32.6735902007828,
         "valid_gridpoints": 125942,
         "min_rank": 1,
-        "max_rank": 58
+        "max_rank": 57
       }
     },
     "year_to_date": {
       "file": "era5_land_europe/running/temperature_ranks/temperature_year_to_date_rank.png",
-      "label": "01.01.–25.11.2026",
+      "label": "01.01.–26.11.2026",
       "unit": "Rang",
       "history_start": 1950,
       "history_end": 2025,
       "comparison_years": 76,
       "total_rank_positions": 77,
       "rank_direction": "1 = wärmster",
-      "note": "Vergleich 01.01.–25.11. mit demselben Jahresabschnitt 1950–2025.",
+      "note": "Vergleich 01.01.–26.11. mit demselben Jahresabschnitt 1950–2025.",
       "stats": {
-        "rank1_area_percent": 18.64544893759449,
-        "top3_area_percent": 30.096572330820667,
+        "rank1_area_percent": 18.5558423770868,
+        "top3_area_percent": 30.09171760938074,
         "valid_gridpoints": 125942,
         "min_rank": 1,
         "max_rank": 65
@@ -413,7 +413,8 @@
     "2026-11-22",
     "2026-11-23",
     "2026-11-24",
-    "2026-11-25"
+    "2026-11-25",
+    "2026-11-26"
   ],
   "archive_index_pattern": "era5_land_europe/running/temperature_ranks/archive/{date}/index.json",
   "archive_image_format": "lossless-webp"
