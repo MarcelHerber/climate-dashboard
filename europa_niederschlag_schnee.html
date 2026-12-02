@@ -13,6 +13,7 @@
   <script async id="dashboardLeafletScript" src="vendor/leaflet/1.9.4/dist/leaflet.js" onerror="this.dataset.failed='1'"></script>
   <script src="dashboard_theme.js" defer></script>
   <script src="europe_station_basemap.js" defer></script>
+  <script src="dashboard_freshness.js" defer></script>
   <script src="europa_niederschlag_schnee.js" defer></script>
 </head>
 <body>
@@ -33,7 +34,9 @@
     <section id="psProblem" class="ea-panel ea-problem" role="alert" hidden></section>
     <section id="psIncomplete" class="ea-panel ea-incomplete" hidden aria-labelledby="psIncompleteTitle">
       <h2 id="psIncompleteTitle">Nicht alle Quellen sind aktuell</h2>
-      <ul id="psIncompleteList"></ul>
+      <p id="psIncompleteSummary" class="ea-note"></p>
+      <ul id="psIncompleteList" class="fr-list"></ul>
+      <p class="ea-note">Bewertet wird der jüngste veröffentlichte Messtag je Quelle und Messgröße, nicht der technische Erfolg des Abrufs. <a href="#psAllFreshTitle">Übersicht aller Quellen</a></p>
     </section>
 
     <div class="ea-layout">
@@ -138,6 +141,13 @@
       <div class="ea-table-wrap" tabindex="0" role="region" aria-label="Länderrangliste, scrollbar">
         <table id="psCountries"><thead></thead><tbody></tbody></table>
       </div>
+    </section>
+
+    <section class="ea-panel" aria-labelledby="psAllFreshTitle">
+      <div class="ea-eyebrow">Qualitätskontrolle</div>
+      <h2 id="psAllFreshTitle">Datenstand aller Europa-Quellen</h2>
+      <p class="ea-note">Temperatur (Europa-Anomalien), Niederschlag und Schneehöhe getrennt: Ein aktueller Temperaturwert verdeckt keine veralteten Niederschlags- oder Schneedaten.</p>
+      <div id="psAllFresh"><p class="ea-note">Wird geladen …</p></div>
     </section>
 
     <section class="ea-panel ea-method" aria-labelledby="psMethodTitle">

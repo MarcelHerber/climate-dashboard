@@ -34,6 +34,7 @@ from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import europe_precip_snow_sources as S  # noqa: E402
+import source_freshness as FRESH  # noqa: E402
 
 PAYLOAD_VERSION = 1
 DEFAULT_OUT = Path("europe_precip_snow")
@@ -178,6 +179,12 @@ def build_payload(results: List[dict], window: List[str]) -> dict:
                     ser["sd"][str(idx)] = [sd[d][0] if d in sd else None for d in window]
         sources_out.append(entry)
 
+    # Aktualitätsampel je Quelle und Messgröße (Stand: letzter Tag des Fensters = Erzeugungstag).
+    # Die Seiten rechnen sie beim Ansehen neu, damit ein alter Export nicht als aktuell erscheint.
+    as_of = date.fromisoformat(window[-1])
+    for entry in sources_out:
+        entry["freshness"] = FRESH.source_freshness(entry, as_of)
+
     dates = [d for d in window if rows_by_day[d]]
     counts = {d: [sum(1 for r in rows_by_day[d] if r[1] is not None), sum(1 for r in rows_by_day[d] if r[7] is not None)] for d in dates}
     latest_rr, default_rr = default_dates(dates, counts, 0)
@@ -264,7 +271,9 @@ def run(args: argparse.Namespace) -> int:
                 raise RuntimeError("keine Station mit Niederschlag oder Schneehöhe im Fenster")
             save_cache(cache_dir, src, now)
             results.append({"key": key, "label": src.label, "countries": list(src.countries), "src": src, "status": "ok", "fetched_at": now})
-            log(f"{src.label}: {len(src.stations)} Stationen · Niederschlag bis {src.latest('rr')} · Schnee bis {src.latest('sd')} · {src.counters}")
+            lag = {p: FRESH.assess(src.latest(p), p, end) for p in ("rr", "sd")}
+            log(f"{src.label}: {len(src.stations)} Stationen · Niederschlag bis {src.latest('rr')} ({lag['rr']['label']}) · "
+                f"Schnee bis {src.latest('sd')} ({lag['sd']['label']}) · {src.counters}")
         except Exception as exc:
             log(f"FEHLER {label}: {exc}")
             cached, fetched_at = load_cache(cache_dir, key)
@@ -409,6 +418,54 @@ def self_test() -> None:
     assert src.rr["FROST:SN18700"] == {"2026-12-01": (120, 0), "2026-11-30": (0, S.FLAG_CODED_ZERO)}, src.rr
     assert src.sd["FROST:SN18700"] == {"2026-12-02": (35, 0), "2026-12-01": (0, S.FLAG_CODED_ZERO | S.FLAG_PROVISIONAL)}, src.sd
     assert "FROST:SN50540" not in src.sd and src.counters["sd_not_measurable"] == 1 and src.counters["offset_not_pt6h"] == 1
+    # --- Frost: 403 „estimated number … exceeds the maximum“ wird erkannt und aufgeteilt; Elemente getrennt
+    import os
+    import urllib.error
+    import update_frost_norway_station_cache as frost
+    body = ('{"error": {"code": 403, "message": "Forbidden", "reason": "The estimated number of observations (361479) '
+            'exceeds the maximum number allowed (100000)"}}').encode()
+    real_urlopen = frost.urllib.request.urlopen
+
+    def fake_urlopen(*_a, **_k):
+        raise urllib.error.HTTPError("https://frost.met.no/x", 403, "Forbidden", {}, io.BytesIO(body))
+    frost.urllib.request.urlopen = fake_urlopen
+    try:
+        try:
+            frost.get_json("/observations/v0.jsonld", "id", {"sources": "SN1"}, allow_no_data=True)
+            raise AssertionError("403 nicht erkannt")
+        except frost.FrostTooManyObservations:
+            pass
+    finally:
+        frost.urllib.request.urlopen = real_urlopen
+    calls = []
+    real_paged, real_get, env = frost.paged_data, frost.get_json, os.environ.get("FROST_CLIENT_ID")
+
+    def fake_paged(path, cid, params):
+        n = 23 if params["elements"] == S.FROST_RR else 7
+        return [{"id": f"SN{i}", "name": f"N{i}", "stationHolders": ["MET.NO"], "geometry": {"coordinates": [10.0, 60.0 + i / 100]},
+                 "masl": 100 + i} for i in range(n)]
+
+    def fake_get(path, cid, params, allow_no_data=False):
+        sources = params["sources"].split(",")
+        calls.append((params["elements"], len(sources)))
+        assert "," not in params["elements"].replace("P1D),", "P1D)|"), "ein Element je Anfrage"
+        if len(sources) > 4:
+            raise frost.FrostTooManyObservations("zu groß")
+        el = params["elements"]
+        return {"data": [{"sourceId": s + ":0", "referenceTime": "2026-12-02T00:00:00.000Z", "observations": [
+            {"elementId": el, "value": 2.0, "timeOffset": "PT6H", "timeResolution": "P1D", "qualityCode": 0}]} for s in sources]}
+    frost.paged_data, frost.get_json, os.environ["FROST_CLIENT_ID"] = fake_paged, fake_get, "test"
+    try:
+        out = S.fetch_frost(d("2026-11-01"), d("2026-12-02"), log=lambda *_: None)
+    finally:
+        frost.paged_data, frost.get_json = real_paged, real_get
+        if env is None:
+            os.environ.pop("FROST_CLIENT_ID", None)
+        else:
+            os.environ["FROST_CLIENT_ID"] = env
+    assert len(out.rr) == 23 and len(out.sd) == 7 and len(out.stations) == 23
+    assert {el for el, _n in calls} == {S.FROST_RR, S.FROST_SD} and out.counters["requests_split"] > 0
+    assert out.rr["FROST:SN0"] == {"2026-12-01": (20, 0)} and out.sd["FROST:SN0"] == {"2026-12-02": (2, 0)}
     # --- MeteoSchweiz: Semikolon-CSV, Datum TT.MM.JJJJ, leere Felder fehlen
     src = S.SourceData("meteoswiss", "MeteoSchweiz", ("CH",), "", "", {})
     csv_raw = ("station_abbr;reference_timestamp;rre150d0;hns000d0;hto000d0\n"
@@ -452,6 +509,8 @@ def self_test() -> None:
         index = json.loads((out / "index.json").read_text(encoding="utf-8"))
         assert index["dates"] == ["2026-12-01", "2026-12-02"] and index["counts"]["2026-12-02"] == [0, 1]
         assert index["latest_date"] == {"rr": "2026-12-01", "sd": "2026-12-02"} and [s["status"] for s in index["sources"]] == ["ok", "failed"]
+        assert index["sources"][0]["freshness"]["rr"] == {"latest": "2026-12-01", "lag": 0, "level": "green", "label": "aktuell"}
+        assert index["sources"][1]["freshness"]["sd"]["level"] == "grey"
         assert {p["key"] for p in index["planned"]} == {"meteofrance", "dmi"}
         day = read_gz_json(out / "days" / "2026-12-01.json.gz")
         assert day["fields"] == DAY_FIELDS and day["rows"] == [[0, 15, 0, None, None, 15, 1, None, 0, None, None]]

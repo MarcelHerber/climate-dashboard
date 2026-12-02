@@ -11,7 +11,7 @@ Sie läuft unabhängig von der Temperatur-Anomalie-Pipeline.
 | Österreich | GeoSphere `klima-v2-1d` | `rr` (06:01–06:00 UTC) | `sh_manu` (Handmessung, −1 = kein Schnee), sonst `sh` | eine API-Anfrage |
 | Schweden | SMHI Open Data | Parameter 5 (mm) | Parameter 8 (**Meter**, wird in cm umgerechnet) | je Station `latest-months`, nacheinander wie von SMHI erbeten |
 | Finnland | FMI WFS | `rrday` (−1 = kein Niederschlag) | `snow` (−1 = kein Schnee) | `daily::multipointcoverage`, Blöcke von 31 Tagen |
-| Norwegen | MET Norway Frost (Secret `FROST_CLIENT_ID`) | `sum(precipitation_amount P1D)`, nur Zeitversatz PT6H | `surface_snow_thickness` (−1 = keine oder lückenhafte Schneedecke → 0, −3 = nicht messbar → verworfen) | Stationshalter MET.NO, Blöcke à 40 Stationen |
+| Norwegen | MET Norway Frost (Secret `FROST_CLIENT_ID`) | `sum(precipitation_amount P1D)`, nur Zeitversatz PT6H | `surface_snow_thickness` (−1 = keine oder lückenhafte Schneedecke → 0, −3 = nicht messbar → verworfen) | Stationshalter MET.NO; Niederschlag und Schnee getrennt, Blöcke à 10 Stationen, bei HTTP 403 („estimated number of observations … exceeds the maximum“) automatisch weiter geteilt |
 | Schweiz | MeteoSchweiz OGD | `rre150d0` (06–06 UTC) | SwissMetNet `htoautd0` (automatisch), manuelle Stationen `hto000d0` | `*_d_recent.csv` je Station aus `ogd-smn` und `ogd-nime`; gleiche Abkürzung: SwissMetNet gewinnt |
 
 Die Adapter verwenden die vorhandenen Module (`update_station_records`, `update_geosphere_austria_station_cache`,
@@ -53,6 +53,19 @@ Summe seit Monatsbeginn über die vorhandenen Tage, `rrm_n` deren Anzahl. Die Se
 
 Jeder Lauf baut das gleitende Fenster (Standard 100 Tage, höchstens 120 wegen SMHI `latest-months`) vollständig
 neu auf. Die gz-Dateien werden ohne Zeitstempel geschrieben; unveränderte Tage erzeugen keinen Commit.
+
+## Aktualitätsampel
+
+Für jede Quelle und jeden Parameter getrennt (Temperatur aus `europe_anomaly/`, Niederschlag und Schneehöhe aus
+`europe_precip_snow/`): grün 0–2 Tage, gelb 3–7 Tage, rot über 7 Tage Rückstand, grau keine Daten. Rückstand =
+Kalendertage (UTC) zwischen heute und dem Ende des jüngsten Messzeitraums; beim Niederschlag ist das der Folgetag
+um 06 UTC. Ein technisch erfolgreicher Abruf mit altem Datenstand bleibt rot.
+
+* Seiten: `dashboard_freshness.js` rechnet die Ampel beim Ansehen neu (ein alter Export erscheint nie als aktuell).
+  Beide Europa-Seiten zeigen die Matrix „Datenstand aller Europa-Quellen“.
+* Workflow und lokal: `python scripts/source_freshness.py` (Tabelle) bzw. `--markdown` (Step Summary).
+  Der Exitcode bleibt 0; mit `--fail-on-red` wird er 1, wenn eine Quelle rot oder grau ist.
+* Der Export von Niederschlag und Schnee enthält zusätzlich `sources[].freshness` zum Erzeugungszeitpunkt.
 
 ## Ausfälle
 

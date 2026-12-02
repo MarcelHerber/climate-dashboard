@@ -1474,12 +1474,16 @@ fi
 
 # Europa · Niederschlag und Schnee: eigene Seite und eigener Datenordner (europe_precip_snow/).
 # Die Seite wird immer veröffentlicht; ohne Export zeigt sie „noch nicht verfügbar“.
-for file in europa_niederschlag_schnee.html europa_niederschlag_schnee.css europa_niederschlag_schnee.js; do
+for file in europa_niederschlag_schnee.html europa_niederschlag_schnee.css europa_niederschlag_schnee.js dashboard_freshness.js; do
   test -s "$file" || { echo "FEHLER: $file fehlt"; exit 1; }
   cp "$file" _site/
 done
 node --check _site/europa_niederschlag_schnee.js
 node tests/test_europa_niederschlag_schnee.cjs
+node --check _site/dashboard_freshness.js
+node tests/test_dashboard_freshness.cjs
+python scripts/source_freshness.py --self-test
+python scripts/source_freshness.py || true
 if [[ -s europe_precip_snow/index.json ]]; then
   python - <<'PY'
 import gzip, json
