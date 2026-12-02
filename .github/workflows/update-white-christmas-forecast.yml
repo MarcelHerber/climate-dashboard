@@ -1,0 +1,83 @@
+name: Update white Christmas forecast
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/update-white-christmas-forecast.yml"
+      - "scripts/build_white_christmas_forecast.py"
+  schedule:
+    # 09:10 UTC: GEFS 00z and ECMWF ENS 00z are available at Open-Meteo.
+    # The script itself only works between 20 Nov and 26 Dec.
+    - cron: "10 9 20-30 11 *"
+    - cron: "10 9 1-26 12 *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: white-christmas-forecast
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Repository laden
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Python einrichten
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Abhängigkeiten
+        run: pip install "requests>=2.32,<3"
+
+      - name: Ensemble-Prognose für Weihnachten
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/build_white_christmas_forecast.py --self-test
+          python scripts/build_white_christmas_forecast.py
+
+      - name: Prognose versionieren
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "climate-dashboard-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [ ! -f weisse_weihnachten_prognose.json ]; then
+            echo "Keine Prognosedatei."
+            exit 0
+          fi
+
+          git add weisse_weihnachten_prognose.json
+
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen an der Weihnachtsprognose."
+            exit 0
+          fi
+
+          git commit -m "Weiße Weihnachten: Ensemble-Prognose [skip ci]"
+
+          for ATTEMPT in 1 2 3; do
+            echo "Push-Versuch ${ATTEMPT}/3 ..."
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((ATTEMPT * 3))
+          done
+
+          echo "FEHLER: Push nach drei Versuchen nicht möglich."
+          exit 1

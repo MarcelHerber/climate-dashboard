@@ -229,6 +229,9 @@ if [[ ! -s weisse_weihnachten.json ]]; then
   python scripts/build_white_christmas.py
 fi
 cp weisse_weihnachten.json _site/
+if [[ -s weisse_weihnachten_prognose.json ]]; then
+  cp weisse_weihnachten_prognose.json _site/
+fi
 
 for file in "${required_root_files[@]}"; do
   if [[ ! -f "$file" ]]; then
