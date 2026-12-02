@@ -488,7 +488,7 @@ FROST_KEY = "frost"
 FROST_RR = "sum(precipitation_amount P1D)"
 FROST_SD = "surface_snow_thickness"
 FROST_QUALITIES = "0,1,2,3,4"            # wie der bestehende Frost-Adapter; 2–4 gelten hier als vorläufig
-FROST_CHUNK = 40
+FROST_CHUNK = 10                         # Frost schätzt grob (2026: ~45 Beobachtungen je Station, Element und Tag) und lehnt über 100 000 ab
 FROST_WINDOWS = {
     "rr": "06 UTC des Tages bis 06 UTC des Folgetags (Frost-Datum = Ende des Fensters, hier auf den Beginn umgerechnet)",
     "sd": "Morgentermin 06 UTC (Frost surface_snow_thickness; −1 = keine oder lückenhafte Schneedecke, −3 = nicht messbar)",
@@ -558,37 +558,49 @@ def fetch_frost(start: date, end: date, *, log: Log = default_log) -> SourceData
     src = SourceData(FROST_KEY, "MET Norway Frost", ("NO",), frost.PUBLIC_URL, "MET Norway, CC BY 4.0", dict(FROST_WINDOWS))
     validtime = f"{start.isoformat()}/{(end + timedelta(days=1)).isoformat()}"
     inventory: Dict[str, dict] = {}
-    for element in (FROST_RR, FROST_SD):
+    lists: Dict[str, set] = {"rr": set(), "sd": set()}
+    for element, kind in ((FROST_RR, "rr"), (FROST_SD, "sd")):
         for row in frost.paged_data("/sources/v0.jsonld", client_id,
                                     {"types": "SensorSystem", "country": "NO", "elements": element, "validtime": validtime}):
             sid = frost.canonical_station_id(row.get("id") or row.get("sourceId") or "")
             if sid and frost.is_metno_holder(row):
                 inventory[sid] = frost.inventory_entry(row)
+                lists[kind].add(sid)
     if not inventory:
         raise RuntimeError("Frost: keine MET.NO-Stationen mit Niederschlag oder Schneehöhe im Fenster.")
-    ids = sorted(inventory)
-    log(f"Frost: {len(ids)} MET.NO-Stationen mit Niederschlag oder Schneehöhe")
+    log(f"Frost: {len(lists['rr'])} MET.NO-Stationen mit Niederschlag, {len(lists['sd'])} mit Schneehöhe")
     # Niederschlag mit referenceTime D gehört zum Fenster ab D−1: einen Tag weiter abfragen (Ende exklusiv).
     ref_from, ref_to = start, end + timedelta(days=2)
 
-    def observations(sources: List[str], a: date, b: date) -> List[dict]:
+    def observations(element: str, sources: List[str], a: date, b: date, depth: int = 0) -> List[dict]:
+        """Ein Element, eine Stationsgruppe. Bei „zu viele Beobachtungen“ (HTTP 403) Stationen, dann Zeitraum halbieren."""
         try:
             payload = frost.get_json("/observations/v0.jsonld", client_id, {
                 "sources": ",".join(sources), "referencetime": f"{a.isoformat()}/{b.isoformat()}",
-                "elements": f"{FROST_RR},{FROST_SD}", "timeoffsets": "default", "levels": "default",
+                "elements": element, "timeoffsets": "default", "levels": "default",
                 "timeseriesids": "0", "qualities": FROST_QUALITIES}, allow_no_data=True)
         except frost.FrostTooManyObservations:
+            src.bump("requests_split")
+            if depth > 12:
+                raise RuntimeError(f"Frost: Anfrage lässt sich nicht weiter aufteilen ({element}, {sources[0]}, {a}–{b}).")
             if len(sources) > 1:
                 mid = len(sources) // 2
-                return observations(sources[:mid], a, b) + observations(sources[mid:], a, b)
+                return observations(element, sources[:mid], a, b, depth + 1) + observations(element, sources[mid:], a, b, depth + 1)
+            if (b - a).days <= 1:
+                raise RuntimeError(f"Frost: selbst ein Tag einer Station ist zu groß ({element}, {sources[0]}).")
             (l0, l1), (r0, r1) = frost.split_date_range(a, b)
-            return observations(sources, l0, l1) + observations(sources, r0, r1)
+            return observations(element, sources, l0, l1, depth + 1) + observations(element, sources, r0, r1, depth + 1)
         data = (payload or {}).get("data") or []
         return [x for x in data if isinstance(x, dict)]
 
-    for n, chunk in enumerate([ids[i:i + FROST_CHUNK] for i in range(0, len(ids), FROST_CHUNK)], 1):
-        parse_frost(observations(chunk, ref_from, ref_to), src, start, end)
-        log(f"  Frost: Block {n} · {len(set(src.rr) | set(src.sd))} Stationen mit Werten")
+    # Niederschlag und Schnee getrennt: eine fehlende oder zu große Schneereihe blockiert den Niederschlag nicht.
+    for element, kind in ((FROST_RR, "rr"), (FROST_SD, "sd")):
+        group = sorted(lists[kind])
+        for n, chunk in enumerate([group[i:i + FROST_CHUNK] for i in range(0, len(group), FROST_CHUNK)], 1):
+            parse_frost(observations(element, chunk, ref_from, ref_to), src, start, end)
+            if n % 10 == 0:
+                log(f"  Frost {kind}: {min(n * FROST_CHUNK, len(group))}/{len(group)} Stationen abgefragt")
+        log(f"Frost {kind}: {len(getattr(src, kind))} Stationen mit Werten")
     for key in set(src.rr) | set(src.sd):
         meta = inventory.get(key.split(":", 1)[1], {})
         if meta.get("lat") is None or meta.get("lon") is None:

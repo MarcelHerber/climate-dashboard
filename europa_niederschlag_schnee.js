@@ -302,10 +302,33 @@ function freshness() {
   const idx = S.idx, srcs = idx.sources || [];
   const gen = idx.generated_at ? new Date(idx.generated_at).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "unbekannt";
   $("psFresh").textContent = "Export vom " + gen + " · " + num(idx.station_count) + " Stationen · Fenster " + dateText(idx.window.first) + " bis " + dateText(idx.window.last);
-  const bad = srcs.filter(s => s.status !== "ok");
+  const FR = window.DashboardFreshness;
+  if (!FR) { $("psIncomplete").hidden = true; return; }
+  // Ampel je Quelle und Messgröße, gemessen am jüngsten veröffentlichten Tag (nicht am Erfolg des Abrufs)
+  S.fresh = FR.precipEntries(idx, FR.todayUtc());
+  const live = S.fresh.filter(e => e.fetch !== "planned"), bad = live.filter(e => e.level !== "green");
   $("psIncomplete").hidden = !bad.length;
-  $("psIncompleteList").innerHTML = bad.map(s => "<li><strong>" + esc(s.label) + "</strong> (" + esc(s.countries.map(countryName).join(", ")) + "): " + esc(STATUS_LABEL[s.status] || s.status) +
-    (s.fetched_at && s.status === "stale" ? ", Stand " + esc(new Date(s.fetched_at).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })) : "") + (s.message ? " · " + esc(s.message) : "") + "</li>").join("");
+  $("psIncompleteSummary").textContent = "Quellen × Messgrößen: " + FR.summaryText(live) + ".";
+  $("psIncompleteList").innerHTML = bad.sort((a, b) => FR.LEVELS[a.level].rank - FR.LEVELS[b.level].rank || (b.lag ?? 1e9) - (a.lag ?? 1e9))
+    .map(e => "<li>" + FR.badge(e) + "<strong>" + esc(srcLabel(e)) + "</strong><span>" + esc(FR.PARAMS[e.param]) +
+      (e.latest ? " · bis " + esc(dateText(e.latest)) + " · " + esc(FR.lagText(e)) : "") + (e.notes.length ? " · " + esc(e.notes.join(" · ")) : "") + "</span></li>").join("");
+}
+const srcLabel = e => (S.sources.get(e.key) || {}).label + " (" + e.countries.map(countryName).join(", ") + ")";
+function freshFor(key, p) { return (S.fresh || []).find(e => e.key === key && e.param === p) || null; }
+async function allFreshness() {
+  const FR = window.DashboardFreshness, box = $("psAllFresh");
+  if (!FR) { box.innerHTML = '<p class="ea-note">Die Ampel (dashboard_freshness.js) wurde nicht geladen.</p>'; return; }
+  let anomaly = null, note = "";
+  try {
+    const r = await fetch("europe_anomaly/index.json?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    anomaly = await r.json();
+  } catch (e) { note = '<p class="ea-note">Temperaturquellen nicht geladen (' + esc(e.message) + ").</p>"; }
+  const rows = FR.matrix(anomaly, S.idx, FR.todayUtc());
+  const all = rows.flatMap(r => [r.t, r.rr, r.sd]).filter(e => e.key);
+  box.innerHTML = FR.legendHtml() + note + '<p class="ea-note"><strong>Temperatur:</strong> ' + esc(FR.summaryText(all.filter(e => e.param === "t"))) +
+    " · <strong>Niederschlag:</strong> " + esc(FR.summaryText(all.filter(e => e.param === "rr" && e.fetch !== "planned"))) +
+    " · <strong>Schneehöhe:</strong> " + esc(FR.summaryText(all.filter(e => e.param === "sd" && e.fetch !== "planned"))) + "</p>" + FR.matrixHtml(rows, { highlight: $("psCountry").value });
 }
 
 /* ------------------------------------------------------------------ Karte */
@@ -488,12 +511,13 @@ function countryTable(rowsAll, key, iso, gaps) {
   const m = METRICS[key], { present, missing } = countryRows(rowsAll, key, iso, gaps), cc = $("psCountry").value;
   const thHead = m.kind === "delta" ? ["Zunahme ≥ " + m.thresholds[0] + " cm", "Abnahme ≥ " + Math.abs(m.thresholds[1]) + " cm"] : m.thresholds.map(t => "≥ " + t + " " + m.unit);
   const share = m.kind === "snow" ? "mit Schneedecke" : m.kind === "rain" ? "mit Niederschlag" : null;
-  const head = ["Land", "Quelle", "Status", "Stationen", ...(share ? [share] : []), m.kind === "delta" ? "Größte Zunahme" : "Höchster Wert", m.kind === "delta" ? "Größte Abnahme" : "Mittel der Stationen", ...thHead, "Datenstand"];
+  const head = ["Land", "Quelle", "Aktualität", "Stationen", ...(share ? [share] : []), m.kind === "delta" ? "Größte Zunahme" : "Höchster Wert", m.kind === "delta" ? "Größte Abnahme" : "Mittel der Stationen", ...thHead, "Datenstand"];
   $("psCountries").tHead.innerHTML = "<tr>" + head.map((h, i) => '<th scope="col"' + (i >= 3 && i < head.length - 1 ? ' class="num"' : "") + ">" + esc(h) + "</th>").join("") + "</tr>";
   const cell = (v, sub) => '<td class="num">' + esc(v) + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</td>";
   const html = present.map(p => {
-    const s = p.s, st = p.src ? p.src.status : "ok";
-    return '<tr data-cc="' + p.code + '"' + (cc === p.code ? ' class="active"' : "") + "><td>" + esc(p.name) + "</td><td>" + esc(p.src ? p.src.label : "–") + '</td><td><span class="badge ' + (st === "stale" ? "building" : st) + '">' + esc(STATUS_LABEL[st] || st) + "</span></td>" +
+    const s = p.s, fe = p.src ? freshFor(p.src.key, m.param) : null;
+    const status = fe ? window.DashboardFreshness.badge(fe) + "<small>" + esc(window.DashboardFreshness.lagText(fe)) + (fe.fetch === "stale" ? " · letzter erfolgreicher Abruf" : "") + "</small>" : "–";
+    return '<tr data-cc="' + p.code + '"' + (cc === p.code ? ' class="active"' : "") + "><td>" + esc(p.name) + "</td><td>" + esc(p.src ? p.src.label : "–") + '</td><td class="fr-cell">' + status + "</td>" +
       cell(num(s.n), s.incomplete ? num(s.incomplete) + " Monat unvollständig" : s.provisional ? num(s.provisional) + " vorläufig" : "") +
       (share ? cell(s.share === null ? "–" : fmtNum(s.share * 100) + " %", num(s.wet)) : "") +
       (m.kind === "delta" ? cell(s.max > 0 ? fmtValue(key, s.max, true) : "–", s.max > 0 ? s.maxSt.name : "") + cell(s.min < 0 ? fmtValue(key, s.min, true) : "–", s.min < 0 ? s.minSt.name : "")
@@ -771,7 +795,7 @@ function method() {
   const idx = S.idx, srcs = idx.sources || [];
   const rows = srcs.map(s => "<tr><td>" + esc(s.countries.map(countryName).join(", ")) + "</td><td>" + (s.public_url ? '<a href="' + esc(s.public_url) + '" rel="noopener">' + esc(s.label) + "</a>" : esc(s.label)) +
     '</td><td><span class="badge ' + (s.status === "stale" ? "building" : s.status) + '">' + esc(STATUS_LABEL[s.status] || s.status) + "</span></td><td>" + esc(s.windows?.rr || "–") + "</td><td>" + esc(s.windows?.sd || "–") +
-    '</td><td class="num">' + num(s.stations_rr || 0) + " / " + num(s.stations_sd || 0) + "</td><td>" + esc(dateText(s.latest_rr)) + " / " + esc(dateText(s.latest_sd)) + "</td><td>" + esc(s.license || "") + "</td></tr>").join("") +
+    '</td><td class="num">' + num(s.stations_rr || 0) + " / " + num(s.stations_sd || 0) + '</td><td class="fr-cell">' + ["rr", "sd"].map(p => { const e = freshFor(s.key, p); return e ? window.DashboardFreshness.badge(e) + "<small>" + esc((p === "rr" ? "N " : "S ") + dateText(e.latest)) + "</small>" : "–"; }).join("") + "</td><td>" + esc(s.license || "") + "</td></tr>").join("") +
     (idx.planned || []).map(p => "<tr class=\"missing\"><td>" + esc(p.countries.map(countryName).join(", ")) + "</td><td>" + esc(p.label) + '</td><td><span class="badge planned">geplant</span></td><td colspan="5">noch nicht angebunden</td></tr>').join("");
   $("psMethod").innerHTML =
     "<p>Die Seite zeigt Messwerte einzelner Stationen der nationalen Wetterdienste. Es gibt keine Interpolation, keine Flächenmittel und keine Klimareferenz. Länderwerte sind Werte der gemeldeten Stationen und hängen von der Dichte des Messnetzes ab.</p>" +
@@ -783,8 +807,9 @@ function method() {
     "<dt>Codes „kein Niederschlag“, „kein Schnee“</dt><dd>FMI, MET Norway und die GeoSphere-Handmessung melden −1. Das wird als 0 gespeichert und in der Stationsansicht gekennzeichnet. Bei MET Norway steht −1 für keine oder nur lückenhafte Schneedecke; −3 (Schneehöhe nicht messbar) wird verworfen.</dd>" +
     "<dt>Vorläufige Werte</dt><dd>SMHI-Werte der Qualitätsstufe Y und MET-Norway-Werte mit Qualitätscode 2 bis 4 gelten als vorläufig. Über mehrere Tage aufsummierte SMHI-Werte werden verworfen, weil sie keinem Tag zuzuordnen sind.</dd>" +
     "<dt>Vollständigkeit</dt><dd>" + esc(idx.rules.complete_day) + ". Viele Niederschlagsstationen melden mit Verzögerung; der neueste Tag ist oft noch lückenhaft.</dd>" +
+    "<dt>Aktualitätsampel</dt><dd>Je Quelle und Messgröße: grün 0–2 Tage, gelb 3–7 Tage, rot über 7 Tage Rückstand, grau keine Daten. Rückstand = Kalendertage (UTC) bis heute ab dem Ende des jüngsten Messzeitraums; beim Niederschlag endet er am Folgetag um 06 UTC. Ein erfolgreicher Abruf allein gilt nicht als aktuell.</dd>" +
     "<dt>Plausibilität</dt><dd>Tagesniederschlag über 600 mm und Schneehöhen über 20 m werden verworfen. Sonst werden die Werte so übernommen, wie die Dienste sie veröffentlichen.</dd></dl>" +
-    '<h3>Quellen und Messfenster</h3><div class="ea-table-wrap"><table><thead><tr><th>Land</th><th>Quelle</th><th>Status</th><th>Niederschlag</th><th>Schneehöhe</th><th class="num">Stationen N / S</th><th>Datenstand N / S</th><th>Lizenz</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+    '<h3>Quellen und Messfenster</h3><div class="ea-table-wrap"><table><thead><tr><th>Land</th><th>Quelle</th><th>Abruf</th><th>Niederschlag</th><th>Schneehöhe</th><th class="num">Stationen N / S</th><th>Aktualität N / S</th><th>Lizenz</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
 }
 
 /* ------------------------------------------------------------------ Ablauf */
@@ -818,7 +843,7 @@ async function start() {
     S.cache.clear(); S.series.clear();
     await loadIndex();
     if (!S.idx.dates.length) throw Object.assign(new Error("Der Export enthält noch keine Tage."), { fatal: true });
-    populate(); freshness(); method();
+    populate(); freshness(); method(); allFreshness();
     await initMap();
     S.ready = true;
     await draw();

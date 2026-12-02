@@ -136,7 +136,9 @@ def request_json_url(
 
             # Frost officially rejects requests estimated to produce too many
             # observations with HTTP 403. Let the caller split the request.
-            if exc.code == 403 and "too many" in body.lower():
+            # Wortlaut 2026: "The estimated number of observations (…) exceeds the maximum number allowed (100000)".
+            low = body.lower()
+            if exc.code == 403 and ("too many" in low or "exceeds the maximum" in low or "estimated number of observations" in low):
                 raise FrostTooManyObservations(body[:1000]) from exc
 
             if allow_no_data and exc.code in (404, 412):

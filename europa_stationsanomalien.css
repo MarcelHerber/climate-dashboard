@@ -176,3 +176,15 @@ html[data-theme="dark"] .warm{color:#ff9a85}html[data-theme="dark"] .cold{color:
   .ea-sample-banner{padding:8px 16px;font-size:.88rem}
 }
 @media print{.ea-controls .ea-action,.ea-date button,.ea-anim,.ea-tools,.ea-action.ea-inline{display:none}}
+
+/* Aktualitätsampel (dashboard_freshness.js): Punkt plus Wort, nie Farbe allein */
+.fr-badge{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:700;white-space:nowrap;line-height:1.3}
+.fr-badge i{width:.8em;height:.8em;border-radius:50%;display:inline-block;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.25) inset}
+.fr-green i{background:#1f9d55}.fr-yellow i{background:#e0a800}.fr-red i{background:#c81e1e}.fr-grey i{background:#a3adb8}
+.fr-green{color:#17663a}.fr-yellow{color:#8a5a00}.fr-red{color:#a01414}.fr-grey{color:#5f6b77}
+html[data-theme="dark"] .fr-green{color:#7ee2a8}html[data-theme="dark"] .fr-yellow{color:#ffd166}html[data-theme="dark"] .fr-red{color:#ff8a8a}html[data-theme="dark"] .fr-grey{color:#aab6c2}
+.fr-table th[scope="row"]{text-align:left;white-space:nowrap}
+.fr-cell small,.fr-table td small{display:block;color:var(--ea-muted);font-size:.72rem;font-weight:400;white-space:normal;max-width:30ch}
+.fr-legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:.8rem;color:var(--ea-muted);margin:.4rem 0 .6rem}
+.fr-list{list-style:none;padding:0;margin:.4rem 0;display:grid;gap:4px}
+.fr-list li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:.82rem}

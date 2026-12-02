@@ -12,7 +12,8 @@
   <script async id="dashboardLeafletScript" src="vendor/leaflet/1.9.4/dist/leaflet.js" onerror="this.dataset.failed='1'"></script>
   <script src="dashboard_theme.js" defer></script>
   <script src="europe_station_basemap.js" defer></script>
-  <script src="europa_stationsanomalien.js?v=7-no-reference-switch" defer></script>
+  <script src="dashboard_freshness.js" defer></script>
+  <script src="europa_stationsanomalien.js?v=8-freshness-ampel" defer></script>
 </head>
 <body>
   <header class="ea-header">
@@ -124,8 +125,9 @@
           <button type="button" class="ea-action" id="eaCompleteDate" disabled>Ausreichend vollständiger Tag</button>
         </div>
         <details class="ea-note" id="eaSourceFreshBox"><summary id="eaSourceFreshSummary">Aktualität der Länderquellen</summary>
-          <p>Kalendertage seit letzter Messung (UTC): bis 2 Tage aktuell, 3–7 verspätet, ab 8 stark verspätet. Auch monatlich publizierte Quellen bleiben ausdrücklich sichtbar.</p>
-          <ul id="eaSourceFreshList" style="padding-left:20px;line-height:1.55"></ul>
+          <p>Kalendertage seit dem letzten veröffentlichten Messtag (UTC): grün 0–2 Tage, gelb 3–7, rot über 7, grau keine Daten. Bewertet wird der Datenstand, nicht der technische Erfolg des Abrufs. Auch monatlich publizierte Quellen bleiben ausdrücklich sichtbar.</p>
+          <ul id="eaSourceFreshList" class="fr-list"></ul>
+          <p><a href="#eaAllFreshTitle">Temperatur, Niederschlag und Schneehöhe je Land ↓</a></p>
         </details>
         <div class="ea-kpis">
           <div class="ea-kpi"><span>Stationen mit Wert</span><strong id="eaKpiStations">–</strong></div>
@@ -211,6 +213,13 @@
           <tbody></tbody>
         </table>
       </div>
+    </section>
+
+    <section class="ea-panel" aria-labelledby="eaAllFreshTitle">
+      <div class="ea-eyebrow">Qualitätskontrolle</div>
+      <h2 id="eaAllFreshTitle">Datenstand aller Europa-Quellen</h2>
+      <p class="ea-note">Temperatur, Niederschlag und Schneehöhe getrennt: Ein aktueller Temperaturwert verdeckt keine veralteten Niederschlags- oder Schneedaten. <a href="europa_niederschlag_schnee.html">Niederschlag &amp; Schnee öffnen →</a></p>
+      <div id="eaAllFresh"><p class="ea-note">Wird geladen …</p></div>
     </section>
 
     <section class="ea-panel ea-method" aria-labelledby="eaMethodTitle">

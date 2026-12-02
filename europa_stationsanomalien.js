@@ -780,12 +780,37 @@ function freshness() {
     button.textContent = label + ": " + dateText(iso);
     button.disabled = !S.dates.includes(iso);
   }
+  const FR = window.DashboardFreshness;
+  if (FR) {
+    // Ampel je Quelle (Temperatur): grün 0–2, gelb 3–7, rot > 7 Tage, grau keine Daten; unabhängig vom Abrufstatus
+    const entries = FR.temperatureEntries(idx, FR.todayUtc());
+    entries.sort((a,b)=>FR.LEVELS[a.level].rank-FR.LEVELS[b.level].rank || (b.lag ?? 1e9)-(a.lag ?? 1e9) || a.source.localeCompare(b.source,"de"));
+    $("eaSourceFreshSummary").textContent = "Aktualität der Länderquellen (Temperatur): " + FR.summaryText(entries);
+    $("eaSourceFreshList").innerHTML = entries.map(e=>"<li>"+FR.badge(e)+"<strong>"+esc(e.source)+"</strong><span>"+esc(dateText(e.latest))+" · "+esc(FR.lagText(e))+(e.notes.length?" · "+esc(e.notes.join(" · ")):"")+"</span></li>").join("");
+    if (entries.some(e=>e.level==="red"||e.level==="grey")) $("eaSourceFreshBox").open = true;
+    allFreshness(idx);
+    return;
+  }
   const sources = (idx.sources || []).map(src => ({src,...sourceFreshness(src)}));
   const order = {"fehlend":0,"ungültig":1,"stark verspätet":2,"verspätet":3,"aktuell":4};
   sources.sort((a,b)=>order[a.state]-order[b.state] || (b.age ?? -1)-(a.age ?? -1) || a.src.label.localeCompare(b.src.label,"de"));
   const delayed = sources.filter(x=>x.state!=="aktuell").length;
   $("eaSourceFreshSummary").textContent = "Aktualität der Länderquellen: " + (sources.length-delayed) + " von " + sources.length + " aktuell" + (delayed ? " · " + delayed + " auffällig" : "");
   $("eaSourceFreshList").innerHTML = sources.map(({src,age,state})=>"<li><strong>"+esc(src.label)+"</strong> · "+esc(dateText(src.latest_date))+" · "+esc(age===null?"kein Datum":age+" Tage")+" · <span class='badge "+(state==="aktuell"?"ok":"failed")+"'>"+esc(state)+"</span></li>").join("");
+}
+// Matrix Temperatur | Niederschlag | Schneehöhe je Land (Niederschlag/Schnee aus europe_precip_snow/index.json)
+async function allFreshness(idx) {
+  const FR = window.DashboardFreshness, box = $("eaAllFresh");
+  if (!FR || !box) return;
+  let precip = null, note = "";
+  try {
+    const r = await fetch("europe_precip_snow/index.json?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    precip = await r.json();
+  } catch (e) { note = "<p>Niederschlag und Schnee nicht geladen (" + esc(e.message) + ").</p>"; }
+  const rows = FR.matrix(idx, precip, FR.todayUtc()), all = rows.flatMap(r => [r.t, r.rr, r.sd]).filter(e => e.key && e.fetch !== "planned");
+  const sum = p => esc(FR.summaryText(all.filter(e => e.param === p)));
+  box.innerHTML = FR.legendHtml() + note + '<p class="ea-note"><strong>Temperatur:</strong> ' + sum("t") + " · <strong>Niederschlag:</strong> " + sum("rr") + " · <strong>Schneehöhe:</strong> " + sum("sd") + "</p>" + FR.matrixHtml(rows);
 }
 
 /* ------------------------------------------------------------------ Automatische Zusammenfassung */
