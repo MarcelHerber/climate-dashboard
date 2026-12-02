@@ -248,7 +248,22 @@ done
 python - <<'PY'
 import json
 from pathlib import Path
-d=json.loads(Path("_site/wz_tipps_2026.json").read_text(encoding="utf-8"))
+public_path=Path("_site/wz_tipps_2026.json")
+d=json.loads(public_path.read_text(encoding="utf-8"))
+# Filter the internal AI tip from the staged public copy only.
+# Keep the original file and all human entries unchanged.
+changed=False
+for event in d["events"]:
+    for key in ("rows","published"):
+        rows=event.get(key)
+        if isinstance(rows,list):
+            kept=[r for r in rows if r["name"].strip().casefold()!="chatgpt (ki-tipp)"]
+            if len(kept)!=len(rows):
+                event[key]=kept
+                changed=True
+if changed:
+    public_path.write_text(json.dumps(d,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
+    print("WZ: KI-Tipp aus öffentlichem Artefakt entfernt; Original unverändert.")
 assert set(d)=={"version","season","updated","source","events"} and d["version"]==1
 for e in d["events"]:
     assert set(e)=={"id","date","title","columns","rows","published","source","rule"}
