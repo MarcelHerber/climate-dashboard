@@ -30,7 +30,7 @@ on:
       baseline_only:
         description: "Nur Baselines aufbauen (true) oder auch Tageskarte erzeugen (false)"
         required: true
-        default: true
+        default: false
         type: boolean
       force_baseline:
         description: "Normal leer; nur explizit neu zu berechnende Quellenschlüssel oder all"
@@ -223,7 +223,7 @@ jobs:
           FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
           SOURCES: ${{ inputs.sources || (contains(github.event.head_commit.message, '[anomaly-baseline-b23-resume]') && 'B2.3' || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]') && 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') && 'B2.2' || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') && 'B2.1' || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') && 'B1' || 'A') }}
           BASELINE_ONLY: ${{ (github.event_name == 'push' && !contains(github.event.head_commit.message, '[anomaly-publish-full]')) || inputs.baseline_only }}
-          FULL_PUBLISH: ${{ github.event_name == 'schedule' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-publish-full]')) }}
+          FULL_PUBLISH: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.baseline_only == false) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-publish-full]')) }}
           FORCE_BASELINE: ${{ inputs.force_baseline }}
           RUNTIME_MINUTES: ${{ (inputs.sources == 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]')) && '180' || '90' }}
           YEAR: ${{ steps.dates.outputs.year }}
@@ -336,6 +336,22 @@ jobs:
                   print("::warning::" + line)
           print("::endgroup::")
           print(f"Jüngster Messtag: {new.get('latest_date_any')} | ausreichend vollständiger Messtag: {new.get('default_date')}")
+          import gzip
+          info = new.get("kenntage") or {}
+          for field in ("history", "current"):
+              if not info.get(field) or not (stage / info[field]).is_file():
+                  raise SystemExit(f"Kenntage-Export fehlt: {field}; bisherige Veröffentlichung bleibt erhalten.")
+          with gzip.open(stage / info["current"], "rt", encoding="utf-8") as fh:
+              current = json.load(fh)
+          if current.get("stations_id") != new["stations_id"] or current.get("through") != new["data_through"] or not current.get("stations"):
+              raise SystemExit("Kenntage und Stationsanomalien sind nicht synchron.")
+          for key in ("historical_stations", "current_stations"):
+              if not info.get(key):
+                  raise SystemExit(f"Kenntage ohne Stationsbestand: {key}")
+          latest = date.fromisoformat(new["latest_date_any"])
+          if not 0 <= (today - latest).days <= 2:
+              raise SystemExit(f"Keine ausreichend aktuellen Stationsmesswerte: {latest}")
+          print(f"Kenntage synchron bis {current['through']}")
           # A handover must never remove GHCN without replacing it with a working national source.
           from europe_anomaly_stage_c import load_handover
           import europe_anomaly_sources as src
