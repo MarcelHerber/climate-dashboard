@@ -1,0 +1,47 @@
+/* Europa · Niederschlag und Schnee. Ergänzt europa_stationsanomalien.css (gleiche Variablen, Dark Mode über html[data-theme]). */
+:root{--ps-snow:#3d5aa8;--ps-rain:#2a7f9e;--ps-cum:#7c2d92;--ps-sel:#c2410c;--ps-miss:#7f8d99}
+html[data-theme="dark"]{--ps-snow:#8fb0ff;--ps-rain:#6cc6e3;--ps-cum:#d8a6ff;--ps-sel:#fb923c;--ps-miss:#9aabbb}
+
+.ps-seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--ea-field);border-radius:10px;overflow:hidden;background:var(--ea-soft)}
+.ps-seg label{position:relative;display:flex;cursor:pointer}
+.ps-seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.ps-seg span{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 8px;font-weight:600;color:var(--ea-muted)}
+.ps-seg label+label span{border-left:1px solid var(--ea-field)}
+.ps-seg input:checked+span{background:var(--ea-accent);color:#fff}
+html[data-theme="dark"] .ps-seg input:checked+span{color:#0c1422}
+.ps-seg input:focus-visible+span{outline:3px solid var(--ea-accent);outline-offset:-3px}
+
+.ps-datebtns{display:flex;flex-wrap:wrap;gap:8px}
+.ps-datebtns .ea-action{flex:1 1 120px;padding:0 10px}
+.ps-window{border:1px solid var(--ea-border);border-left:4px solid var(--ea-accent);border-radius:9px;background:var(--ea-soft);padding:8px 10px;font-size:.8rem;line-height:1.4}
+.ps-window b{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--ea-muted)}
+.ps-window small{display:block;color:var(--ea-muted);margin-top:3px}
+.ea-kpi small{display:block;font-size:.7rem;color:var(--ea-muted);overflow-wrap:anywhere}
+
+.ps-side{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:1180px){.ps-side{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
+
+.ps-chart-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;justify-content:space-between;margin:12px 0 6px}
+.ps-chart-head .ea-field{min-width:180px}
+.ps-chart{max-width:980px}
+.ps-svg{display:block;width:100%;height:auto}
+.ps-grid{stroke:var(--ea-border);stroke-width:1}
+.ps-axis{stroke:var(--ea-field);stroke-width:1}
+.ps-tick{font:11px Inter,"Segoe UI",Arial,sans-serif;fill:var(--ea-muted)}
+.ps-bar{fill:var(--ps-rain)}
+.ps-bar.prov{fill:none;stroke:var(--ps-rain);stroke-width:1.2;stroke-dasharray:2 2}
+.ps-area{fill:var(--ps-snow);opacity:.22}
+.ps-line{fill:none;stroke:var(--ps-snow);stroke-width:2;stroke-linejoin:round}
+.ps-cum{fill:none;stroke:var(--ps-cum);stroke-width:2;stroke-linejoin:round}
+.ps-dot{fill:var(--ps-snow)}
+.ps-selday{stroke:var(--ps-sel);stroke-width:1.5;stroke-dasharray:4 3}
+.ps-missing{fill:var(--ps-miss);opacity:.16}
+.ps-chart-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.8rem;margin:6px 0 0;color:var(--ea-muted)}
+.ps-chart-legend span{display:inline-flex;align-items:center;gap:6px}
+.ps-sw{display:inline-block;width:18px;height:10px;border-radius:3px}
+.ps-sw.bar{background:var(--ps-rain)}.ps-sw.line{background:var(--ps-snow)}.ps-sw.cum{background:var(--ps-cum);height:3px}
+.ps-sw.sel{background:repeating-linear-gradient(90deg,var(--ps-sel) 0 4px,transparent 4px 7px);height:3px}
+.ps-sw.miss{background:var(--ps-miss);opacity:.4}
+.ps-flag{display:inline-block;font-size:.7rem;font-weight:700;border:1px solid currentColor;border-radius:999px;padding:0 7px;margin-left:6px;color:#a86200}
+html[data-theme="dark"] .ps-flag{color:#ffc266}
+#psCountries td.num small{display:block;color:var(--ea-muted);font-size:.72rem;white-space:normal}

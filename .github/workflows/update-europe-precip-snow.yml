@@ -1,0 +1,150 @@
+name: Update Europe precipitation and snow
+
+# Eigener Datenstrang für „Europa · Niederschlag und Schnee“ (europe_precip_snow/).
+# Läuft unabhängig von der Temperatur-Anomalie-Pipeline und baut jedes Mal nur das gleitende
+# Fenster der letzten Tage aus den nationalen Quellen neu auf (DWD, GeoSphere, SMHI, FMI).
+
+on:
+  schedule:
+    # Morgens nach den 06-UTC-Meldungen und nachmittags für nachgelieferte Stationen.
+    - cron: "23 9,15 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/build_europe_precip_snow.py"
+      - "scripts/europe_precip_snow_sources.py"
+      - ".github/workflows/update-europe-precip-snow.yml"
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: "Quellen (Komma-getrennt): dwd,geosphere,smhi,fmi"
+        required: true
+        default: "dwd,geosphere,smhi,fmi"
+        type: string
+      days:
+        description: "Länge des Fensters in Tagen (14 bis 120)"
+        required: true
+        default: "100"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: europe-precip-snow
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Python einrichten
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Abhängigkeiten installieren
+        run: python -m pip install -r requirements.txt
+
+      - name: Offline-Selbsttests
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/europe_precip_snow_sources.py scripts/build_europe_precip_snow.py
+          python scripts/build_europe_precip_snow.py --self-test
+
+      - name: Letzten erfolgreichen Abruf je Quelle wiederherstellen
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/europe-precip-snow
+          key: europe-precip-snow-v1-${{ github.run_id }}
+          restore-keys: |
+            europe-precip-snow-v1-
+
+      - name: Niederschlag und Schneehöhe laden
+        id: build
+        shell: bash
+        env:
+          SOURCES: ${{ inputs.sources || 'dwd,geosphere,smhi,fmi' }}
+          DAYS: ${{ inputs.days || '100' }}
+        run: |
+          set -euo pipefail
+          set +e
+          python scripts/build_europe_precip_snow.py --out europe_precip_snow --sources "$SOURCES" --days "$DAYS" --require-all
+          code=$?
+          set -e
+          # 2 = Export geschrieben, aber mindestens eine Quelle nur aus dem Cache oder fehlend (wird auf der Seite gezeigt).
+          if [[ $code -ne 0 && $code -ne 2 ]]; then exit $code; fi
+          echo "incomplete=$([[ $code -eq 2 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Abruf-Cache sichern
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: .cache/europe-precip-snow
+          key: europe-precip-snow-v1-${{ github.run_id }}
+
+      - name: Export prüfen
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import gzip, json
+          from pathlib import Path
+          root = Path("europe_precip_snow")
+          index = json.loads((root / "index.json").read_text(encoding="utf-8"))
+          if index.get("synthetic") or (root / "BEISPIELDATEN_KEINE_MESSWERTE.txt").exists():
+              raise SystemExit("Export enthält Beispieldaten.")
+          with gzip.open(root / "stations.json.gz", "rt", encoding="utf-8") as f:
+              stations = json.load(f)
+          if stations["stations_id"] != index["stations_id"] or len(stations["stations"]) != index["station_count"]:
+              raise SystemExit("Stationsverzeichnis passt nicht zum Index.")
+          if any(str(s[0]).startswith("SAMPLE:") for s in stations["stations"]):
+              raise SystemExit("Synthetische Stationskennungen im Export.")
+          for d in index["dates"]:
+              if not (root / "days" / f"{d}.json.gz").exists():
+                  raise SystemExit(f"Tagesdatei fehlt: {d}")
+          for s in index["sources"]:
+              print(f"{s['label']:<20} {s['status']:<7} Niederschlag {s.get('stations_rr', 0):>5} bis {s.get('latest_rr')} · Schnee {s.get('stations_sd', 0):>5} bis {s.get('latest_sd')}")
+          print("Standardtage:", index["default_date"], "· neueste Tage:", index["latest_date"])
+          PY
+
+      - name: Daten veröffentlichen
+        id: publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- europe_precip_snow
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "Update Europe precipitation and snow [skip ci]"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              exit 1
+            fi
+            if git push origin HEAD:main; then
+              echo "changed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          exit 1
+
+      - name: Pages-Deploy starten
+        if: steps.publish.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy-pages-only.yml/dispatches" -f ref=main

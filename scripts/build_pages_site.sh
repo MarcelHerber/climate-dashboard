@@ -1472,6 +1472,55 @@ PY
   node --check _site/mobile_navigation.js
 fi
 
+# Europa · Niederschlag und Schnee: eigene Seite und eigener Datenordner (europe_precip_snow/).
+# Die Seite wird immer veröffentlicht; ohne Export zeigt sie „noch nicht verfügbar“.
+for file in europa_niederschlag_schnee.html europa_niederschlag_schnee.css europa_niederschlag_schnee.js; do
+  test -s "$file" || { echo "FEHLER: $file fehlt"; exit 1; }
+  cp "$file" _site/
+done
+node --check _site/europa_niederschlag_schnee.js
+node tests/test_europa_niederschlag_schnee.cjs
+if [[ -s europe_precip_snow/index.json ]]; then
+  python - <<'PY'
+import gzip, json
+from pathlib import Path
+root = Path("europe_precip_snow")
+index = json.loads((root / "index.json").read_text(encoding="utf-8"))
+if index.get("synthetic") or (root / "BEISPIELDATEN_KEINE_MESSWERTE.txt").exists():
+    raise SystemExit("europe_precip_snow enthält Beispieldaten: nicht veröffentlichen.")
+with gzip.open(root / "stations.json.gz", "rt", encoding="utf-8") as f:
+    stations = json.load(f)
+if any(str(s[0]).startswith("SAMPLE:") for s in stations["stations"]):
+    raise SystemExit("europe_precip_snow enthält synthetische Stationskennungen: nicht veröffentlichen.")
+PY
+  cp -a europe_precip_snow _site/
+  echo "Europa Niederschlag und Schnee: $(find _site/europe_precip_snow -type f | wc -l) Dateien"
+fi
+python - <<'PY'
+from pathlib import Path
+root = Path("_site")
+page = root / "index.html"
+html = page.read_text(encoding="utf-8")
+anchor = '<a class="tab-button" data-sub="Tagesanomalien · Klimareferenzen · Rekorde" data-nav-group="stations" href="europa_stationsanomalien.html">Europa-Anomalien &amp; Rekorde</a>'
+link = '<a class="tab-button" data-sub="Tagesniederschlag · Schneehöhe · Länderranglisten" data-nav-group="stations" href="europa_niederschlag_schnee.html">Europa-Niederschlag &amp; Schnee</a>'
+fallback = """<button class="tab-button" data-nav-group="stations" onclick="switchTab('records')">Stationsrekorde</button>"""
+if link not in html:
+    use = anchor if html.count(anchor) == 1 else fallback if html.count(fallback) == 1 else None
+    if use:
+        page.write_text(html.replace(use, use + "\n          " + link, 1), encoding="utf-8")
+    else:
+        print("Hinweis: Navigationsanker für Europa-Niederschlag & Schnee fehlt; Seite bleibt über die Europa-Seiten erreichbar.")
+mobile = root / "mobile_navigation.js"
+js = mobile.read_text(encoding="utf-8")
+link = '["europa_niederschlag_schnee.html","Europa-Niederschlag & Schnee"]'
+if link not in js:
+    for anchor in ('["europa_stationsanomalien.html","Europa-Anomalien & Rekorde"]', '["records","Stationsrekorde"]'):
+        if js.count(anchor) == 1:
+            mobile.write_text(js.replace(anchor, anchor + "," + link, 1), encoding="utf-8")
+            break
+PY
+node --check _site/mobile_navigation.js
+
 for item in tiefdruck_tracker.html tiefdruck_tracker.js tiefdruck_tracker.css; do
   test -s "_site/$item" || { echo "FEHLER: Tracker-Datei $item fehlt im Pages-Artefakt"; exit 1; }
 done

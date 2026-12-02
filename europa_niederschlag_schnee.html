@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#153752">
+  <meta name="description" content="Tagesniederschlag und Schneehöhe an Stationen nationaler Wetterdienste in Europa: 24-Stunden-, 48-Stunden-, 7-Tage- und Monatssummen, Schneehöhe und ihre Änderung, Länderranglisten und Stationsverläufe.">
+  <title>Europa · Niederschlag und Schnee | Climate Dashboard</title>
+  <link rel="stylesheet" href="vendor/leaflet/1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="europa_stationsanomalien.css">
+  <link rel="stylesheet" href="europa_niederschlag_schnee.css">
+  <link rel="stylesheet" href="dashboard_theme.css">
+  <script async id="dashboardLeafletScript" src="vendor/leaflet/1.9.4/dist/leaflet.js" onerror="this.dataset.failed='1'"></script>
+  <script src="dashboard_theme.js" defer></script>
+  <script src="europe_station_basemap.js" defer></script>
+  <script src="europa_niederschlag_schnee.js" defer></script>
+</head>
+<body>
+  <header class="ea-header">
+    <div class="ea-header-inner">
+      <a class="ea-back" href="./index.html">← Climate Dashboard</a>
+      <a class="ea-back" href="europa_stationsanomalien.html">Anomalien &amp; Rekorde</a>
+      <a class="ea-back" href="europa_kenntage.html">Kenntage &amp; Schwellenwerte</a>
+      <div class="ea-eyebrow">Europa · Stationsbeobachtungen</div>
+      <h1>Niederschlag und Schnee</h1>
+      <p>Tagesniederschlag und Schneehöhe der nationalen Wetterdienste. Messwerte der Stationen, keine Flächenmittel und keine Anomalien.</p>
+    </div>
+  </header>
+
+  <div id="psSampleBanner" class="ea-sample-banner" role="alert" hidden>BEISPIELDATEN · SYNTHETISCH ERZEUGT · KEINE MESSWERTE</div>
+
+  <main>
+    <section id="psProblem" class="ea-panel ea-problem" role="alert" hidden></section>
+    <section id="psIncomplete" class="ea-panel ea-incomplete" hidden aria-labelledby="psIncompleteTitle">
+      <h2 id="psIncompleteTitle">Nicht alle Quellen sind aktuell</h2>
+      <ul id="psIncompleteList"></ul>
+    </section>
+
+    <div class="ea-layout">
+      <aside class="ea-panel ea-controls" aria-label="Darstellung">
+        <details id="psControlsBox" class="ea-controls-box" open>
+          <summary>Darstellung und Filter</summary>
+          <div class="ea-fields">
+            <div class="ea-field">
+              <span id="psParamLabel">Messgröße</span>
+              <div class="ps-seg" role="radiogroup" aria-labelledby="psParamLabel">
+                <label><input type="radio" name="psParam" value="sd" checked><span>Schneehöhe</span></label>
+                <label><input type="radio" name="psParam" value="rr"><span>Niederschlag</span></label>
+              </div>
+            </div>
+            <div class="ea-field">
+              <label for="psMetric">Zeitraum</label>
+              <select id="psMetric"></select>
+            </div>
+            <div class="ea-field">
+              <label for="psCountry">Region</label>
+              <select id="psCountry"><option value="">Ganz Europa</option></select>
+            </div>
+            <div class="ea-field">
+              <label for="psDate">Datum</label>
+              <div class="ea-date">
+                <button type="button" id="psPrev" aria-label="Vorheriger Tag">‹</button>
+                <input type="date" id="psDate">
+                <button type="button" id="psNext" aria-label="Nächster Tag">›</button>
+              </div>
+            </div>
+            <div class="ea-field">
+              <label for="psRank">Länge der Ranglisten</label>
+              <select id="psRank">
+                <option value="10">10 Stationen</option>
+                <option value="25" selected>25 Stationen</option>
+                <option value="50">50 Stationen</option>
+                <option value="100">100 Stationen</option>
+              </select>
+            </div>
+            <label class="ea-check"><input id="psZero" type="checkbox" checked> <span id="psZeroLabel">Stationen ohne Schneedecke zeigen</span></label>
+            <button type="button" id="psReload" class="ea-action">Datenstand prüfen ↻</button>
+          </div>
+        </details>
+        <div class="ps-datebtns">
+          <button type="button" class="ea-action" id="psLatest" disabled>Neuester Messtag</button>
+          <button type="button" class="ea-action" id="psComplete" disabled>Ausreichend vollständiger Tag</button>
+        </div>
+        <div class="ps-window" id="psWindow" aria-live="polite">–</div>
+        <p id="psFresh" class="ea-note" aria-live="polite">Datenstand wird geprüft …</p>
+        <div class="ea-kpis" id="psKpis">
+          <div class="ea-kpi"><span id="psK1l">Maximale Schneehöhe</span><strong id="psK1">–</strong><small id="psK1s"></small></div>
+          <div class="ea-kpi"><span id="psK2l">Stationen mit Schneedecke</span><strong id="psK2">–</strong><small id="psK2s"></small></div>
+          <div class="ea-kpi"><span id="psK3l">Stationen mit Wert</span><strong id="psK3">–</strong></div>
+          <div class="ea-kpi"><span id="psK4l">Schwellen</span><strong id="psK4">–</strong><small id="psK4s"></small></div>
+        </div>
+      </aside>
+
+      <section class="ea-panel ea-mapcard" aria-labelledby="psMapTitle">
+        <div class="ea-head">
+          <div>
+            <div class="ea-eyebrow">Stationskarte</div>
+            <h2 id="psMapTitle">Karte</h2>
+          </div>
+          <div id="psStatus" class="ea-status" role="status" aria-live="polite">Daten werden geladen …</div>
+        </div>
+        <div id="psMap" class="ea-map" aria-label="Karte der Stationen. Eine Station anklicken, um ihren Verlauf zu sehen."></div>
+        <p id="europeStationBasemapStatus" class="ea-note" hidden></p>
+        <div class="ea-tools" role="group" aria-label="Export der Kartenansicht">
+          <button type="button" id="psPng" class="ea-action">PNG</button>
+          <button type="button" id="psPdf" class="ea-action">PDF (Vektor)</button>
+          <button type="button" id="psCsv" class="ea-action">CSV Stationen</button>
+          <span id="psExportInfo" class="ea-note" role="status" aria-live="polite">Export des aktuellen Kartenausschnitts, ohne Hintergrundkacheln.</span>
+        </div>
+        <div id="psLegend" class="ea-legend" aria-label="Legende"></div>
+        <div id="psDetail" class="ea-detail" aria-live="polite">
+          <h3>Station auswählen</h3>
+          <p>Eine Station in der Karte oder in einer Rangliste anklicken, um Werte und Verlauf zu sehen.</p>
+        </div>
+      </section>
+
+      <aside class="ea-side ps-side" aria-label="Ranglisten">
+        <section class="ea-panel"><h3 id="psTopTitle">Höchste Werte</h3><div id="psTopList" class="ea-list scroll" tabindex="0" role="region" aria-labelledby="psTopTitle"></div></section>
+        <section class="ea-panel"><h3 id="psSecondTitle">Größte Zunahme</h3><div id="psSecondList" class="ea-list scroll" tabindex="0" role="region" aria-labelledby="psSecondTitle"></div></section>
+      </aside>
+    </div>
+
+    <section class="ea-panel ea-summary" aria-labelledby="psSummaryTitle">
+      <div class="ea-eyebrow">Automatische Zusammenfassung</div>
+      <h2 id="psSummaryTitle">Der gewählte Tag in Zahlen</h2>
+      <div id="psSummary"><p class="ea-note">Wird nach dem Laden der Daten erzeugt.</p></div>
+    </section>
+
+    <section class="ea-panel" aria-labelledby="psCountriesTitle">
+      <div class="ea-head">
+        <div>
+          <div class="ea-eyebrow">Länderrangliste</div>
+          <h2 id="psCountriesTitle">Länder und Datenquellen</h2>
+          <p class="ea-note">Werte der Stationen eines Landes, nicht flächengewichtet. Jedes Land stammt aus genau einer nationalen Quelle; fehlt sie, springt keine andere Quelle ein. Zeile anklicken, um das Land zu wählen.</p>
+        </div>
+        <button type="button" id="psCsvCountries" class="ea-action ea-inline">CSV Länder</button>
+      </div>
+      <div class="ea-table-wrap" tabindex="0" role="region" aria-label="Länderrangliste, scrollbar">
+        <table id="psCountries"><thead></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <section class="ea-panel ea-method" aria-labelledby="psMethodTitle">
+      <h2 id="psMethodTitle">Messfenster, Methode und Datenstand</h2>
+      <div id="psMethod"></div>
+    </section>
+  </main>
+</body>
+</html>
