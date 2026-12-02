@@ -1,6 +1,9 @@
 name: Update Europe anomaly map
 
 on:
+  schedule:
+    # Four full current-data refreshes per day (UTC); reuse historical caches.
+    - cron: '17 */6 * * *'
   push:
     branches: [main]
     paths:
@@ -61,7 +64,7 @@ jobs:
 
   build:
     # Targeted pushes launch only the explicitly selected historical stage.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-a]') || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]') || contains(github.event.head_commit.message, '[anomaly-baseline-b23-resume]') || contains(github.event.head_commit.message, '[anomaly-publish-full]'))))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[anomaly-baseline-a]') || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]') || contains(github.event.head_commit.message, '[anomaly-baseline-b23-resume]') || contains(github.event.head_commit.message, '[anomaly-publish-full]'))))
     needs: self-test
     permissions:
       contents: write
@@ -213,7 +216,7 @@ jobs:
           FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
           SOURCES: ${{ inputs.sources || (contains(github.event.head_commit.message, '[anomaly-baseline-b23-resume]') && 'B2.3' || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]') && 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-b22]') && 'B2.2' || contains(github.event.head_commit.message, '[anomaly-baseline-b21]') && 'B2.1' || contains(github.event.head_commit.message, '[anomaly-baseline-b1]') && 'B1' || 'A') }}
           BASELINE_ONLY: ${{ (github.event_name == 'push' && !contains(github.event.head_commit.message, '[anomaly-publish-full]')) || inputs.baseline_only }}
-          FULL_PUBLISH: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-publish-full]') }}
+          FULL_PUBLISH: ${{ github.event_name == 'schedule' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-publish-full]')) }}
           FORCE_BASELINE: ${{ inputs.force_baseline }}
           RUNTIME_MINUTES: ${{ (inputs.sources == 'aemet_es' || contains(github.event.head_commit.message, '[anomaly-baseline-es-next]')) && '180' || '90' }}
           YEAR: ${{ steps.dates.outputs.year }}
@@ -298,7 +301,7 @@ jobs:
           gh cache list --key "$NEW_KEY" --ref refs/heads/main --json key,sizeInBytes | jq -e --arg key "$NEW_KEY" 'any(.[]; .key == $key and .sizeInBytes > 0)' >/dev/null
           gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/update-europe-anomaly-map.yml/dispatches" -f ref=main -f 'inputs[sources]=B2.3' -f 'inputs[baseline_only]=true'
       - name: Kartenexport prüfen und bisherige Quellen schützen
-        if: (github.event_name == 'workflow_dispatch' && inputs.baseline_only == false) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-publish-full]'))
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.baseline_only == false) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-publish-full]'))
         shell: bash
         run: |
           set -euo pipefail
@@ -309,6 +312,20 @@ jobs:
           import europe_anomaly_map as emap
           stage = Path(os.environ["RUNNER_TEMP"]) / "europe_anomaly"
           new = emap.validate_output(stage)
+          from datetime import date, datetime, timezone
+          today = datetime.now(timezone.utc).date()
+          print("::group::Aktualität aller Länderquellen")
+          for row in sorted(new.get("sources", []), key=lambda x: x.get("key", "")):
+              stamp = row.get("latest_date")
+              age = (today - date.fromisoformat(stamp)).days if stamp else None
+              status = ("fehlend" if age is None or row.get("status") != "ok" else
+                        "aktuell" if 0 <= age <= 2 else "verspätet" if 3 <= age <= 7 else "stark verspätet/ungültig")
+              line = f"{row.get('label')}: {stamp or 'kein Messtag'} | Alter {age if age is not None else '–'} Tage | {status} | {row.get('stations', 0)} Stationen"
+              print(line)
+              if status != "aktuell":
+                  print("::warning::" + line)
+          print("::endgroup::")
+          print(f"Jüngster Messtag: {new.get('latest_date_any')} | ausreichend vollständiger Messtag: {new.get('default_date')}")
           # A handover must never remove GHCN without replacing it with a working national source.
           from europe_anomaly_stage_c import load_handover
           import europe_anomaly_sources as src
@@ -343,7 +360,7 @@ jobs:
           rm -rf europe_anomaly
           mv "$RUNNER_TEMP/europe_anomaly" europe_anomaly
       - name: Ausschließlich neue Europa-Anomaliedaten veröffentlichen
-        if: (github.event_name == 'workflow_dispatch' && inputs.baseline_only == false) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-publish-full]'))
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.baseline_only == false) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[anomaly-publish-full]'))
         id: publish
         shell: bash
         run: |

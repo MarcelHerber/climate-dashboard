@@ -740,7 +740,9 @@ function select(i, pan) {
 function method() {
   const idx = S.idx, rows = [];
   const add = (k, v) => rows.push("<dt>" + esc(k) + "</dt><dd>" + v + "</dd>");
-  add("Datenstand", esc(dateText(idx.data_through)) + " · letzter vorhandener Messtag " + esc(dateText(idx.latest_date_any)));
+  add("Jüngster ausreichend vollständiger Messtag", esc(dateText(idx.default_date)) + " (mindestens 50 % der maximalen Stationszahl im jeweiligen 14-Tage-Fenster)");
+  add("Jüngster verfügbarer Messtag", esc(dateText(idx.latest_date_any)));
+  add("Aktualisierung", "Alle sechs Stunden; Exportzeit und tatsächliche Messtage werden getrennt ausgewiesen.");
   add("Export erzeugt", esc(idx.generated_at ? new Date(idx.generated_at).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "unbekannt"));
   add("Einheiten", esc(idx.units || ""));
   add("Stationsauswahl", "Aktiv: Station hat in den letzten 12 Monaten vor dem Datenstand mindestens einen Tmax- oder Tmin-Wert (Datum der letzten Messung aus dem Export); Stationen mit Wert am gewählten Tag werden nie ausgeblendet. Alle Stationen: alle Stationen des Exports, auch ohne Wert am gewählten Tag (blass, „kein Wert an diesem Tag“). Nur mit Wert am gewählten Tag: nur Stationen mit Messwert der gewählten Größe. Der Export enthält nur Stationen mit Werten im Exportjahr.");
@@ -756,13 +758,34 @@ function method() {
   $("eaMethod").innerHTML = "<dl>" + rows.join("") + "</dl><h3>Quellen</h3><ul>" + src + "</ul>";
 }
 
+function ageDays(iso, today = new Date()) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const stamp = Date.parse(iso + "T00:00:00Z");
+  return Number.isFinite(stamp) ? Math.floor((Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate())-stamp)/86400000) : null;
+}
+function sourceFreshness(src, today = new Date()) {
+  const age = ageDays(src.latest_date, today);
+  return {age, state: src.status !== "ok" || age === null ? "fehlend" : age < 0 ? "ungültig" : age <= 2 ? "aktuell" : age <= 7 ? "verspätet" : "stark verspätet"};
+}
 function freshness() {
-  const idx = S.idx, today = new Date(), start = new Date(idx.data_through + "T00:00:00Z");
-  const days = Number.isFinite(start.getTime()) ? Math.max(0, Math.floor((Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()) - start.getTime()) / 86400000)) : null;
+  const idx = S.idx, latest = idx.latest_date_any, full = idx.default_date;
   const built = idx.generated_at ? new Date(idx.generated_at).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "unbekannt";
-  const stale = days !== null && days >= 3;
-  $("eaFresh").textContent = "Datenstand " + dateText(idx.data_through) + " · Export " + built + (stale ? " · Hinweis: Datenstand " + days + " Tage zurück." : "");
+  const count = iso => iso ? (idx.day_station_counts || {})[iso.slice(5)] || 0 : 0;
+  const age = ageDays(full), hours = (Date.now()-Date.parse(idx.generated_at))/3600000;
+  const stale = (age !== null && age >= 3) || hours > 12;
+  $("eaFresh").textContent = "Jüngster Messtag: " + dateText(latest) + " (" + num(count(latest)) + " Stationen) · ausreichend vollständiger Tag: " + dateText(full) + " (" + num(count(full)) + " Stationen) · Export: " + built + (hours > 12 ? " · Export älter als 12 Stunden." : "") + (age !== null && age >= 3 ? " · Standardtag " + age + " Tage zurück." : "");
   $("eaFresh").style.color = stale ? "#9a5700" : "";
+  for (const [id,label,iso] of [["eaLatestDate","Neuester Messtag",latest],["eaCompleteDate","Standardtag",full]]) {
+    const button = $(id); if (!button) continue;
+    button.textContent = label + ": " + dateText(iso);
+    button.disabled = !S.dates.includes(iso);
+  }
+  const sources = (idx.sources || []).map(src => ({src,...sourceFreshness(src)}));
+  const order = {"fehlend":0,"ungültig":1,"stark verspätet":2,"verspätet":3,"aktuell":4};
+  sources.sort((a,b)=>order[a.state]-order[b.state] || (b.age ?? -1)-(a.age ?? -1) || a.src.label.localeCompare(b.src.label,"de"));
+  const delayed = sources.filter(x=>x.state!=="aktuell").length;
+  $("eaSourceFreshSummary").textContent = "Aktualität der Länderquellen: " + (sources.length-delayed) + " von " + sources.length + " aktuell" + (delayed ? " · " + delayed + " auffällig" : "");
+  $("eaSourceFreshList").innerHTML = sources.map(({src,age,state})=>"<li><strong>"+esc(src.label)+"</strong> · "+esc(dateText(src.latest_date))+" · "+esc(age===null?"kein Datum":age+" Tage")+" · <span class='badge "+(state==="aktuell"?"ok":"failed")+"'>"+esc(state)+"</span></li>").join("");
 }
 
 /* ------------------------------------------------------------------ Automatische Zusammenfassung */
@@ -1354,6 +1377,13 @@ function bind() {
   $("eaPrev").addEventListener("click", () => S.ready && step(-1));
   $("eaNext").addEventListener("click", () => S.ready && step(1));
   $("eaReload").addEventListener("click", () => start(true));
+  for (const [id, key] of [["eaLatestDate","latest_date_any"],["eaCompleteDate","default_date"]]) {
+    const b = $(id);
+    if (b) b.addEventListener("click", () => {
+      if (!S.ready || !S.dates.includes(S.idx[key])) return;
+      $("eaDate").value = S.idx[key]; $("eaDate").dispatchEvent(new Event("change"));
+    });
+  }
   const slider = $("eaAnimPos");
   slider.addEventListener("input", () => {
     if (!S.ready || !A.days.length) return;

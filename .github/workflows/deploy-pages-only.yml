@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'europa_stationsanomalien.html'
+      - 'europa_stationsanomalien.js'
       - 'weisse_weihnachten.html'
       - 'scripts/build_white_christmas.py'
       - 'scripts/build_white_christmas_forecast.py'
@@ -78,6 +80,8 @@ jobs:
           assert all(m is None or (h is not None and m<=h) for r in rows for h,m in zip(r[7],r[8]))
           print(len(rows),d["last_year"],d["quality"])
           PY
+      - name: Europa-Anomaliemonitor JavaScript prüfen
+        run: node --check europa_stationsanomalien.js
       - name: Produktions-Build ohne Veröffentlichung prüfen
         run: bash scripts/build_pages_site.sh
   deploy:

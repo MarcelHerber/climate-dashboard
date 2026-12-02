@@ -118,6 +118,14 @@
         </div>
       </details>
         <p id="eaFresh" class="ea-note" aria-live="polite">Datenstand wird geprüft …</p>
+        <div class="ea-note" style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">
+          <button type="button" class="ea-action" id="eaLatestDate" disabled>Neuester Messtag</button>
+          <button type="button" class="ea-action" id="eaCompleteDate" disabled>Ausreichend vollständiger Tag</button>
+        </div>
+        <details class="ea-note" id="eaSourceFreshBox"><summary id="eaSourceFreshSummary">Aktualität der Länderquellen</summary>
+          <p>Kalendertage seit letzter Messung (UTC): bis 2 Tage aktuell, 3–7 verspätet, ab 8 stark verspätet. Auch monatlich publizierte Quellen bleiben ausdrücklich sichtbar.</p>
+          <ul id="eaSourceFreshList" style="padding-left:20px;line-height:1.55"></ul>
+        </details>
         <div class="ea-kpis">
           <div class="ea-kpi"><span>Stationen mit Wert</span><strong id="eaKpiStations">–</strong></div>
           <div class="ea-kpi"><span>mit Anomalie</span><strong id="eaKpiAnomaly">–</strong></div>
