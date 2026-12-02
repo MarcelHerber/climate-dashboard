@@ -74,6 +74,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--cache-dir", default=".cache/europe-anomaly")
     p.add_argument("--sources", default="", help="Stufen (A,B1,B2.1,…) oder Quellenschlüssel, kommagetrennt; Standard: A,B1,B2.1,B2.2,B2.3")
     p.add_argument("--workers", type=int, default=6)
+    p.add_argument("--fast-current", action="store_true", help="Warm-cache refresh with isolated parallel sources and recent AEMET window")
+    p.add_argument("--previous-output", default="", help="Reuse unchanged compressed daily exports from this directory")
     p.add_argument("--max-runtime-minutes", type=float, default=150.0, help="Laufzeitbudget je fortsetzbarer Baseline")
     p.add_argument("--force-baseline", default="", help="Quellenschlüssel (kommagetrennt) oder 'all'")
     p.add_argument("--chmi-cache-dir", default="", help="vorhandenen CHMI-Cache (nur lesend) wiederverwenden")
@@ -107,13 +109,13 @@ def main(argv=None) -> int:
     ctx = src.Ctx(
         year=args.year, cache_dir=Path(args.cache_dir), workers=max(1, args.workers), force=force,
         max_runtime_minutes=args.max_runtime_minutes, chmi_cache_dir=Path(args.chmi_cache_dir) if args.chmi_cache_dir else None,
-        baseline_only=args.baseline_only, ghcn_handover=handover,
+        baseline_only=args.baseline_only, ghcn_handover=handover, incremental_current=args.fast_current and not args.baseline_only and not force,
     )
     ctx.cache_dir.mkdir(parents=True, exist_ok=True)
     print("=== EUROPA-ANOMALIE- UND REKORDMONITOR ===")
     print("Auswahl: " + ", ".join(f"{s.key} ({s.stage})" for s in specs))
 
-    results = src.run_sources(ctx, specs)
+    results = src.run_sources_parallel(ctx, specs, jobs=2) if args.fast_current else src.run_sources(ctx, specs)
     chosen = {s.key for s in specs}
     chosen_results = [r for r in results if r.key in chosen]
     ok = [r for r in chosen_results if r.status == "ok"]
@@ -132,7 +134,7 @@ def main(argv=None) -> int:
         return 1
 
     output_dir = Path(args.output)
-    index = emap.write_map(output_dir, results, args.year)
+    index = emap.write_map(output_dir, results, args.year, previous_dir=Path(args.previous_output) if args.previous_output else None)
     emap.validate_output(output_dir)
     import europe_kenntage_history as kenntage
     kenntage.try_export(output_dir, ctx)

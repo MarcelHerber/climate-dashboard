@@ -15,7 +15,7 @@ Required environment variable:
 from __future__ import annotations
 
 import argparse
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -106,11 +106,53 @@ def detect_record_events(
     return events
 
 
+def merge_recent_records(previous, fresh):
+    """Corrections replace older observations, not just more extreme values.
+    Missing observations from a partial response are retained until the full refresh."""
+    merged = {}
+    for sid in previous.keys() | fresh.keys():
+        row = aemet.empty_station_record()
+        for field in ("calendar_tmax", "calendar_tmin"):
+            row[field] = {**previous.get(sid, {}).get(field, {}), **fresh.get(sid, {}).get(field, {})}
+        tx = list(row["calendar_tmax"].values())
+        tn = list(row["calendar_tmin"].values())
+        if not tx and not tn:
+            continue
+        dates = {x[1] for x in tx + tn}
+        row["first_date"], row["last_date"], row["observation_days"] = min(dates), max(dates), len(dates)
+        if tx:
+            row["tmax_abs"] = min(tx, key=lambda x: (-x[0], x[1]))
+            row["tmax_low_abs"] = min(tx, key=lambda x: (x[0], x[1]))
+        if tn:
+            row["tmin_abs"] = min(tn, key=lambda x: (x[0], x[1]))
+            row["tmin_high_abs"] = min(tn, key=lambda x: (-x[0], x[1]))
+        merged[sid] = row
+    return merged
+
+
+def recent_refresh_start(today, year, previous):
+    """Refresh at least the last 14 days; repeat the full year weekly."""
+    jan = date(year, 1, 1)
+    if year != today.year:
+        return jan
+    try:
+        if previous.get("format_version") != CURRENT_FORMAT_VERSION or previous.get("year") != year or not previous.get("records"):
+            return jan
+        last_full = date.fromisoformat(previous["full_refresh_date"])
+        requested = date.fromisoformat(previous["request_date"])
+        if not 0 <= (today-last_full).days < 7 or not 0 <= (today-requested).days <= 7:
+            return jan
+        return max(jan, min(today-timedelta(days=13), requested-timedelta(days=7)))
+    except (TypeError, ValueError, KeyError):
+        return jan
+
+
 def build_current(
     *,
     api_key: str,
     year: int,
     cache_dir: Path,
+    incremental: bool = False,
 ) -> Path:
     today = date.today()
     if year > today.year:
@@ -127,7 +169,16 @@ def build_current(
     }
     current_records: dict[str, dict[str, Any]] = {}
 
-    start = date(year, 1, 1)
+    jan = date(year, 1, 1)
+    previous = {}
+    if incremental and current_path(cache_dir, year).is_file():
+        try:
+            previous = aemet._load_pickle_gz(current_path(cache_dir, year))
+        except Exception as exc:
+            log(f"AEMET current cache not usable: {exc}")
+    start = recent_refresh_start(today, year, previous)
+    if start > jan:
+        inventory.update(previous.get("inventory", {}))
     # Abgeschlossenes Vorjahr (Jahreswechsel im Anomalie-Monitor): bis 31.12. statt bis heute.
     end = today if year == today.year else date(year, 12, 31)
     total_windows = sum(1 for _ in aemet.windows(start, end))
@@ -184,6 +235,9 @@ def build_current(
     if not current_records or rows_total <= 0:
         raise RuntimeError("AEMET current enthält keine Temperaturdaten.")
 
+    if start > jan:
+        current_records = merge_recent_records(previous["records"], current_records)
+        log(f"AEMET incremental merge: {len(current_records)} station records; full reconciliation weekly.")
     events = detect_record_events(historical, current_records)
 
     latest_by_station = {
@@ -227,6 +281,8 @@ def build_current(
         "data_windows": data_windows,
         "empty_windows": empty_windows,
         "request_date": today.isoformat(),
+        "full_refresh_date": today.isoformat() if start == jan else previous["full_refresh_date"],
+        "refresh_start": start.isoformat(),
     }
 
     out = current_path(cache_dir, year)
@@ -284,6 +340,16 @@ def self_test() -> None:
     assert len(events) == 2
     assert {x["kind"] for x in events} == {"TMAX", "TMIN"}
     assert all(x["station_id"] == "X" for x in events)
+    old = {"X":{"calendar_tmax":{"07-01":[40.0,"2026-07-01"],"07-02":[39.0,"2026-07-02"]},"calendar_tmin":{}}}
+    fresh = {"X":{"calendar_tmax":{"07-01":[38.0,"2026-07-01"]},"calendar_tmin":{}}}
+    combined = merge_recent_records(old, fresh)["X"]
+    assert combined["calendar_tmax"]["07-01"][0] == 38.0
+    assert combined["tmax_abs"] == [39.0,"2026-07-02"]
+    assert combined["observation_days"] == 2
+    prev = {"format_version":CURRENT_FORMAT_VERSION,"year":2026,"records":old,"full_refresh_date":"2026-11-29","request_date":"2026-12-01"}
+    assert recent_refresh_start(date(2026,12,2),2026,prev) == date(2026,11,19)
+    assert recent_refresh_start(date(2026,12,6),2026,prev) == date(2026,1,1)
+    assert recent_refresh_start(date(2027,1,1),2026,prev) == date(2026,1,1)
     print("AEMET Spain current self-test OK")
 
 
