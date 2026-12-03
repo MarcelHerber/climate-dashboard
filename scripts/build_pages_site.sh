@@ -1473,11 +1473,13 @@ PY
 fi
 
 # Independent provisional SYNOP stream. Never copy databases, caches or synthetic data.
-for file in synop_stationsanomalien.html synop_stationsanomalien.js; do
+for file in synop_stationsanomalien.html synop_stationsanomalien.js synop_europe_overlay.js; do
   test -s "$file" || { echo "FEHLER: $file fehlt"; exit 1; }
   cp "$file" _site/
 done
 node --check _site/synop_stationsanomalien.js
+node --check _site/synop_europe_overlay.js
+node tests/test_synop_europe_overlay.cjs
 if [[ -s synop_preliminary/index.json ]]; then
   python - <<'PY'
 import json, re
