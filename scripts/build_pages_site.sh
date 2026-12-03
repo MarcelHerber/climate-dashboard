@@ -1488,6 +1488,15 @@ assert p.get("records") and all(re.fullmatch(r"\d{5}", r["wmo"]) for r in p["rec
 PY
   mkdir -p _site/synop_preliminary
   cp synop_preliminary/index.json _site/synop_preliminary/
+  cmp -s synop_preliminary/index.json _site/synop_preliminary/index.json || { echo "FEHLER: SYNOP-Export fehlt oder wurde verändert."; exit 1; }
+  python - <<'PY'
+import json
+from pathlib import Path
+p = json.loads(Path("_site/synop_preliminary/index.json").read_text())
+print(f"SYNOP im Pages-Artefakt: {p['stations']} Stationen, {len(p['records'])} Werte, Messtag {p['latest_date']}, Export {p['generated_at']}")
+PY
+else
+  echo "SYNOP: noch kein Datenexport im ausgecheckten Commit vorhanden."
 fi
 python - <<'PY'
 from pathlib import Path

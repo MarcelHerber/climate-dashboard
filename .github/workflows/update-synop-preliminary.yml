@@ -117,6 +117,7 @@ jobs:
         run: |
           gh cache list --limit 100 --key synop-preliminary-history-v1- --json id,key,createdAt | jq -r 'map(select(.key|startswith("synop-preliminary-history-v1-")))|sort_by(.createdAt)|reverse|.[2:]|.[].id' | while read -r id; do gh cache delete "$id" || true; done
       - name: Publish only SYNOP JSON without force push
+        id: publish
         if: steps.export.outcome == 'success'
         run: |
           set -euo pipefail
@@ -142,7 +143,17 @@ jobs:
             git add -- synop_preliminary/index.json
             git diff --cached --quiet && exit 0
             git commit -m 'Update preliminary SYNOP station anomalies'
-            if git push origin HEAD:main; then exit 0; fi
+            if git push origin HEAD:main; then
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             sleep 5
           done
           exit 1
+      # GITHUB_TOKEN pushes do not start a push-triggered Pages workflow.
+      # Dispatch only for a newly committed data export, not every ingest.
+      - name: Request Pages deployment for the new SYNOP export
+        if: steps.publish.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-pages-only.yml --ref main
