@@ -9,8 +9,11 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from build_mosmix_chunks import climate_day_indices, climate_day_extrema
 from pathlib import Path
+try:
+    from scripts.build_mosmix_chunks import climate_day_indices, climate_day_extrema
+except ModuleNotFoundError:
+    from build_mosmix_chunks import climate_day_indices, climate_day_extrema
 
 CORE_MODES=("hourly","tmax","tmin","sun")
 WEATHER_PROB=("fog1","fog6","lowVis","snowProb","thunder1","thunder6","conv1")
