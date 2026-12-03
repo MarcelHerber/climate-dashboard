@@ -1,0 +1,70 @@
+name: Probe ECCC Canada daily data (Prüfabruf)
+
+# Probeabruf Kanada (Environment and Climate Change Canada, api.weather.gc.ca, OGC API): Wie viele Stationen liefern
+# aktuelle tägliche Tmax/Tmin, für welche Klimareferenzen reicht die Historie, wie oft sind Werte markiert, und wie
+# heißen die Felder von climate-daily wirklich? Entscheidungsgrundlage für einen Kanada-Adapter. Nur lesen: kein Cache,
+# kein Commit, keine Veröffentlichung, nichts in europe_anomaly/. Bericht als Artefakt und Zusammenfassung.
+# Quellenangabe laut ECCC-Lizenz: "Data Source: Environment and Climate Change Canada".
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/probe-eccc-canada.yml'
+      - 'scripts/probe_eccc_canada.py'
+      - 'scripts/test_probe_eccc_canada.py'
+  workflow_dispatch:
+    inputs:
+      provinces:
+        description: "Nur diese Provinzen, kommagetrennt (z. B. ON,QC; leer = alle)"
+        required: false
+        default: ""
+        type: string
+      limit:
+        description: "Nur die ersten N Stationen (0 = alle; für einen ersten Kurzlauf z. B. 40)"
+        required: false
+        default: "40"
+        type: string
+      fresh_days:
+        description: "Aktuell = letzter vollständiger Tag höchstens so viele Tage alt"
+        required: false
+        default: "7"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe-eccc-canada
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.event_name == 'workflow_dispatch' || (contains(github.event.head_commit.message, '[canada-probe]') || contains(github.event.head_commit.message, '[canada-probe-full]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Selbsttest und Tests gegen Scheinserver
+        run: |
+          python scripts/probe_eccc_canada.py --self-test
+          python scripts/test_probe_eccc_canada.py
+      - name: Probeabruf
+        timeout-minutes: 100
+        shell: bash
+        env:
+          PROVINCES: ${{ inputs.provinces || '' }}
+          LIMIT: ${{ inputs.limit || (contains(github.event.head_commit.message, '[canada-probe-full]') && '0' || '40') }}
+          FRESH_DAYS: ${{ inputs.fresh_days || '7' }}
+        run: |
+          set -euo pipefail
+          python scripts/probe_eccc_canada.py --provinces "$PROVINCES" --limit "$LIMIT" --fresh-days "$FRESH_DAYS" --workers 4 --report "$RUNNER_TEMP/canada_probe.json"
+      - name: Bericht sichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eccc-canada-probe
+          path: ${{ runner.temp }}/canada_probe.json
+          if-no-files-found: warn
