@@ -1,0 +1,148 @@
+name: SYNOP preliminary station anomalies
+on:
+  pull_request:
+    paths:
+      - 'vendor/synop-anomalies/**'
+      - 'scripts/update_synop_preliminary.py'
+      - 'tests/test_synop_preliminary.py'
+      - 'synop_stationsanomalien.*'
+      - '.github/workflows/update-synop-preliminary.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'vendor/synop-anomalies/**'
+      - 'scripts/update_synop_preliminary.py'
+      - '.github/workflows/update-synop-preliminary.yml'
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: synop-preliminary-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install './vendor/synop-anomalies[test]'
+      - run: python -m pytest -q vendor/synop-anomalies/tests tests/test_synop_preliminary.py
+      - run: node --check synop_stationsanomalien.js
+      - name: Real DWD and NOAA smoke test (read-only)
+        run: python scripts/update_synop_preliminary.py smoke --cache "$RUNNER_TEMP/synop-smoke"
+  update:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install './vendor/synop-anomalies[test]'
+      - run: python -m pytest -q vendor/synop-anomalies/tests tests/test_synop_preliminary.py
+      - uses: actions/cache/restore@v5
+        with:
+          path: .cache/synop-preliminary/synop.sqlite
+          key: synop-preliminary-db-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: synop-preliminary-db-v1-
+      - name: Ingest DWD SYNOP
+        id: ingest
+        run: python scripts/update_synop_preliminary.py ingest
+      - uses: actions/cache/save@v5
+        id: save_db
+        if: always() && hashFiles('.cache/synop-preliminary/synop.sqlite') != ''
+        with:
+          path: .cache/synop-preliminary/synop.sqlite
+          key: synop-preliminary-db-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Keep only two SYNOP database snapshots
+        if: always() && steps.save_db.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --limit 100 --key synop-preliminary-db-v1- --json id,key,createdAt | jq -r 'map(select(.key|startswith("synop-preliminary-db-v1-")))|sort_by(.createdAt)|reverse|.[2:]|.[].id' | while read -r id; do gh cache delete "$id" || true; done
+      - name: Check whether hourly export is due
+        id: due
+        if: success()
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          p=Path('synop_preliminary/index.json')
+          due=True
+          if p.exists():
+              try: due=(datetime.now(timezone.utc)-datetime.fromisoformat(json.loads(p.read_text())['generated_at'])).total_seconds()>=3300
+              except (ValueError, KeyError): pass
+          print('due='+str(due).lower())
+          PY
+      - uses: actions/cache/restore@v5
+        if: steps.due.outputs.due == 'true'
+        with:
+          path: |
+            .cache/synop-preliminary/history-v1
+            .cache/synop-preliminary/ghcnd
+          key: synop-preliminary-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: synop-preliminary-history-v1-
+      - name: Export provisional station values
+        if: steps.due.outputs.due == 'true'
+        id: export
+        run: python scripts/update_synop_preliminary.py export --budget 40
+      - uses: actions/cache/save@v5
+        id: save_history
+        if: always() && steps.due.outputs.due == 'true' && hashFiles('.cache/synop-preliminary/history-v1/*.csv.gz') != ''
+        with:
+          path: |
+            .cache/synop-preliminary/history-v1
+            .cache/synop-preliminary/ghcnd
+          key: synop-preliminary-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Keep only two SYNOP history snapshots
+        if: always() && steps.save_history.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --limit 100 --key synop-preliminary-history-v1- --json id,key,createdAt | jq -r 'map(select(.key|startswith("synop-preliminary-history-v1-")))|sort_by(.createdAt)|reverse|.[2:]|.[].id' | while read -r id; do gh cache delete "$id" || true; done
+      - name: Publish only SYNOP JSON without force push
+        if: steps.export.outcome == 'success'
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp)
+          cp synop_preliminary/index.json "$tmp"
+          git restore --staged --worktree -- synop_preliminary/index.json 2>/dev/null || true
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4; do
+            git fetch origin main
+            git reset --hard origin/main
+            mkdir -p synop_preliminary
+            if [[ -s synop_preliminary/index.json ]]; then
+              python - "$tmp" <<'PY'
+          import json, sys
+          from pathlib import Path
+          old=json.loads(Path('synop_preliminary/index.json').read_text())
+          new=json.loads(Path(sys.argv[1]).read_text())
+          assert new['latest_date'] >= old['latest_date'] and new['generated_at'] >= old['generated_at'], 'Newer export already exists'
+          PY
+            fi
+            cp "$tmp" synop_preliminary/index.json
+            git add -- synop_preliminary/index.json
+            git diff --cached --quiet && exit 0
+            git commit -m 'Update preliminary SYNOP station anomalies'
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1

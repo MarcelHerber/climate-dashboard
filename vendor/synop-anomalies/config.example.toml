@@ -1,0 +1,11 @@
+[synop_anomalies]
+data_dir = "./data"
+baseline_start_year = 1991
+baseline_end_year = 2020
+baseline_window_days = 7
+baseline_min_years = 20
+allow_derived_extremes = true
+daily_min_synoptic_obs = 6
+daily_min_span_hours = 15.0
+lookback_days = 3
+z_threshold = 2.0

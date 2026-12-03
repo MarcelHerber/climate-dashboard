@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Independent preliminary SYNOP stream. Never writes official anomaly/record/threshold data."""
+from __future__ import annotations
+import argparse
+import json
+import logging
+import math
+import re
+import time
+from dataclasses import asdict
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from synop_anomalies import Config, Monitor, attribution_block, parse_ghcnd_station_csv
+from synop_anomalies.anomaly import classify_intensity, percentile_rank
+from synop_anomalies.baseline import day_of_year_366
+from synop_anomalies.dwd import list_files
+from synop_anomalies.tac import parse_bulletins
+from synop_anomalies.http import NotFound
+
+REFERENCES = [(1951, 1980), (1961, 1990), (1971, 2000), (1981, 2010), (1991, 2020)]
+METHOD = 'Vorläufig: SYNOP-Meldungen nach angenäherter lokaler Sonnenzeit; gemeldete Tx/Tn und aus Terminwerten abgeleitete Extreme getrennt. Keine amtlichen Tageswerte, Rekorde oder Kenntage.'
+
+
+def reference_stats(values, years, doys, day, value, first, last):
+    distance = np.abs(doys - day)
+    mask = (years >= first) & (years <= last) & (np.minimum(distance, 366-distance) <= 7) & np.isfinite(values)
+    sample = values[mask]
+    n = int(np.unique(years[mask]).size)
+    result = {'years': n, 'mean': None, 'anomaly': None, 'z': None, 'percentile': None, 'intensity': None}
+    if n < math.ceil((last-first+1)*0.8) or len(sample) < 2:
+        return result
+    mean = float(sample.mean())
+    std = float(sample.std(ddof=1))
+    p, _ = percentile_rank(value, np.percentile(sample, np.arange(1,100)))
+    result.update(mean=round(mean, 2), anomaly=round(value-mean, 2), percentile=round(float(p), 2))
+    if std > 0:
+        z = (value-mean)/std
+        result.update(z=round(z, 3), intensity=classify_intensity(z))
+    return result
+
+
+def station_history(monitor, gid, allow_download):
+    if not re.fullmatch(r'[A-Z0-9]{11}', gid):
+        return None, False
+    folder = monitor.config.data_dir / 'history-v1'
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / (gid+'.csv.gz')
+    if path.exists():
+        return pd.read_csv(path, parse_dates=['date']), False
+    marker = path.with_suffix('.missing')
+    if marker.exists() and time.time()-marker.stat().st_mtime < 7*86400:
+        return None, False
+    if not allow_download:
+        return None, False
+    try:
+        raw = monitor.client.get(monitor.config.ghcnd_base_url.rstrip('/')+'/by_station/'+gid+'.csv.gz')
+    except NotFound:
+        marker.touch()
+        return None, True
+    obs = parse_ghcnd_station_csv(raw)
+    obs = obs[obs.date.dt.year.between(1951,2020)].drop_duplicates(['date','element'], keep=False)
+    obs = obs[obs.value.between(-90,60)]
+    tmp = path.with_suffix('.tmp.gz')
+    obs.to_csv(tmp,index=False,compression='gzip')
+    tmp.replace(path)
+    return obs, True
+
+
+def smoke(monitor):
+    files = list_files(monitor.client, monitor.config.dwd_synop_url)
+    if not files:
+        raise RuntimeError('No DWD SYNOP text files listed')
+    total = failed = with_temp = 0
+    for name, stamp in files[-24:]:
+        parsed = parse_bulletins(monitor.client.get(monitor.config.dwd_synop_url+name).decode('latin-1'),stamp)
+        total += len(parsed.reports)
+        failed += parsed.failed
+        with_temp += sum(r.temp is not None or r.tmax is not None or r.tmin is not None for r in parsed.reports)
+    print(f'LIVE DWD: listed={len(files)} decoded={total} failed={failed} with_temperature={with_temp}')
+    if with_temp < 30 or failed > total*0.1:
+        raise RuntimeError('DWD decoding smoke test failed')
+    obs, _ = station_history(monitor,'USW00094728',True)
+    if obs is None or obs.empty or obs.date.dt.year.nunique() < 24:
+        raise RuntimeError('NOAA station history failed')
+    print(f'LIVE NOAA: {len(obs)} valid historical rows; {obs.date.dt.year.nunique()} years')
+    print(f'LIVE metadata: {len(monitor.stations.by_id)} GHCN stations')
+    if len(monitor.stations.by_id) < 1000:
+        raise RuntimeError('NOAA station metadata incomplete')
+
+
+def ingest(monitor):
+    result = monitor.ingest()
+    print(json.dumps(asdict(result),default=str))
+    if not result.files_listed or (result.files_processed and result.reports_stored == 0) or (result.failed > max(10,result.reports_stored*0.1)):
+        raise RuntimeError('DWD ingest quality gate failed')
+    if result.errors:
+        raise RuntimeError('Some DWD files could not be downloaded; retry next run')
+    if result.gap_warning:
+        logging.warning(result.gap_warning)
+    return result
+
+
+def export(monitor, out, budget, now=None):
+    now = now or datetime.now(timezone.utc)
+    end = now.date()-timedelta(days=1)
+    daily = monitor.daily(end-timedelta(days=2),end,now=now)
+    rows = []
+    missing = 0
+    attempts = 0
+    deadline = time.monotonic()+360
+    for wmo, group in daily.groupby('station',sort=True):
+        info = monitor.stations.get(wmo)
+        if not info.ghcnd_id or info.lat is None or info.lon is None or not (-90 <= info.lat <= 90 and -180 <= info.lon <= 180):
+            missing += 1
+            continue
+        candidates = monitor.stations.candidates.get(wmo,[])
+        if any(abs(s.lat-info.lat)>0.25 or abs(s.lon-info.lon)>0.25 for s in candidates):
+            missing += 1
+            continue
+        hist = None
+        try:
+            hist, used = station_history(monitor,info.ghcnd_id,attempts<budget and time.monotonic()<deadline)
+            attempts += int(used)
+        except Exception as exc:
+            attempts += 1
+            logging.warning('History %s: %s',info.ghcnd_id,exc)
+        if hist is None or hist.empty:
+            missing += 1
+        arrays = {}
+        if hist is not None and not hist.empty:
+            for element in ('TMAX','TMIN'):
+                h = hist[hist.element==element]
+                arrays[element] = (h.value.to_numpy(float),h.date.dt.year.to_numpy(),day_of_year_366(h.date))
+        for d in group.itertuples(index=False):
+            if d.qc_flag is not None or d.n_obs<4:
+                continue
+            for param in ('tmax','tmin'):
+                value=getattr(d,param)
+                source=getattr(d,param+'_source')
+                if pd.isna(value) or source not in ('reported','derived'):
+                    continue
+                refs={}
+                if param.upper() in arrays:
+                    doy=int(day_of_year_366([d.date])[0])
+                    for first,last in REFERENCES:
+                        refs[f'{first}-{last}']=reference_stats(*arrays[param.upper()],doy,float(value),first,last)
+                rows.append(dict(wmo=wmo,ghcnd_id=info.ghcnd_id,name=info.name,lat=info.lat,lon=info.lon,date=d.date.isoformat(),element=param,value=round(float(value),1),source=source,n_obs=int(d.n_obs),references=refs))
+    if not rows:
+        raise RuntimeError('No usable preliminary station values; preserve existing export')
+    latest=max(r['date'] for r in rows)
+    last_file=monitor.store.last_file_time()
+    if last_file is None or now-last_file>timedelta(hours=3):
+        raise RuntimeError('DWD ingest stale; preserve previous export')
+    if (now.date()-date.fromisoformat(latest)).days>2:
+        raise RuntimeError('Preliminary export stale; preserve previous data')
+    payload={'version':1,'provisional':True,'generated_at':now.isoformat(),'latest_date':latest,'last_file_utc':last_file.isoformat(),'stations':len({r['wmo'] for r in rows}),'missing_baseline_or_mapping':missing,'baseline_download_attempts':attempts,'method':METHOD,'references':[f'{a}-{b}' for a,b in REFERENCES],'attribution':attribution_block(),'records':rows}
+    out.parent.mkdir(parents=True,exist_ok=True)
+    if out.exists():
+        previous=json.loads(out.read_text())
+        if latest<previous['latest_date']:
+            raise RuntimeError('Date regression; preserve previous export')
+    tmp=out.with_suffix('.tmp')
+    tmp.write_text(json.dumps(payload,ensure_ascii=False,allow_nan=False,separators=(',',':')),encoding='utf-8')
+    tmp.replace(out)
+    print(f"Preliminary export: {payload['stations']} stations, {len(rows)} rows, {latest}, {missing} missing baseline/mapping; {attempts} downloads")
+
+
+def main():
+    p=argparse.ArgumentParser(description=METHOD)
+    p.add_argument('mode',choices=('smoke','ingest','export'))
+    p.add_argument('--cache',type=Path,default=Path('.cache/synop-preliminary'))
+    p.add_argument('--out',type=Path,default=Path('synop_preliminary/index.json'))
+    p.add_argument('--budget',type=int,default=40)
+    a=p.parse_args()
+    if a.budget<0 or a.budget>100:
+        p.error('budget 0..100')
+    logging.basicConfig(level=logging.INFO)
+    m=Monitor(Config(data_dir=a.cache,baseline_min_years=24,lookback_days=3,keep_reports_days=7,http_timeout_s=20,http_retries=1))
+    try:
+        if a.mode=='smoke': smoke(m)
+        elif a.mode=='ingest': ingest(m)
+        else: export(m,a.out,a.budget)
+    finally: m.close()
+
+if __name__=='__main__': main()
