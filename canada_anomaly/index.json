@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "ready": true,
+  "source": "eccc_ca",
+  "generated_at": "2026-12-03T13:14:43.474212+00:00",
+  "latest_date": "2026-12-02",
+  "dates": [
+    "2026-11-19",
+    "2026-11-20",
+    "2026-11-21",
+    "2026-11-22",
+    "2026-11-23",
+    "2026-11-24",
+    "2026-11-25",
+    "2026-11-26",
+    "2026-11-27",
+    "2026-11-28",
+    "2026-11-29",
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02"
+  ],
+  "day_counts": {
+    "2026-11-19": {
+      "stations": 909,
+      "tmax": 907,
+      "tmin": 909,
+      "tmax_anomaly_1991_2020": 302
+    },
+    "2026-11-20": {
+      "stations": 906,
+      "tmax": 902,
+      "tmin": 904,
+      "tmax_anomaly_1991_2020": 296
+    },
+    "2026-11-21": {
+      "stations": 913,
+      "tmax": 912,
+      "tmin": 912,
+      "tmax_anomaly_1991_2020": 294
+    },
+    "2026-11-22": {
+      "stations": 910,
+      "tmax": 910,
+      "tmin": 903,
+      "tmax_anomaly_1991_2020": 302
+    },
+    "2026-11-23": {
+      "stations": 916,
+      "tmax": 915,
+      "tmin": 915,
+      "tmax_anomaly_1991_2020": 299
+    },
+    "2026-11-24": {
+      "stations": 925,
+      "tmax": 922,
+      "tmin": 925,
+      "tmax_anomaly_1991_2020": 308
+    },
+    "2026-11-25": {
+      "stations": 919,
+      "tmax": 918,
+      "tmin": 919,
+      "tmax_anomaly_1991_2020": 310
+    },
+    "2026-11-26": {
+      "stations": 918,
+      "tmax": 917,
+      "tmin": 917,
+      "tmax_anomaly_1991_2020": 310
+    },
+    "2026-11-27": {
+      "stations": 920,
+      "tmax": 913,
+      "tmin": 920,
+      "tmax_anomaly_1991_2020": 302
+    },
+    "2026-11-28": {
+      "stations": 915,
+      "tmax": 914,
+      "tmin": 914,
+      "tmax_anomaly_1991_2020": 304
+    },
+    "2026-11-29": {
+      "stations": 911,
+      "tmax": 910,
+      "tmin": 906,
+      "tmax_anomaly_1991_2020": 298
+    },
+    "2026-11-30": {
+      "stations": 911,
+      "tmax": 906,
+      "tmin": 911,
+      "tmax_anomaly_1991_2020": 297
+    },
+    "2026-12-01": {
+      "stations": 888,
+      "tmax": 886,
+      "tmin": 887,
+      "tmax_anomaly_1991_2020": 278
+    },
+    "2026-12-02": {
+      "stations": 782,
+      "tmax": 773,
+      "tmin": 782,
+      "tmax_anomaly_1991_2020": 183
+    }
+  },
+  "stations": 961,
+  "candidates": 1025,
+  "errors": 0,
+  "references": [
+    "1951-1980",
+    "1961-1990",
+    "1971-2000",
+    "1981-2010",
+    "1991-2020"
+  ],
+  "method": "ECCC LOCAL_DATE; separate Tmax/Tmin QC, only unflagged observed values; 24/30 years in ±7-day window, same method as SYNOP. No station concatenation.",
+  "attribution": "Data Source: Environment and Climate Change Canada. Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. Based on Environment and Climate Change Canada data.",
+  "day_definition": "Tagesdefinition ECCC: 24-Stunden-Stationen seit 01.07.1961 klimatologischer Tag bis 06:00 UTC des Folgetags, Stationen mit einer Beobachtung pro Tag Kalendertag; Tageswerte automatischer Stationen seit 14.05.2018 von ECCC aus Stundenwerten abgeleitet."
+}
