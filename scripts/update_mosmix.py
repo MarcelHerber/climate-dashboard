@@ -278,6 +278,9 @@ def parse_kmz(path: Path, source_url: str, detail_dir: Path) -> dict:
                 stations.append({
                     **station_meta, "values": ttt,
                     "tx12": tx12, "tn12": tn12,
+                    # Preserve every supplied 12-hour extreme for climate-day ranges.
+                    "tx_all12": {str(i): v for i, v in enumerate(tx) if v is not None},
+                    "tn_all12": {str(i): v for i, v in enumerate(tn) if v is not None},
                     "sun1": sun1, "map_extra": map_extra,
                 })
                 detail = {

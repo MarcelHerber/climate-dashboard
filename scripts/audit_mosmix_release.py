@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from build_mosmix_chunks import climate_day_indices, climate_day_extrema
 from pathlib import Path
 
 CORE_MODES=("hourly","tmax","tmin","sun")
@@ -16,7 +17,7 @@ WEATHER_PROB=("fog1","fog6","lowVis","snowProb","thunder1","thunder6","conv1")
 CLOUD=("cloudN","cloudNeff","cloudNl","cloudNm","cloudNh")
 RAINS=("rain1","rain3","rain6","rain12","rain24","rainDay","snow1","snow3")
 GUSTS=("gust1","gust3","gust12","gustDay")
-ALL=set(CORE_MODES+WEATHER_PROB+CLOUD+RAINS+GUSTS+("visibility","weatherCode"))
+ALL=set(CORE_MODES+WEATHER_PROB+CLOUD+RAINS+GUSTS+("visibility","weatherCode","climateRange"))
 ORIGINAL_SOURCE={"rain1":"RR1c","rain3":"RR3c","rain6":"RR6c",
                  "rain12":"RRhc","rain24":"RRdc",
                  "gust1":"FX1","gust3":"FX3","gust12":"FXh",
@@ -44,6 +45,7 @@ def audit(directory, original):
     assert len(manifest["modes"]["tmin"])>=2
     assert len(manifest["modes"]["sun"])>=2
     counts={}
+    climate_indices=dict(climate_day_indices(original["timesteps"],original["issue_time"]))
     for mode,frames in manifest["modes"].items():
         assert mode in ALL,(mode,"unknown mode")
         assert frames
@@ -66,6 +68,13 @@ def audit(directory, original):
                 arr=values[frame["slot"]]
                 assert len(arr)==n,(mode,path,len(arr),n)
                 valid=0
+                if mode=="climateRange":
+                    details=chunk["extrema"][frame["slot"]]
+                    assert len(details)==n
+                    for i,(val,detail) in enumerate(zip(arr,details)):
+                        expected=climate_day_extrema(original["stations"][i],climate_indices[frame["key"]])
+                        assert detail==(list(expected) if expected else None),(mode,frame["key"],i)
+                        assert val==(round(expected[1]-expected[0],1) if expected else None),(mode,frame["key"],i)
                 for val in arr:
                     if val is None:continue
                     assert isinstance(val,(float,int)) and not isinstance(val,bool)
@@ -76,7 +85,7 @@ def audit(directory, original):
                         assert 0<=val<=99 and val==int(val)
                     elif mode=="visibility":
                         assert 0<=val<=100
-                    elif mode in RAINS+GUSTS+("sun",):
+                    elif mode in RAINS+GUSTS+("sun","climateRange"):
                         assert val>=0,(mode,val)
                     valid+=1
                 assert valid>=100,(mode,path,"too few values",valid)

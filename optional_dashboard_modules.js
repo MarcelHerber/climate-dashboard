@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   const scripts = {
-    mosmix: "mosmix.js?v=20261129-regional-extrema",
+    mosmix: "mosmix.js?v=20261203-climate-range",
     thresholds: "station_thresholds.js?v=20261103-white-export-v2",
     frequency: "monthly_frequency.js?v=20261113-phase2-exports-v1"
   };
