@@ -8,9 +8,9 @@ on:
       - ".github/workflows/update-regional-monthly.yml"
       - "scripts/update_monthly.py"
   schedule:
-    # Daily check; another check during the first 8 days after a month ends.
-    - cron: "20 7 * * *"
-    - cron: "20 15 1-8 * *"
+    # UTC: every three hours on the 2nd and 3rd; daily otherwise.
+    - cron: "20 */3 2-3 * *"
+    - cron: "20 7 1,4-31 * *"
 
 permissions:
   contents: write
