@@ -113,6 +113,45 @@ def sun_day_value(station,indices):
     return round(minutes/60,1)
 
 
+def climate_day_indices(steps, issue_time):
+    """Fixed UTC day: 01:00–01:00 MEZ, 10 min later than requested climate day."""
+    utc = timezone.utc
+    index = {datetime.fromisoformat(s.replace("Z","+00:00")).astimezone(utc): i
+             for i, s in enumerate(steps)}
+    issue = datetime.fromisoformat(issue_time.replace("Z","+00:00")).astimezone(utc)
+    for start in sorted(index):
+        if start.hour or start.minute or start.second or start.microsecond or start < issue:
+            continue
+        indices = [index.get(start+timedelta(hours=h)) for h in range(25)]
+        if indices[12] is not None and indices[24] is not None:
+            yield start.date().isoformat(), indices
+
+
+def climate_day_extrema(station, indices):
+    """Prefer complete original TX/TN windows; otherwise TX/TN 06–18 + edge TTT.
+
+    Never use a 12 h window crossing the selected UTC day. Return no value
+    without all required inputs. Old archives lack tn_all12/tx_all12 and
+    cannot produce this mode until the original DWD run is imported again.
+    """
+    def ext(field, h):
+        i = indices[h]
+        return finite(station.get(field, {}).get(str(i))) if i is not None else None
+    def ttt(h):
+        i=indices[h]
+        series=station.get("values",[])
+        return finite(series[i]) if i is not None and i<len(series) else None
+    tx = [ext("tx_all12", h) for h in (12,24)]
+    tn = [ext("tn_all12", h) for h in (12,24)]
+    if all(v is not None for v in tx+tn) and all(hi>=lo for hi,lo in zip(tx,tn)):
+        return min(tn), max(tx), "TX/TN"
+    hi,lo=ext("tx_all12",18),ext("tn_all12",18)
+    edge=[ttt(h) for h in (*range(0,7),*range(18,25))]
+    if hi is None or lo is None or hi<lo or any(v is None for v in edge):
+        return None
+    return min(lo,*edge),max(hi,*edge),"TX/TN+TTT"
+
+
 def save_json(path,data):
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":"),allow_nan=False),encoding="utf-8")
@@ -132,11 +171,11 @@ def build(source,out):
     metadata["stations"]=[{key:row.get(key) for key in ("id","name","lat","lon","elev_m","key")}
                            for row in stations]
     metadata["modes"]={}
-    metadata["units"]={"hourly":"°C","tmax":"°C","tmin":"°C","sun":"h","rainDay":"mm","gustDay":"km/h"}
+    metadata["units"]={"hourly":"°C","tmax":"°C","tmin":"°C","climateRange":"K","sun":"h","rainDay":"mm","gustDay":"km/h"}
     metadata["units"].update({mode:spec[2] for mode,spec in MODES.items()})
     timestamps=[datetime.fromisoformat(x.replace("Z","+00:00")) for x in steps]
 
-    def write_mode(mode,entries):
+    def write_mode(mode,entries,extra_by_key=None):
         by_day=defaultdict(list)
         for key,valid,label,values in entries:
             valid_count=sum(v is not None for v in values)
@@ -147,8 +186,10 @@ def build(source,out):
         frames=[]
         for day,rows in sorted(by_day.items()):
             relative=f"maps/{mode}/{day}.json"
-            save_json(out/relative,{"issue_time":data["issue_time"],"mode":mode,
-                                    "values":[r[3] for r in rows]})
+            chunk={"issue_time":data["issue_time"],"mode":mode,"values":[r[3] for r in rows]}
+            if extra_by_key is not None:
+                chunk["extrema"]=[extra_by_key[r[0]] for r in rows]
+            save_json(out/relative,chunk)
             for pos,row in enumerate(rows):
                 key,valid,label,_=row
                 frames.append({"key":key,"valid":valid,"label":label,"path":relative,"slot":pos})
@@ -167,6 +208,14 @@ def build(source,out):
             entries.append((iso,iso,label,values))
         write_mode(mode,entries)
 
+    climate_entries=[]
+    climate_details={}
+    for day,indices in climate_day_indices(steps,data["issue_time"]):
+        extrema=[climate_day_extrema(st,indices) for st in stations]
+        climate_details[day]=extrema
+        climate_entries.append((day,day,day+" · 00–24 UTC (Klimatag ≈)",
+                                [round(e[1]-e[0],1) if e else None for e in extrema]))
+    write_mode("climateRange",climate_entries,climate_details)
     sun_entries=[]
     rain_day_entries=[]
     gust_day_entries=[]

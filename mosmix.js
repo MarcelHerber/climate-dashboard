@@ -199,7 +199,7 @@
       '<div class="mosmix-card">',
       '<div class="mosmix-topline"><div class="mosmix-status" id="mosmixRunInfo">MOSMIX-L wird geladen …</div><div class="mosmix-topline-actions"><div class="mosmix-status" id="mosmixValidInfo"></div><div class="mosmix-status" id="mosmixQualityStatus"></div><button class="mosmix-button" id="mosmixReload" type="button" title="Aktuellsten DWD MOSMIX-L Lauf vom Datenserver laden">Neuen Lauf laden ↻</button></div></div>',
       '<div class="mosmix-controls">',
-      '<div class="mosmix-mode-group"><button class="mosmix-mode-button active" data-mosmix-mode="hourly" type="button">Stündlich</button><button class="mosmix-mode-button" data-mosmix-mode="tmax" type="button" title="MOSMIX TX: Maximum der letzten 12 Stunden bis 18 UTC">Tmax (12 h)</button><button class="mosmix-mode-button" data-mosmix-mode="tmin" type="button" title="MOSMIX TN: Minimum der letzten 12 Stunden bis 06 UTC">Tmin (12 h)</button><button class="mosmix-mode-button" data-mosmix-mode="sun" type="button" title="SunD1-Summe pro vollständigem Kalendertag (Ortszeit Deutschland)">Sonne (Tag)</button><button class="mosmix-mode-button" data-mosmix-mode="rain" type="button">Niederschlag</button><button class="mosmix-mode-button" data-mosmix-mode="gust" type="button">Böen</button><button class="mosmix-mode-button" data-mosmix-mode="cloud" type="button">Wolken</button><button class="mosmix-mode-button" data-mosmix-mode="fog" type="button">Sicht / Nebel</button><button class="mosmix-mode-button" data-mosmix-mode="snow" type="button">Schnee</button><button class="mosmix-mode-button" data-mosmix-mode="thunder" type="button">Gewitter</button><button class="mosmix-mode-button" data-mosmix-mode="weather" type="button">Wettercode</button></div><label class="mosmix-map-variant" id="mosmixMapVariantWrap" hidden>Zeitraum / Höhe <select id="mosmixMapVariant"></select></label>',
+      '<div class="mosmix-mode-group"><button class="mosmix-mode-button active" data-mosmix-mode="hourly" type="button">Stündlich</button><button class="mosmix-mode-button" data-mosmix-mode="tmax" type="button" title="MOSMIX TX: Maximum der letzten 12 Stunden bis 18 UTC">Tmax (12 h)</button><button class="mosmix-mode-button" data-mosmix-mode="tmin" type="button" title="MOSMIX TN: Minimum der letzten 12 Stunden bis 06 UTC">Tmin (12 h)</button><button class="mosmix-mode-button" data-mosmix-mode="climateRange" type="button">Tagesgang (Klimatag ≈)</button><button class="mosmix-mode-button" data-mosmix-mode="sun" type="button" title="SunD1-Summe pro vollständigem Kalendertag (Ortszeit Deutschland)">Sonne (Tag)</button><button class="mosmix-mode-button" data-mosmix-mode="rain" type="button">Niederschlag</button><button class="mosmix-mode-button" data-mosmix-mode="gust" type="button">Böen</button><button class="mosmix-mode-button" data-mosmix-mode="cloud" type="button">Wolken</button><button class="mosmix-mode-button" data-mosmix-mode="fog" type="button">Sicht / Nebel</button><button class="mosmix-mode-button" data-mosmix-mode="snow" type="button">Schnee</button><button class="mosmix-mode-button" data-mosmix-mode="thunder" type="button">Gewitter</button><button class="mosmix-mode-button" data-mosmix-mode="weather" type="button">Wettercode</button></div><label class="mosmix-map-variant" id="mosmixMapVariantWrap" hidden>Zeitraum / Höhe <select id="mosmixMapVariant"></select></label>',
       '<div class="mosmix-slider-wrap"><label><span id="mosmixSliderTitle">Vorhersagezeitpunkt</span><strong id="mosmixSliderLabel">–</strong></label><input id="mosmixSlider" class="mosmix-slider" type="range" min="0" max="0" step="1" value="0"></div>',
       '<button id="mosmixPlay" class="mosmix-button" type="button">▶ Animation</button>',
       '<button id="mosmixNow" class="mosmix-button" type="button">Nächster Termin</button>',
@@ -516,6 +516,7 @@
     return MAP_VARIANTS[mapMode] ? mapVariant : mapMode;
   }
   function mapUnit(){
+    if(mapMode==="climateRange")return "K";
     if(mapMode==="sun")return "h";
     if(mapMode==="rain")return "mm";
     if(mapMode==="gust")return "km/h";
@@ -527,6 +528,7 @@
     return "°C";
   }
   function colorForMap(value){
+    if(mapMode==="climateRange")return thresholdColor(value,[[0,"#dbeafe"],[3,"#82b7e5"],[6,"#52a695"],[9,"#d5ca59"],[12,"#f0a243"],[15,"#e85e36"],[18,"#b91f36"],[21,"#77245e"]]);
     if(mapMode==="sun")return colorForSun(value);
     if(mapMode==="rain"){
       const stops=[[0,"#e7edf3"],[0.1,"#b8e2f7"],[1,"#64b2e3"],[3,"#247bbf"],[8,"#135095"],[15,"#6937a7"],[30,"#a3276e"],[60,"#e83345"]];
@@ -551,7 +553,7 @@
     return color;
   }
   function renderLegend() {
-    const values=mapMode==="sun"?[0,1,2,4,6,8,10,12,16,24]:
+    const values=mapMode==="climateRange"?[0,3,6,9,12,15,18,21]:mapMode==="sun"?[0,1,2,4,6,8,10,12,16,24]:
       mapMode==="rain"?[0,.1,1,3,8,15,30,60]:
       mapMode==="gust"?[0,20,40,60,80,100,120,150]:
       mapMode==="cloud"?[0,10,25,50,75,90,100]:
@@ -566,7 +568,13 @@
     }).join("");
   }
 
-  function popupHtml(station, value, valid, kind) {
+  function popupHtml(station, value, valid, kind, extrema) {
+    if(kind==="climateRange"){
+      const num=v=>v.toFixed(1).replace(".",",");
+      return "<strong>"+esc(station.name)+"</strong><br>Tagesgang: <strong>"+num(value)+" K</strong><br>"+
+        (extrema?("Tmax: "+num(extrema[1])+" °C · Tmin: "+num(extrema[0])+" °C<br>Methode: "+esc(extrema[2]==="TX/TN"?"Original TX/TN":"TX/TN 06–18 UTC + TTT-Randstunden")+"<br>"):"")+
+        "Klimatag ≈ "+esc(valid)+" · 00–24 UTC (01–01 MEZ; +10 min)";
+    }
     const daily=MAP_VARIANTS[kind]&&mapVariant.endsWith("Day");
     const label=kind==="fog"?(mapVariant==="visibility"?"Sichtweite":"Nebel-/Sichtwahrscheinlichkeit") :
       kind==="snow"?(mapVariant==="snowProb"?"Wahrscheinlichkeit fester Niederschlag":"Schneeniederschlag (Wasseräquivalent)") :
@@ -1704,7 +1712,7 @@
       const description=m.roles.map(r=>esc(r.area)+" · "+(r.type==="max"?"Maximum":"Minimum")+(r.ties>1?" (gleichauf: "+r.ties+" Stationen)":"")).join("<br>");
       L.marker([m.station.lat,m.station.lon],{icon:L.divIcon({className:"mosmix-extreme-icon",html,iconSize:[d,d],iconAnchor:[d/2,d/2]}),zIndexOffset:2000+(national?1000:0)})
         .bindTooltip(description+"<br>"+esc(m.station.name)+" · "+m.value.toFixed(1).replace(".",",")+" "+esc(mapUnit()))
-        .bindPopup(description+"<hr>"+popupHtml(m.station,m.value,valid,mapMode))
+        .bindPopup(description+"<hr>"+popupHtml(m.station,m.value,valid,mapMode,m.extrema))
         .on("click",()=>void selectStation(m.station)).addTo(markerLayer);
     }
     status.textContent=marks.length+" markierte Stationen · + Maximum (durchgezogener schwarzer Rand), − Minimum (gestrichelt), Deutschland: Doppelrand"+(equal?" · "+equal+" Gebiete ohne unterschiedliche Werte":"")+" · Gleichstände: eine Station je Extremum.";
@@ -1857,16 +1865,16 @@
         }
         if(!marker)marker=L.circleMarker(latlng,{radius:zoom>=8?3.3:4.5,
           color:"#fff",weight:.8,fillColor:color,fillOpacity:.9});
-        marker.bindPopup(popupHtml(station,value,frame.valid,mapMode))
+        marker.bindPopup(popupHtml(station,value,frame.valid,mapMode,chunk.extrema?.[frame.slot]?.[index]))
           .on("click",function(){void selectStation(station);}).addTo(markerLayer);
       });
       document.getElementById("mosmixSliderLabel").textContent=frame.label;
-      let message="Auswahl: "+frame.label+" · "+shown+" Originalwerte";
+      let message="Auswahl: "+frame.label+" · "+shown+(mapMode==="climateRange"?" Stationen · TX/TN, ggf. TTT-Randstunden; +10 min zum Klimatag":" Originalwerte");
       if(useLabels)message+=" · "+labelled+" beschriftet";
       if(nums.length)message+=" · "+Math.min(...nums).toFixed(1).replace(".",",")+" bis "+
         Math.max(...nums).toFixed(1).replace(".",",")+" "+unit;
       if(info)info.textContent=message;
-      renderStationExtremes(data.stations.map((station,i)=>({station,value:values[i]})),frame.valid);
+      renderStationExtremes(data.stations.map((station,i)=>({station,value:values[i],extrema:chunk.extrema?.[frame.slot]?.[i]})),frame.valid);
     }catch(error){
       if(request!==mapRequestSequence)return;
       markerLayer.clearLayers();
@@ -1904,8 +1912,8 @@
   }
 
   function setMapMode(mode) {
-    mapMode=["hourly","tmax","tmin","sun","rain","gust","cloud","fog","snow","thunder","weather"].includes(mode) ? mode : "hourly";
-    if(!data?._split && MAP_VARIANTS[mapMode])mapMode="hourly";
+    mapMode=["hourly","tmax","tmin","climateRange","sun","rain","gust","cloud","fog","snow","thunder","weather"].includes(mode) ? mode : "hourly";
+    if(!data?._split && (MAP_VARIANTS[mapMode]||mapMode==="climateRange"))mapMode="hourly";
     const variants=MAP_VARIANTS[mapMode];
     const variantWrap=document.getElementById("mosmixMapVariantWrap");
     const select=document.getElementById("mosmixMapVariant");
@@ -1934,7 +1942,7 @@
       sliderIndex=mapMode==="hourly" ? Math.max(0,extremaFrames.findIndex(frame=>
         Date.parse(frame.valid)>=Date.now())) : chooseExtremaIndex();
       if(sliderIndex<0||sliderIndex>=extremaFrames.length)sliderIndex=0;
-      title.textContent=mapMode==="sun"?"Sonnenscheindauer · Kalendertag":
+      title.textContent=mapMode==="climateRange"?"Tagesgang · Klimatag-Näherung":mapMode==="sun"?"Sonnenscheindauer · Kalendertag":
         mapMode==="rain"?(mapVariant==="rainDay"?"Niederschlag · voller Kalendertag":"Niederschlag · DWD-Originalintervall"):
         mapMode==="gust"?(mapVariant==="gustDay"?"Maximalböe · voller Kalendertag":"Windböen · DWD-Originalintervall"):
         mapMode==="cloud"?"Bewölkung · Prognosetermin":
@@ -2135,7 +2143,7 @@
 
       const selectedVariant=(MAP_VARIANTS[mapMode]||[]).find(row=>row[0]===mapVariant);
       const intervalName=selectedVariant?selectedVariant[1]:"";
-      const title=mapMode==="tmax" ? "DWD MOSMIX-L · Tagesmaximum" :
+      const title=mapMode==="climateRange" ? "DWD MOSMIX-L · Tagesgang (Klimatag ≈)" : mapMode==="tmax" ? "DWD MOSMIX-L · Tagesmaximum" :
         mapMode==="tmin" ? "DWD MOSMIX-L · Nachtminimum" :
         mapMode==="sun" ? "DWD MOSMIX-L · Sonnenscheindauer pro Kalendertag" :
         mapMode==="rain" ? "DWD MOSMIX-L · Niederschlag · "+intervalName :
@@ -2149,9 +2157,9 @@
       ctx.fillStyle="#0f172a";ctx.font="700 30px Arial";ctx.fillText(title,margin.left,48);
       ctx.font="600 18px Arial";ctx.fillText(label,margin.left,80);
       ctx.fillStyle="#64748b";ctx.font="14px Arial";
-      ctx.fillText("Lauf: "+fmtTime(data.issue_time)+" · "+points.length+" MOSMIX-Punkte",margin.left,106);
+      ctx.fillText("Lauf: "+fmtTime(data.issue_time)+" · "+points.length+" MOSMIX-Punkte"+(mapMode==="climateRange"?" · TX/TN, ggf. TTT-Randstunden":"") ,margin.left,106);
 
-      const legendValues=mapMode==="sun"?[0,1,2,4,6,8,10,12,16,24]:
+      const legendValues=mapMode==="climateRange"?[0,3,6,9,12,15,18,21]:mapMode==="sun"?[0,1,2,4,6,8,10,12,16,24]:
         mapMode==="rain"?[0,.1,1,3,8,15,30,60]:
         mapMode==="gust"?[0,20,40,60,80,100,120,150]:
         mapMode==="cloud"?[0,10,25,50,75,90,100]:
