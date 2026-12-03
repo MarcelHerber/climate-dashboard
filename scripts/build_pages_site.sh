@@ -1472,6 +1472,41 @@ PY
   node --check _site/mobile_navigation.js
 fi
 
+# Independent provisional SYNOP stream. Never copy databases, caches or synthetic data.
+for file in synop_stationsanomalien.html synop_stationsanomalien.js; do
+  test -s "$file" || { echo "FEHLER: $file fehlt"; exit 1; }
+  cp "$file" _site/
+done
+node --check _site/synop_stationsanomalien.js
+if [[ -s synop_preliminary/index.json ]]; then
+  python - <<'PY'
+import json, re
+from pathlib import Path
+p = json.loads(Path("synop_preliminary/index.json").read_text())
+assert p.get("provisional") is True and not p.get("synthetic"), "SYNOP-Export nicht vorläufig oder synthetisch"
+assert p.get("records") and all(re.fullmatch(r"\d{5}", r["wmo"]) for r in p["records"]), "SYNOP-Export leer oder ungültig"
+PY
+  mkdir -p _site/synop_preliminary
+  cp synop_preliminary/index.json _site/synop_preliminary/
+fi
+python - <<'PY'
+from pathlib import Path
+root = Path("_site")
+page = root / "index.html"
+html = page.read_text(encoding="utf-8")
+anchor = '<a class="tab-button" data-sub="Tagesanomalien · Klimareferenzen · Rekorde" data-nav-group="stations" href="europa_stationsanomalien.html">Europa-Anomalien &amp; Rekorde</a>'
+link = '<a class="tab-button" data-sub="Vorläufige Tagesextreme · Weltweit" data-nav-group="stations" href="synop_stationsanomalien.html">SYNOP-Anomalien (vorläufig)</a>'
+if html.count(anchor) == 1 and link not in html:
+    page.write_text(html.replace(anchor, anchor + "\n          " + link, 1), encoding="utf-8")
+mobile = root / "mobile_navigation.js"
+js = mobile.read_text(encoding="utf-8")
+anchor = '["europa_stationsanomalien.html","Europa-Anomalien & Rekorde"]'
+link = '["synop_stationsanomalien.html","SYNOP-Anomalien (vorläufig)"]'
+if js.count(anchor) == 1 and link not in js:
+    mobile.write_text(js.replace(anchor, anchor + "," + link, 1), encoding="utf-8")
+PY
+node --check _site/mobile_navigation.js
+
 # Europa · Niederschlag und Schnee: eigene Seite und eigener Datenordner (europe_precip_snow/).
 # Die Seite wird immer veröffentlicht; ohne Export zeigt sie „noch nicht verfügbar“.
 for file in europa_niederschlag_schnee.html europa_niederschlag_schnee.css europa_niederschlag_schnee.js dashboard_freshness.js; do

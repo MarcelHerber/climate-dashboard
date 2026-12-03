@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "synop-anomalies"
+version = "0.1.0"
+description = "Worldwide daily temperature anomalies from SYNOP reports (DWD Open Data) vs. GHCN-Daily 1991-2020"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.24", "pandas>=2.0", "requests>=2.31"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+synop-anomalies = "synop_anomalies.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
