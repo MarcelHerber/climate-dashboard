@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const {merge,convert}=require('../synop_europe_overlay.js');
+const s={date:'2026-12-02',element:'tmax',name:'Berlin Tempelhof',ghcnd_id:'GMM00010384',lat:52.47,lon:13.4,source:'reported'};
+const a={...s,ghcnd_id:'GHCN:GMM00010384',source:'official'};
+assert.deepEqual(merge([s],[a]),[a]);
+assert.equal(merge([s],[{...a,date:'2026-12-01'}]).length,2);
+assert.equal(merge([s],[{...a,element:'tmin'}]).length,2);
+assert.equal(merge([s],[{...a,ghcnd_id:'DWD:123',name:'Different nearby station'}]).length,2);
+const ctx={index:{stations_id:'abc'},stations:{fields:['id','name','lat','lon','source'],stations:[['DWD:123','Berlin',52,13,0]],sources:[{label:'DWD'}]}};
+const day={stations_id:'abc',date:'2026-12-02',fields:['idx','tx','tx_anom','tn','tn_anom'],rows:[[0,100,20,-30,-40]]};
+assert.equal(convert(ctx,day,null,'1991-2020')[0].references['1991-2020'].anomaly,2);
+const ref={stations_id:'abc',date:day.date,ref:'1961_1990',rows:[]};
+assert.equal(convert(ctx,day,ref,'1961-1990')[0].references['1961-1990'].anomaly,null);
+assert.throws(()=>convert(ctx,day,{...ref,date:'2026-12-01'},'1961-1990'));
+assert.equal(convert(ctx,day,null,'1991-2020')[1].value,-3);
+console.log('SYNOP Europe overlay: tests passed');

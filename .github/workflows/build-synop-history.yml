@@ -1,0 +1,66 @@
+name: Build independent SYNOP history cache
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/build_synop_history.py'
+      - '.github/workflows/build-synop-history.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '41 2 * * *'
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: synop-history-bootstrap
+  cancel-in-progress: false
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install './vendor/synop-anomalies[test]'
+      - uses: actions/cache/restore@v5
+        with:
+          path: .cache/synop-preliminary/synop.sqlite
+          key: synop-preliminary-db-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: synop-preliminary-db-v1-
+      - uses: actions/cache/restore@v5
+        with:
+          path: |
+            .cache/synop-preliminary/history-v1
+            .cache/synop-preliminary/ghcnd
+          key: synop-preliminary-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: synop-preliminary-history-v1-
+      - uses: actions/cache/restore@v5
+        with:
+          path: .cache/synop-bootstrap/history-v1
+          key: synop-bootstrap-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: synop-bootstrap-v1-
+      - run: python -m pytest -q tests/test_synop_preliminary.py
+      - name: Warm history for all currently mapped SYNOP stations
+        run: python scripts/build_synop_history.py --workers 4 --seconds 2700
+      - uses: actions/cache/save@v5
+        id: save
+        if: always() && hashFiles('.cache/synop-bootstrap/history-v1/*.csv.gz') != ''
+        with:
+          path: .cache/synop-bootstrap/history-v1
+          key: synop-bootstrap-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Retain two bootstrap snapshots
+        if: steps.save.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --limit 100 --key synop-bootstrap-v1- --json id,key,createdAt | jq -r 'map(select(.key|startswith("synop-bootstrap-v1-")))|sort_by(.createdAt)|reverse|.[2:]|.[].id' | while read -r id; do gh cache delete "$id" || true; done
+      - name: Refresh live export using the new history
+        if: steps.save.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update-synop-preliminary.yml --ref main
