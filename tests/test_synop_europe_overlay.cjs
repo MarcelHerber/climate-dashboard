@@ -14,3 +14,8 @@ assert.equal(convert(ctx,day,ref,'1961-1990')[0].references['1961-1990'].anomaly
 assert.throws(()=>convert(ctx,day,{...ref,date:'2026-12-01'},'1961-1990'));
 assert.equal(convert(ctx,day,null,'1991-2020')[1].value,-3);
 console.log('SYNOP Europe overlay: tests passed');
+
+const ca={...a,country:'CA',wmo:'71123',station_id:'ECCC:123'};
+assert.equal(merge([{...s,wmo:'71123'}],[ca]).length,1);
+assert.equal(merge([{...s,wmo:'71124'}],[ca]).length,2);
+assert.equal(merge([{...s,wmo:'71123',lat:60}],[ca]).length,2);

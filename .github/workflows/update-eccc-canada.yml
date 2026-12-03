@@ -1,0 +1,140 @@
+name: ECCC Canada national daily anomalies
+on:
+  pull_request:
+    paths:
+      - 'scripts/update_eccc_canada.py'
+      - 'scripts/test_update_eccc_canada.py'
+      - 'synop_stationsanomalien.*'
+      - 'synop_europe_overlay.js'
+      - 'tests/test_synop_europe_overlay.cjs'
+      - '.github/workflows/update-eccc-canada.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/update_eccc_canada.py'
+      - '.github/workflows/update-eccc-canada.yml'
+  schedule:
+    - cron: '25 8,16 * * *'
+    - cron: '25 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      rebuild_history:
+        description: 'Build or complete historical cache before daily export'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: eccc-canada-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install './vendor/synop-anomalies[test]'
+      - run: python -m pytest -q scripts/test_update_eccc_canada.py
+      - run: node --check synop_stationsanomalien.js
+      - run: node tests/test_synop_europe_overlay.cjs
+      - name: Real ECCC read-only smoke test
+        if: github.event_name == 'pull_request'
+        run: python scripts/update_eccc_canada.py smoke
+  history:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.rebuild_history) || github.event.schedule == '25 3 * * 0')
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install './vendor/synop-anomalies[test]'
+      - uses: actions/cache/restore@v5
+        with:
+          path: .cache/eccc-canada/history-v1
+          key: eccc-ca-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: eccc-ca-history-v1-
+      - name: Build historical ECCC climate cache
+        run: python scripts/update_eccc_canada.py history
+      - uses: actions/cache/save@v5
+        id: save
+        if: always() && hashFiles('.cache/eccc-canada/history-v1/*.json.gz') != ''
+        with:
+          path: .cache/eccc-canada/history-v1
+          key: eccc-ca-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Keep two Canadian history snapshots
+        if: steps.save.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --limit 100 --key eccc-ca-history-v1- --json id,key,createdAt | jq -r 'map(select(.key|startswith("eccc-ca-history-v1-")))|sort_by(.createdAt)|reverse|.[2:]|.[].id' | while read -r id; do gh cache delete "$id" || true; done
+  daily:
+    needs: [verify, history]
+    if: always() && github.ref == 'refs/heads/main' && needs.verify.result == 'success' && (needs.history.result == 'success' || needs.history.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install './vendor/synop-anomalies[test]'
+      - uses: actions/cache/restore@v5
+        with:
+          path: .cache/eccc-canada/history-v1
+          key: eccc-ca-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: eccc-ca-history-v1-
+      - name: Update national daily data
+        run: python scripts/update_eccc_canada.py daily
+      - name: Commit only Canadian daily export
+        id: publish
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          cp -a canada_anomaly "$tmp/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4; do
+            git fetch origin main
+            git reset --hard origin/main
+            if [[ -s canada_anomaly/index.json ]]; then
+              python - "$tmp/canada_anomaly/index.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          old=json.loads(Path("canada_anomaly/index.json").read_text())
+          new=json.loads(Path(sys.argv[1]).read_text())
+          assert new["latest_date"]>=old["latest_date"] and new["generated_at"]>=old["generated_at"]
+          PY
+            fi
+            rm -rf canada_anomaly
+            cp -a "$tmp/canada_anomaly" .
+            git add -A -- canada_anomaly
+            git diff --cached --quiet && exit 0
+            git commit -m 'Update ECCC Canada national daily anomalies'
+            if git push origin HEAD:main; then
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Publish new Canada export to Pages
+        if: steps.publish.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-pages-only.yml --ref main
