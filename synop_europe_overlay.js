@@ -8,6 +8,7 @@
   const hav=(a,b)=>{const rad=Math.PI/180,dy=(a.lat-b.lat)*rad,dx=(a.lon-b.lon)*rad;return 6371*2*Math.asin(Math.min(1,Math.sqrt(Math.sin(dy/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dx/2)**2)));};
   function same(a,b){
     if(!num(a.lat)||!num(a.lon)||!num(b.lat)||!num(b.lon)||hav(a,b)>5)return false;
+    if(a.country==='CA'||b.country==='CA')return /^\d{5}$/.test(a.wmo||'')&&a.wmo===b.wmo;
     return (/^[A-Z0-9]{11}$/.test(gid(a.ghcnd_id))&&gid(a.ghcnd_id)===gid(b.ghcnd_id))||
       (name(a.name).length>=4&&name(a.name)===name(b.name));
   }
@@ -77,7 +78,22 @@
     while(cache.size>12)cache.delete(cache.keys().next().value);
     try{return await p;}catch(e){cache.delete(k);throw e;}
   }
-  const api={open,day,merge,convert,same};
+  async function openCanada(){
+    const base='canada_anomaly/';
+    const index=await json(base+'index.json?v='+Date.now());
+    if(index.ready!==true||index.synthetic||index.source!=='eccc_ca'||!Array.isArray(index.dates))throw Error('Kanada-Index nicht produktiv');
+    return {base,index,v:encodeURIComponent(index.generated_at),cache:new Map()};
+  }
+  async function canadaDay(ctx,iso){
+    if(!ctx.index.dates.includes(iso))return [];
+    if(ctx.cache.has(iso))return ctx.cache.get(iso);
+    const p=(async()=>{const d=await json(ctx.base+iso+'.json.gz?v='+ctx.v);
+      if(d.date!==iso||d.source!=='eccc_ca'||!Array.isArray(d.records)||d.records.some(r=>r.date!==iso||r.country!=='CA'||r.source!=='official'))throw Error('Kanada-Tagesdatei ungültig');
+      return d.records;})();
+    ctx.cache.set(iso,p);while(ctx.cache.size>7)ctx.cache.delete(ctx.cache.keys().next().value);
+    try{return await p;}catch(e){ctx.cache.delete(iso);throw e;}
+  }
+  const api={open,day,merge,convert,same,openCanada,canadaDay};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.SynopEurope=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

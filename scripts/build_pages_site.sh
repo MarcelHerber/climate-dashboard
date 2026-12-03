@@ -1472,6 +1472,29 @@ PY
   node --check _site/mobile_navigation.js
 fi
 
+# Independent ECCC Canada source: publish only checked index and date files.
+if [[ -s canada_anomaly/index.json ]]; then
+  python - <<'PY'
+import gzip, json, re, shutil
+from pathlib import Path
+src=Path("canada_anomaly")
+dst=Path("_site/canada_anomaly")
+idx=json.loads((src/"index.json").read_text())
+assert idx.get("ready") is True and idx.get("source")=="eccc_ca" and not idx.get("synthetic")
+assert idx["dates"] and idx["latest_date"]==max(idx["dates"])
+dst.mkdir(parents=True,exist_ok=True)
+for day in idx["dates"]:
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}",day)
+    p=src/(day+".json.gz")
+    data=json.loads(gzip.decompress(p.read_bytes()))
+    assert data["date"]==day and data["source"]=="eccc_ca" and data["records"]
+    assert all(r["date"]==day and r["country"]=="CA" and r["source"]=="official" for r in data["records"])
+    shutil.copyfile(p,dst/p.name)
+shutil.copyfile(src/"index.json",dst/"index.json")
+print("ECCC im Pages-Artefakt:",idx["stations"],"Stationen,",idx["latest_date"])
+PY
+fi
+
 # Independent provisional SYNOP stream. Never copy databases, caches or synthetic data.
 for file in synop_stationsanomalien.html synop_stationsanomalien.js synop_europe_overlay.js; do
   test -s "$file" || { echo "FEHLER: $file fehlt"; exit 1; }
