@@ -93,7 +93,36 @@
     ctx.cache.set(iso,p);while(ctx.cache.size>7)ctx.cache.delete(ctx.cache.keys().next().value);
     try{return await p;}catch(e){ctx.cache.delete(iso);throw e;}
   }
-  const api={open,day,merge,convert,same,openCanada,canadaDay};
+  async function openArchive(kind){
+    const base=kind+'/';
+    const index=await json(base+'index.json?v='+Date.now());
+    if(index.ready!==true||index.synthetic||index.source!==(kind==='world_ghcn'?'ghcn_daily':'synop_archive'))throw Error('Archiv nicht produktiv');
+    return {base,index,cache:new Map(),years:new Map()};
+  }
+  async function archiveDay(ctx,iso){
+    if(!ctx.index.dates.includes(iso))return [];
+    const d=await json(ctx.base+iso+'.json.gz?v='+Date.now());
+    if(d.date!==iso||d.source!=='synop_archive'||!Array.isArray(d.records))throw Error('SYNOP-Archiv ungültig');
+    return d.records;
+  }
+  async function ghcnDay(ctx,iso){
+    const y=iso.slice(0,4),meta=ctx.index.years[y];
+    if(!meta?.dates.includes(iso))return [];
+    if(!ctx.years.has(y))ctx.years.set(y,json(ctx.base+y+'/index.json.gz?v='+encodeURIComponent(meta.generated_at)));
+    const [idx,d]=await Promise.all([ctx.years.get(y),json(ctx.base+y+'/'+iso+'.json.gz?v='+encodeURIComponent(meta.generated_at))]);
+    if(idx.source!=='ghcn_daily'||idx.generated_at!==meta.generated_at||d.date!==iso||d.source!=='ghcn_daily'||d.generated_at!==meta.generated_at)throw Error('GHCN-Archiv nicht synchron');
+    return d.rows.map(r=>{
+      const s=idx.stations[r[0]];if(!s||!num(r[2]))throw Error('GHCN Stationsindex ungültig');
+      const refs=Object.fromEntries(idx.references.map((key,i)=>[key,{anomaly:num(r[i+3])?r[i+3]/10:null}]));
+      return {station_id:s[0],ghcnd_id:s[0],name:s[1],lat:s[2],lon:s[3],wmo:s[4],date:iso,element:r[1]===0?'tmax':'tmin',value:r[2]/10,source:'ghcn',source_label:'NOAA GHCN-Daily',references:refs};
+    });
+  }
+  function combineLive(archived,live){
+    const out=new Map(archived.map(r=>[r.wmo+'|'+r.element,r]));
+    for(const r of live){const k=r.wmo+'|'+r.element;const old=out.get(k);if(old?.source==='reported'&&r.source!=='reported')continue;out.set(k,r);}
+    return [...out.values()];
+  }
+  const api={open,day,merge,convert,same,openCanada,canadaDay,openArchive,archiveDay,ghcnDay,combineLive};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.SynopEurope=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
