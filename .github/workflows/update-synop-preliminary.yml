@@ -15,6 +15,7 @@ on:
     paths:
       - 'vendor/synop-anomalies/**'
       - 'scripts/update_synop_preliminary.py'
+      - 'scripts/world_daily_archive.py'
       - '.github/workflows/update-synop-preliminary.yml'
   schedule:
     - cron: '7,22,37,52 * * * *'
@@ -163,8 +164,9 @@ jobs:
           assert new['latest_date'] >= old['latest_date'] and new['generated_at'] >= old['generated_at'], 'Newer export already exists'
           PY
             fi
+            python scripts/world_daily_archive.py synop_archive synop_preliminary/index.json "$tmp"
             cp "$tmp" synop_preliminary/index.json
-            git add -- synop_preliminary/index.json
+            git add -- synop_preliminary/index.json synop_archive
             git diff --cached --quiet && exit 0
             git commit -m 'Update preliminary SYNOP station anomalies'
             if git push origin HEAD:main; then
