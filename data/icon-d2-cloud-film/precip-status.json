@@ -1,12 +1,19 @@
 {
-  "run_id": "47470327562",
-  "run_url": "https://github.com/MarcelHerber/climate-dashboard/actions/runs/47470327562",
-  "checked_utc": "2026-12-05T02:58:18.402284+00:00",
+  "run_id": "47517769109",
+  "run_url": "https://github.com/MarcelHerber/climate-dashboard/actions/runs/47517769109",
+  "checked_utc": "2026-12-05T12:06:51.398816+00:00",
   "cloud_cycle": "2026120303",
-  "generate": "success",
-  "validate": "success",
-  "publish": "success",
+  "generate": "failure",
+  "validate": "skipped",
+  "publish": "skipped",
   "build_log_tail": [
-    "2026-12-05 02:58:17,290 INFO Vollständiger Niederschlag für 2026120303 bereits vorhanden"
+    "Traceback (most recent call last):",
+    "  File \"/home/runner/work/climate-dashboard/climate-dashboard/scripts/build_icon_d2_precip_film.py\", line 238, in <module>",
+    "    main()",
+    "  File \"/home/runner/work/climate-dashboard/climate-dashboard/scripts/build_icon_d2_precip_film.py\", line 234, in main",
+    "    build(args.out, args.max_workers)",
+    "  File \"/home/runner/work/climate-dashboard/climate-dashboard/scripts/build_icon_d2_precip_film.py\", line 148, in build",
+    "    raise RuntimeError(\"Wolkenlauf für Niederschlagsberechnung zu alt\")",
+    "RuntimeError: Wolkenlauf für Niederschlagsberechnung zu alt"
   ]
 }
