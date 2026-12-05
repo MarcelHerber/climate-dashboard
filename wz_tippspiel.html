@@ -15,6 +15,10 @@ td.exact-hit{background:var(--hit-bg);color:var(--hit-ink);font-weight:750;box-s
 @media print{td.exact-hit,.legend-hit{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .history-scroll{overflow:auto;border:1px solid var(--line);border-radius:8px;margin:9px 0 16px}.history-scroll svg{display:block;width:100%;height:auto;min-width:660px}.history-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,660px),1fr));gap:16px}.history-players{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:5px 12px;max-height:210px;overflow:auto;padding:8px 0}.history-player{display:flex;align-items:center;font-size:12px;gap:7px;min-width:0;font-weight:500;cursor:pointer}.history-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;flex-shrink:0}.history-player span:last-child{overflow-wrap:anywhere}.history-player input{margin:0}.history-note{font-size:13px;color:var(--muted)}
 @media print{.history-scroll{overflow:visible}.history-scroll svg{min-width:0}.history-players{display:none!important}}
+.signed-input{display:flex;align-items:stretch;gap:8px;min-width:0;margin-top:5px}
+.obs .signed-input input{flex:1;min-width:0;width:0;margin-top:0}
+.signed-input .sign-toggle{flex:0 0 52px;font-size:19px;line-height:1;min-height:44px}
+@media(max-width:600px),(pointer:coarse){.signed-input input{font-size:16px;min-height:44px}}
 .mobile-downloads{display:none}
 @media(max-width:600px){
  .mobile-downloads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
@@ -43,7 +47,10 @@ const comparison=n=>key(n)===comparisonKey;
 const displayName=n=>n;
 const fmt=(n,d=1)=>n==null?'–':Number(n).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const pts=n=>n==null?'–':Number(n).toLocaleString('de-DE',{maximumFractionDigits:4});
-const num=s=>{const t=String(s).trim().replace(',','.');return t===''?null:/^-?\d+(?:\.\d+)?$/.test(t)&&Number.isFinite(+t)&&+t>=-150&&+t<=5000?+t:NaN};
+const normalizedNumber=s=>String(s).trim().replace(/\u2212/g,'-').replace(',','.');
+const num=s=>{const t=normalizedNumber(s);return t===''?null:/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(t)&&Number.isFinite(+t)&&+t>=-150&&+t<=5000?+t:NaN};
+const incompleteNumber=s=>['-','.','-.'].includes(normalizedNumber(s));
+const toggleSign=s=>{const t=String(s).trim().replace(/\u2212/g,'-');return t.startsWith('-')?t.slice(1):'-'+t};
 let data=null,selected=null,overrides={},lastResult=null;
 function saved(){try{return JSON.parse(localStorage.getItem('wz-public-2026-observations-v1')||'{}')||{}}catch{return {}}}
 function persist(){try{localStorage.setItem('wz-public-2026-observations-v1',JSON.stringify(overrides))}catch{}}
@@ -226,8 +233,15 @@ function renderDay(){
   const label=el('label',c.unit?'Messwert ('+c.unit+')':'Messwert');
   const input=el('input');input.inputMode='decimal';input.value=vals[i]==null?'':String(vals[i]).replace('.',',');input.placeholder='Noch kein Wert';
   input.disabled=c.status==='offiziell';input.setAttribute('aria-label',c.label+' Messwert');
-  input.addEventListener('input',()=>{const v=num(input.value);if(Number.isNaN(v)){input.setCustomValidity('Ungültiger Messwert');input.reportValidity();return}input.setCustomValidity('');(overrides[e.id]??={})[i]=v;persist();renderTable()});
-  label.append(input);div.append(label,el('small',c.status==='offiziell'?(e.source?.startsWith('Korrigierte Dashboard-Wertung')&&c.label.includes('Elzach')?'Korrigiert nach Nutzerangabe':'Offiziell'):checkpoint?'Lokale Eingabe für fehlende Einzelwerte':'Vorläufig / lokale Eingabe'));return div;
+  const applyInput=()=>{if(incompleteNumber(input.value)){input.setCustomValidity('');return}const v=num(input.value);if(Number.isNaN(v)){input.setCustomValidity('Ungültiger Messwert');return}input.setCustomValidity('');(overrides[e.id]??={})[i]=v;persist();renderTable()};
+  input.addEventListener('input',applyInput);
+  input.addEventListener('blur',()=>{if(!incompleteNumber(input.value)&&!input.validity.valid)input.reportValidity()});
+  if(!input.disabled&&c.unit==='°C'){
+   const field=el('span');field.className='signed-input';
+   const sign=el('button','±');sign.type='button';sign.className='sign-toggle';sign.title='Vorzeichen wechseln (Minus oder Plus)';sign.setAttribute('aria-label',c.label+' – Vorzeichen wechseln');
+   sign.addEventListener('click',()=>{input.value=toggleSign(input.value);applyInput();input.focus();const end=input.value.length;input.setSelectionRange(end,end)});
+   field.append(input,sign);label.append(field);
+  }else label.append(input);div.append(label,el('small',c.status==='offiziell'?(e.source?.startsWith('Korrigierte Dashboard-Wertung')&&c.label.includes('Elzach')?'Korrigiert nach Nutzerangabe':'Offiziell'):checkpoint?'Lokale Eingabe für fehlende Einzelwerte':'Vorläufig / lokale Eingabe'));return div;
  }));renderTable();
 }
 async function load(initial=false){
