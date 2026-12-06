@@ -2,7 +2,7 @@
  "version": 1,
  "ready": true,
  "year": 2026,
- "generated_at": "2026-12-06T08:26:57+00:00",
+ "generated_at": "2026-12-06T21:05:35+00:00",
  "stations_id": "16cae92d217b",
  "station_count": 6071,
  "default_date": "2026-12-04",
@@ -345,11 +345,11 @@
   "11-29": 5524,
   "11-30": 5520,
   "12-01": 5416,
-  "12-02": 5415,
-  "12-03": 4611,
-  "12-04": 4568,
-  "12-05": 1613,
-  "12-06": 313
+  "12-02": 5416,
+  "12-03": 5399,
+  "12-04": 4587,
+  "12-05": 2484,
+  "12-06": 1140
  },
  "complete": true,
  "units": "Temperaturen in Zehntelgrad Celsius (ganzzahlig); Tmean-Mittel gerundet auf Zehntelgrad",
@@ -457,7 +457,7 @@
    "stations": 469,
    "stations_with_engine": 468,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-04",
+   "latest_date": "2026-12-05",
    "on_default_date": {
     "stations": 461,
     "with_anomaly": 337,
@@ -563,7 +563,7 @@
    "stations": 469,
    "stations_with_engine": 469,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-05",
+   "latest_date": "2026-12-06",
    "on_default_date": {
     "stations": 449,
     "with_anomaly": 282,
@@ -643,16 +643,16 @@
    "stations": 19,
    "stations_with_engine": 19,
    "stations_without_meta": 15,
-   "latest_date": "2026-12-03",
+   "latest_date": "2026-12-04",
    "on_default_date": {
-    "stations": 0,
-    "with_anomaly": 0,
+    "stations": 19,
+    "with_anomaly": 19,
     "by_ref": {
-     "1951_1980": 0,
-     "1961_1990": 0,
-     "1971_2000": 0,
-     "1981_2010": 0,
-     "1991_2020": 0
+     "1951_1980": 11,
+     "1961_1990": 11,
+     "1971_2000": 11,
+     "1981_2010": 16,
+     "1991_2020": 19
     }
    }
   },
@@ -697,7 +697,7 @@
    "stations": 864,
    "stations_with_engine": 857,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-02",
+   "latest_date": "2026-12-03",
    "on_default_date": {
     "stations": 0,
     "with_anomaly": 0,
@@ -753,7 +753,7 @@
    "stations": 222,
    "stations_with_engine": 220,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-05",
+   "latest_date": "2026-12-06",
    "on_default_date": {
     "stations": 214,
     "with_anomaly": 56,
@@ -809,7 +809,7 @@
    "stations": 195,
    "stations_with_engine": 193,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-05",
+   "latest_date": "2026-12-06",
    "on_default_date": {
     "stations": 186,
     "with_anomaly": 129,
@@ -837,7 +837,7 @@
    "stations": 256,
    "stations_with_engine": 256,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-04",
+   "latest_date": "2026-12-05",
    "on_default_date": {
     "stations": 249,
     "with_anomaly": 0,
@@ -945,14 +945,14 @@
    "message": "160 Stationen, 160 mit Tageswertreihe, 160 mit Daten für 2026",
    "notes": [
     "Historie: ANM-Portal-Jahresdateien 1878–2025 (nur qc=0), 160 Stationen.",
-    "Laufendes Jahr: 137 Stationen aus der ANM-EDR-API (Datenstand 2026-12-04, Anschlusstest gegen das Portal bestanden), 23 aus der Portal-Jahresdatei (Datenstand 2026-12-04).",
+    "Laufendes Jahr: 137 Stationen aus der ANM-EDR-API (Datenstand 2026-12-05, Anschlusstest gegen das Portal bestanden), 23 aus der Portal-Jahresdatei (Datenstand 2026-12-05).",
     "EDR-Zeitstempel bezeichnen das Tagesende (00 UTC des Folgetags); der Anschlusstest prüft das je Station.",
     "3 EDR-Stationen ohne bestandenen Anschlusstest nutzen das Portal (Details: anm_ro_anschlusstest_2026.json)."
    ],
    "stations": 160,
    "stations_with_engine": 160,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-04",
+   "latest_date": "2026-12-05",
    "on_default_date": {
     "stations": 159,
     "with_anomaly": 156,
@@ -1051,6 +1051,11 @@
    "with_anomaly": 67,
    "source": "vedur_is"
   },
+  "NL": {
+   "stations": 19,
+   "with_anomaly": 19,
+   "source": "knmi_nl"
+  },
   "NO": {
    "stations": 260,
    "with_anomaly": 74,
@@ -1068,9 +1073,9 @@
   }
  },
  "sizes_bytes": {
-  "stations": 129366,
-  "calendar": 36908519,
-  "calendar_ref": 13760957
+  "stations": 129399,
+  "calendar": 36954557,
+  "calendar_ref": 13779443
  },
  "kenntage": {
   "history": "kenntage/history.json.gz",
