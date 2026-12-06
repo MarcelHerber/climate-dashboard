@@ -1495,6 +1495,33 @@ print("ECCC im Pages-Artefakt:",idx["stations"],"Stationen,",idx["latest_date"])
 PY
 fi
 
+# Permanent world day archives. Copy only explicitly indexed production files.
+python - <<'PY'
+import json, gzip, re, shutil
+from pathlib import Path
+for name,source in (("synop_archive","synop_archive"),("world_ghcn","ghcn_daily")):
+    src=Path(name);root=src/"index.json"
+    if not root.is_file():continue
+    index=json.loads(root.read_text())
+    assert index.get("ready") is True and index["source"]==source and not index.get("synthetic")
+    dst=Path("_site")/name;dst.mkdir(parents=True,exist_ok=True)
+    groups=index["years"] if name=="world_ghcn" else {"":index}
+    for year,meta in groups.items():
+        assert not year or re.fullmatch(r"\d{4}",year)
+        a=src/year;b=dst/year;b.mkdir(parents=True,exist_ok=True)
+        if year:
+            ix=json.loads(gzip.decompress((a/"index.json.gz").read_bytes()))
+            assert ix["generated_at"]==meta["generated_at"] and ix["source"]==source and ix["dates"]==meta["dates"]
+            shutil.copyfile(a/"index.json.gz",b/"index.json.gz")
+        for day in meta["dates"]:
+            assert re.fullmatch(r"\d{4}-\d{2}-\d{2}",day)
+            p=a/(day+".json.gz");d=json.loads(gzip.decompress(p.read_bytes()))
+            assert d["date"]==day and d["source"]==source and (d.get("rows") or d.get("records"))
+            shutil.copyfile(p,b/p.name)
+    shutil.copyfile(root,dst/"index.json")
+    print(name,"im Pages-Artefakt:",sum(len(m["dates"]) for m in groups.values()),"Messtage")
+PY
+
 # Independent provisional SYNOP stream. Never copy databases, caches or synthetic data.
 for file in synop_stationsanomalien.html synop_stationsanomalien.js synop_europe_overlay.js; do
   test -s "$file" || { echo "FEHLER: $file fehlt"; exit 1; }
