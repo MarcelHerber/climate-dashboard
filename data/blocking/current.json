@@ -5,14 +5,14 @@
   "renderer_version": 2,
   "boundaries": "Natural Earth 1:50m offline country boundaries and coasts",
   "border_segments": 418,
-  "analysis_date": "2026-11-29",
-  "generated_utc": "2026-12-05T19:53:56+00:00",
+  "analysis_date": "2026-11-30",
+  "generated_utc": "2026-12-06T19:26:12+00:00",
   "dates_used": [
-    "2026-11-25",
     "2026-11-26",
     "2026-11-27",
     "2026-11-28",
-    "2026-11-29"
+    "2026-11-29",
+    "2026-11-30"
   ],
   "pressure_hpa": 500,
   "parameter": "geopotential_height",
@@ -25,17 +25,11 @@
   "resolution_degrees": 1,
   "region": "Nordatlantik und Europa, 90°W–65°E",
   "blocking_method": "Tibaldi-Molteni-type 1D 500-hPa gradients, phi=60N plus offsets -5/0/+5; GHGS>0, GHGN<-10 gpm/degree; >=10 degrees width; persistent >=5 consecutive days",
-  "instantaneous_sectors": [
-    {
-      "west": 15.0,
-      "east": 25.0,
-      "width_degrees": 11.0
-    }
-  ],
+  "instantaneous_sectors": [],
   "persistent_sectors": [],
   "history_complete": true,
   "days_analysed": 5,
-  "min_gpm": 4986.3,
-  "max_gpm": 5942.4,
+  "min_gpm": 4970.7,
+  "max_gpm": 5962.1,
   "note": "Diagnostic sectors in longitude only; not a 2D blocking footprint. No positive signal does not exclude all types of blocking."
 }
