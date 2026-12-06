@@ -2,7 +2,8 @@ name: DWD MOSMIX-L Deutschland und Sonnenschein aktualisieren
 
 on:
   schedule:
-    - cron: "40 4,10,16,22 * * *"
+    # DWD releases at minute 15–19; check at minute 20 and retry every 15 min.
+    - cron: "5,20,35,50 * * * *"
   push:
     paths:
       - ".github/workflows/update-mosmix.yml"
@@ -36,20 +37,78 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Neuesten datierten DWD-Lauf mit veröffentlichtem Stand vergleichen
+        id: fresh
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --quiet --no-tags --depth=1 origin mosmix-data
+          git show FETCH_HEAD:data/mosmix/manifest.json > /tmp/mosmix-published-manifest.json
+          python3 - <<'PY'
+          import json, os, re, urllib.request
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from html.parser import HTMLParser
+
+          base = "https://opendata.dwd.de/weather/local_forecasts/mos/MOSMIX_L/all_stations/kml/"
+
+          class Index(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.runs = []
+              def handle_starttag(self, tag, attrs):
+                  if tag != "a":
+                      return
+                  href = dict(attrs).get("href") or ""
+                  match = re.fullmatch(r"MOSMIX_L_([0-9]{10})\.kmz", href)
+                  if match:
+                      stamp = datetime.strptime(match.group(1), "%Y%m%d%H").replace(tzinfo=timezone.utc)
+                      if stamp.hour in (3, 9, 15, 21):
+                          self.runs.append((stamp, href))
+
+          def parse_issue(value):
+              stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+              if stamp.tzinfo is None:
+                  raise ValueError("MOSMIX issue_time ohne Zeitzone")
+              return stamp.astimezone(timezone.utc)
+
+          published = parse_issue(json.loads(Path("/tmp/mosmix-published-manifest.json").read_text())["issue_time"])
+          req = urllib.request.Request(base, headers={"User-Agent": "ClimateDashboard MOSMIX", "Cache-Control": "no-cache"})
+          with urllib.request.urlopen(req, timeout=30) as response:
+              listing = response.read(2_000_000).decode("utf-8")
+          index = Index()
+          index.feed(listing)
+          if not index.runs:
+              raise RuntimeError("Keine datierten MOSMIX-L-Dateien im DWD-Verzeichnis")
+          newest, filename = max(index.runs)
+          if newest > datetime.now(timezone.utc):
+              raise RuntimeError("DWD-Lauf liegt in der Zukunft")
+          fresh = newest > published
+          print(f"DWD: {newest.isoformat()} | Veröffentlicht: {published.isoformat()} | Neu: {fresh}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"needed={'true' if fresh else 'false'}", file=out)
+              print(f"url={base + filename}", file=out)
+              print(f"issue={newest.isoformat()}", file=out)
+          PY
+
       - name: Python einrichten
+        if: steps.fresh.outputs.needed == 'true'
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
       - name: MOSMIX Parameter und 12-h-Zeitbezug testen
+        if: steps.fresh.outputs.needed == 'true'
         run: python -m unittest discover -s tests -p test_mosmix_tx_tn.py -v
 
       - name: MOSMIX-Tagespakete und Zeitumstellung testen
+        if: steps.fresh.outputs.needed == 'true'
         run: |
           python -m unittest discover -s tests -p test_mosmix_chunks.py -v
           python -m unittest discover -s tests -p test_mosmix_run_compare.py -v
 
       - name: MOSMIX-Oberfläche auf Syntax prüfen
+        if: steps.fresh.outputs.needed == 'true'
         run: |
           node --check mosmix.js
           node tests/test_mosmix_world.mjs
@@ -58,12 +117,27 @@ jobs:
           node tests/test_mosmix_map_layers.mjs
 
       - name: MOSMIX-L laden und Deutschlanddatei bauen
+        if: steps.fresh.outputs.needed == 'true'
+        env:
+          MOSMIX_SOURCE_URL: ${{ steps.fresh.outputs.url }}
+          MOSMIX_EXPECTED_ISSUE: ${{ steps.fresh.outputs.issue }}
         run: |
           rm -rf /tmp/mosmix-public
           mkdir -p /tmp/mosmix-public/data/mosmix
-          python scripts/update_mosmix.py --output /tmp/mosmix-public/data/mosmix/mosmix_ttt.json
+          python scripts/update_mosmix.py --source-url "$MOSMIX_SOURCE_URL" --output /tmp/mosmix-public/data/mosmix/mosmix_ttt.json
+          python - <<'PY'
+          import json, os
+          from datetime import datetime
+          from pathlib import Path
+          issue = json.loads(Path("/tmp/mosmix-public/data/mosmix/mosmix_ttt.json").read_text())["issue_time"]
+          actual = datetime.fromisoformat(issue.replace("Z", "+00:00"))
+          expected = datetime.fromisoformat(os.environ["MOSMIX_EXPECTED_ISSUE"])
+          if actual.tzinfo is None or actual != expected:
+              raise RuntimeError(f"MOSMIX date mismatch: expected {expected}, got {actual}")
+          PY
 
       - name: Geteilte Kartenpakete für schnelles Online-MOSMIX erzeugen
+        if: steps.fresh.outputs.needed == 'true'
         run: |
           python scripts/build_mosmix_chunks.py /tmp/mosmix-public/data/mosmix/mosmix_ttt.json /tmp/mosmix-public/data/mosmix
           python - <<'PY'
@@ -82,6 +156,7 @@ jobs:
           PY
 
       - name: Meteo-Qualitätsprüfung aller Kartenpakete
+        if: steps.fresh.outputs.needed == 'true'
         run: |
           python scripts/audit_mosmix_release.py /tmp/mosmix-public/data/mosmix /tmp/mosmix-public/data/mosmix/mosmix_ttt.json
           python - <<'PY'
@@ -97,6 +172,7 @@ jobs:
           PY
 
       - name: Vorherigen echten MOSMIX-Lauf für Meteogrammvergleich sichern
+        if: steps.fresh.outputs.needed == 'true'
         shell: bash
         run: |
           if git fetch --quiet --no-tags --depth=1 origin refs/heads/mosmix-data:refs/remotes/origin/mosmix-data; then
@@ -110,6 +186,7 @@ jobs:
           fi
 
       - name: Originale TX und TN auf dem Datenbranch prüfen
+        if: steps.fresh.outputs.needed == 'true'
         run: |
           python - <<'PY'
           import datetime, json, pathlib
@@ -137,6 +214,7 @@ jobs:
           PY
 
       - name: MOSMIX-Datenbranch veröffentlichen
+        if: steps.fresh.outputs.needed == 'true'
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
@@ -160,6 +238,36 @@ jobs:
           # Publish from an isolated worktree: Python test __pycache__ files
           # in the main checkout must never block switching to the data branch.
           git fetch --quiet --no-tags --depth=1 origin mosmix-data
+          git show FETCH_HEAD:data/mosmix/manifest.json > /tmp/mosmix-publish-current.json
+          # Fail closed: never publish an equal or older run, even after a concurrent update.
+          if python - <<'PY'
+          import json
+          from datetime import datetime
+          from pathlib import Path
+          def issue(path):
+              stamp = datetime.fromisoformat(json.loads(Path(path).read_text())["issue_time"].replace("Z", "+00:00"))
+              if stamp.tzinfo is None:
+                  raise ValueError("Missing timezone")
+              return stamp
+          try:
+              current = issue("/tmp/mosmix-publish-current.json")
+              incoming = issue("/tmp/mosmix-public/data/mosmix/manifest.json")
+          except Exception as exc:
+              print(f"MOSMIX publication guard failed: {exc}")
+              raise SystemExit(2)
+          print(f"MOSMIX publication guard: {incoming} vs {current}")
+          raise SystemExit(0 if incoming > current else 1)
+          PY
+          then
+            echo "MOSMIX-Lauf ist neuer; Veröffentlichung erlaubt."
+          else
+            rc=$?
+            if [ "$rc" -eq 1 ]; then
+              echo "MOSMIX-Lauf bereits veröffentlicht oder älter; keine Veröffentlichung."
+              exit 0
+            fi
+            exit "$rc"
+          fi
           rm -rf /tmp/mosmix-publish
           git worktree add --detach /tmp/mosmix-publish FETCH_HEAD
           cd /tmp/mosmix-publish
