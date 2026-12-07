@@ -5,10 +5,11 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import watch_world_synoptic_sources as watch
 NOW=datetime(2026,10,20,10,tzinfo=timezone.utc)
 class WorldSourceWatchTests(unittest.TestCase):
-    def test_all_nine_independent_source_pages(self):
+    def test_every_configured_source_is_listed_once(self):
         out=watch.collect(fetch=lambda url,host:"<html>surface analysis weather chart</html>",now=NOW)
-        self.assertEqual(out["source_count"],9)
-        self.assertEqual(len({x["id"] for x in out["sources"]}),9)
+        self.assertEqual(len(watch.SOURCES),16)  # 9 watched + 7 review-only providers (4c0079e)
+        self.assertEqual(out["source_count"],len(watch.SOURCES))
+        self.assertEqual({x["id"] for x in out["sources"]},set(watch.SOURCES))
         self.assertTrue(out["no_image_copied"] and out["no_automatic_chart_publication"])
         self.assertTrue(all(not x["sync_ready"] for x in out["sources"]))
     def test_restricted_metservice_is_never_requested(self):
@@ -18,10 +19,23 @@ class WorldSourceWatchTests(unittest.TestCase):
             if "metservice.com" in host:raise AssertionError("Restricted site queried")
             return "<html></html>"
         output=watch.collect(fetch=fetch,now=NOW)
-        self.assertEqual(len(output["sources"]),9)
+        self.assertEqual(len(output["sources"]),len(watch.SOURCES))
         self.assertEqual(len(calls),8)
         self.assertNotIn("services.metservice.com",calls)
         self.assertEqual(next(x for x in output["sources"] if x["id"]=="metservice")["status"],"excluded_provider_terms")
+    def test_review_only_providers_are_never_requested(self):
+        review_hosts={watch.SOURCES[id][2] for id in watch.REVIEW_ONLY}
+        def fetch(url,host):
+            if host in review_hosts:raise AssertionError("Review-only provider queried: "+host)
+            return "<html></html>"
+        output=watch.collect(fetch=fetch,now=NOW)
+        review=[x for x in output["sources"] if x["id"] in watch.REVIEW_ONLY]
+        self.assertEqual(len(review),7)
+        for entry in review:
+            self.assertEqual(entry["status"],"manual_review_required")
+            self.assertEqual(entry["reason"],watch.REVIEW_ONLY[entry["id"]])
+            self.assertFalse(entry["sync_ready"])
+            self.assertEqual(entry["reference_image_candidates"],[])
     def test_only_chart_files_same_https_host(self):
         p=watch.Links("https://www.bom.gov.au/australia/charts/","www.bom.gov.au")
         p.feed("""<img src="/images/logo.png">

@@ -31,6 +31,8 @@ class ChmiProbeTests(unittest.TestCase):
         self.assertEqual(result["verified_utc_charts"],0)
         self.assertEqual(result["synoptic_image_links"],[])
 
+    def test_request_headers_are_latin1_encodable(self):
+        p.USER_AGENT.encode("latin-1")  # http.client rejects anything else before sending
     def test_fetch_failure_returns_status_not_fake_chart(self):
         def fail():
             raise RuntimeError("temporary unavailable")

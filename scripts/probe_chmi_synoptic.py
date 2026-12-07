@@ -18,6 +18,8 @@ from urllib.parse import urljoin, urlparse
 from urllib.request import Request, urlopen
 
 PAGE="https://www.chmi.cz/predpoved-pocasi/synopticka-situace"
+# HTTP header values must be Latin-1: "ČHMÚ" here raised UnicodeEncodeError on every run.
+USER_AGENT="ClimateDashboard/1.0 (public CHMU chart metadata check)"
 OUTPUT=Path(__file__).resolve().parents[1]/"data/synoptic_charts/chmi_probe.json"
 TRUSTED={"www.chmi.cz","chmi.cz","opendata.chmi.cz","data.chmi.cz"}
 ASSET_EXT=re.compile(r"\.(?:png|gif|jpe?g|webp|svg)$",re.I)
@@ -45,7 +47,7 @@ def probe(now=None,fetch=None):
             "note":"Only original charts with independently published UTC validity can be included."}
     try:
         if fetch is None:
-            req=Request(PAGE,headers={"User-Agent":"ClimateDashboard/1.0 (public ČHMÚ chart metadata check)",
+            req=Request(PAGE,headers={"User-Agent":USER_AGENT,
                                       "Accept":"text/html"})
             with urlopen(req,timeout=28) as conn:
                 raw=conn.read(4_000_001)

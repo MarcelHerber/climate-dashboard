@@ -39,6 +39,10 @@ on:
       - "tests/test_chmi_synoptic_adapter.py"
       - "tests/test_chmi_synoptic_probe.py"
       - ".github/workflows/update-synoptic-original-charts.yml"
+      - "scripts/publish_synoptic_paths.sh"
+      - "tests/test_publish_synoptic_paths.py"
+      - "scripts/validate_synoptic_probe_outputs.py"
+      - "tests/test_validate_synoptic_probe_outputs.py"
 
 permissions:
   contents: write
@@ -47,10 +51,16 @@ concurrency:
   group: synoptic-original-charts
   cancel-in-progress: false
 
+# Part 1 fetches, validates and publishes the original charts; only its steps decide
+# whether charts are published. Part 2 watches external providers and probes metadata;
+# its failures are reported as warnings and never block the charts (until 2026-12-07 a
+# failing source-watch test stopped every chart update from 2026-11-27 on).
+# Both parts publish only their own files, so files that other workflows write into
+# data/synoptic_charts (fronts, audits, browser probes) are never reverted.
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -70,20 +80,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Configure publishing identity
+        run: |
+          git config user.name "climate-dashboard-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      # ---------------- Part 1: original charts (blocking) ----------------
       - name: Verify UTC-exact four-panel selection logic
         run: node --test tests/test_synoptic_panel_selection.cjs
-      - name: Syntax-check all synoptic scripts before workflow execution
-        run: python -m py_compile scripts/dwd_tkb_individual_charts.py scripts/dwd_synoptic_forecast.py scripts/update_synoptic_original_charts.py scripts/watch_world_synoptic_sources.py scripts/probe_russia_kazakhstan_synoptic.py scripts/probe_cyprus_wrf.py scripts/probe_rhmz_original_charts.py scripts/probe_europe_synoptic_viewers.py scripts/probe_imo_atlantic.py scripts/imo_synoptic_adapter.py scripts/probe_chmi_synoptic.py scripts/chmi_synoptic_adapter.py scripts/dhmz_synoptic_adapter.py
-      - name: Test ongoing worldwide source discovery and strict third-party image restrictions
-        run: python -m unittest discover -s tests -p test_world_synoptic_source_watch.py -v
-      - name: Watch worldwide official synoptic analysis providers for new chart reference links
-        run: python scripts/watch_world_synoptic_sources.py
+      - name: Syntax-check chart scripts
+        run: python -m py_compile scripts/update_synoptic_original_charts.py scripts/dwd_tkb_individual_charts.py scripts/imo_synoptic_adapter.py scripts/chmi_synoptic_adapter.py scripts/dhmz_synoptic_adapter.py
       - name: Test dated chart parsers and copyright policy
         run: python -m unittest discover -s tests -p test_synoptic_original_charts.py -v
       - name: Verify five correct original DWD TKB single forecasts
         run: python -m unittest discover -s tests -p test_dwd_tkb_individual_charts.py -v
-      - name: Verify DWD ICON multi-validity forecast sheet parser
-        run: python -m unittest discover -s tests -p test_dwd_synoptic_forecast.py -v
       - name: Install narrow OCR support for printed ČHMÚ UTC dates
         run: |
           sudo apt-get update -qq
@@ -93,39 +103,22 @@ jobs:
         run: python -m unittest discover -s tests -p test_dhmz_synoptic_adapter.py -v
       - name: Verify ČHMÚ printed time and playback-time mismatch
         run: python -m unittest discover -s tests -p test_chmi_synoptic_adapter.py -v
-      - name: Test ČHMÚ provenance and timestamp safeguards
-        run: python -m unittest discover -s tests -p test_chmi_synoptic_probe.py -v
-      - name: Probe official ČHMÚ source metadata without guessing chart timestamps
-        run: python scripts/probe_chmi_synoptic.py
-      - name: Verify all 47 European countries and 4 additional neighbors have safe source entries
-        run: python -m unittest discover -s tests -p test_europe_country_coverage.py -v
-      - name: Test Russian original chart footer and dynamic Kazakhstan viewer safeguards
-        run: python -m unittest discover -s tests -p test_russia_kazakhstan_synoptic.py -v
-      - name: Audit Russian chart printed UTC and Kazakhstan map sources without copying
-        run: python scripts/probe_russia_kazakhstan_synoptic.py
-      - name: Test European source reuse and timestamp policies
-        run: python -m unittest discover -s tests -p test_europe_synoptic_source_audit.py -v
-      - name: Publish European source permission audit (not a live availability claim)
-        run: python scripts/audit_europe_synoptic_sources.py
-      - name: Test IMO source provenance, dates, and no invented chart times
-        run: python -m unittest discover -s tests -p test_imo_atlantic_probe.py -v
       - name: Test Icelandic original isobar chart OCR validity and publisher provenance
         run: python -m unittest discover -s tests -p test_imo_synoptic_adapter.py -v
-      - name: Probe IMO actual North Atlantic image metadata (no image copy)
+      - name: Test path-scoped publishing (other workflows' files are never reverted)
+        run: python -m unittest discover -s tests -p test_publish_synoptic_paths.py -v
+      - name: Test IMO source provenance, dates, and no invented chart times
+        id: imo_probe_test
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m unittest discover -s tests -p test_imo_atlantic_probe.py -v
+      - name: Probe IMO North Atlantic image metadata (optional input for IMO charts)
+        id: imo_probe
+        continue-on-error: true
+        timeout-minutes: 4
         run: python scripts/probe_imo_atlantic.py
-      - name: Test Cyprus WRF original GIF, run time and exact UTC validation
-        run: python -m unittest discover -s tests -p test_cyprus_wrf_probe.py -v
-      - name: Inspect Cyprus 00Z and 12Z WRF original image dates (no image publication)
-        run: python scripts/probe_cyprus_wrf.py
-      - name: Test newer official European chart viewers
-        run: python -m unittest discover -s tests -p test_europe_synoptic_viewers.py -v
-      - name: Probe 19 official European and global surface analysis chart services
-        run: python scripts/probe_europe_synoptic_viewers.py
-      - name: Test original Serbian RHMZ printed UTC and stale-date safeguards
-        run: python -m unittest discover -s tests -p test_rhmz_original_charts.py -v
-      - name: Inspect RHMZ actual Europe 00/12 UTC printed dates (do not publish images)
-        run: python scripts/probe_rhmz_original_charts.py
       - name: Fetch permitted DWD AEMET KNMI NOAA original images
+        timeout-minutes: 15
         run: python scripts/update_synoptic_original_charts.py
       - name: Validate only genuine source charts
         run: |
@@ -134,37 +127,6 @@ jobs:
           from pathlib import Path
           root=Path("data/synoptic_charts")
           index=json.loads((root/"index.json").read_text(encoding="utf-8"))
-          imo=json.loads((root/"imo_probe.json").read_text(encoding="utf-8"))
-          assert imo["schema_version"]==1
-          assert imo["ready_for_automated_chart_ingestion"] is False
-          assert imo["provider_terms"].startswith("https://en.vedur.is/")
-          rhmz=json.loads((root/"rhmz_probe.json").read_text(encoding="utf-8"))
-          assert rhmz["schema_version"]==1 and rhmz["only_external_links"] is True
-          assert rhmz["no_images_persisted"] is True
-          assert len(rhmz["records"])==6
-          assert all(item["image_reuse_permitted"] is False for item in rhmz["records"])
-          cyprus=json.loads((root/"cyprus_wrf_probe.json").read_text(encoding="utf-8"))
-          assert cyprus["schema_version"]==1 and cyprus["no_images_persisted"] is True
-          assert cyprus["ready_for_automatic_image_reuse"] is False
-          assert [x["run_hour_utc"] for x in cyprus["reports"]]==["00","12"]
-          assert all(x["ready_for_image_reuse"] is False for x in cyprus["reports"])
-          world=json.loads((root/"worldwide_source_watch.json").read_text(encoding="utf-8"))
-          assert world["schema_version"]==1 and world["source_count"]==9
-          assert world["no_image_copied"] is True and world["no_automatic_chart_publication"] is True
-          assert all(x["sync_ready"] is False for x in world["sources"])
-          ru_kz=json.loads((root/"russia_kazakhstan_probe.json").read_text(encoding="utf-8"))
-          assert ru_kz["schema_version"]==1 and ru_kz["no_images_persisted"] is True
-          assert ru_kz["ready_for_automatic_image_reuse"] is False
-          assert [v["slot_utc"] for v in ru_kz["russia"]["records"]]==["00","06","12","18"]
-          assert all(v["image_reuse_permitted"] is False for v in ru_kz["russia"]["records"])
-          assert ru_kz["kazakhstan"]["chart_image_utc_verified"] is False
-          viewers=json.loads((root/"europe_viewer_probe.json").read_text(encoding="utf-8"))
-          assert viewers["schema_version"]==1 and viewers["no_auto_ingestion"] is True
-          assert len(viewers["sources"])==19
-          assert all(s["ready_for_automatic_charts"] is False for s in viewers["sources"])
-          audit=json.loads((root/"europe_source_audit.json").read_text(encoding="utf-8"))
-          assert audit["schema_version"]==1 and audit["no_live_check"]
-          assert all(not p["reproduction_ready"] for p in audit["providers"])
           assert index["schema_version"]==1 and index["ready"]
           assert index["charts"]
           assert index["chart_count"]==len(index["charts"])
@@ -221,26 +183,179 @@ jobs:
               assert image.read_bytes()[:4]==b"RIFF"
           print("Verified DWD original TKB SINGLE maps:",d["map_count"])
           PY
-      - name: Publish verified chart snapshots
+      - name: Publish verified charts (own files only)
+        run: >-
+          bash scripts/publish_synoptic_paths.sh
+          "Publish timestamp-verified original synoptic surface charts"
+          data/synoptic_charts/index.json
+          data/synoptic_charts/dwd_tkb.json
+          data/synoptic_charts/images
+
+      # ------- Part 2: source watch and provider probes (non-blocking) -------
+      - name: Syntax-check probe and source-watch scripts
+        id: probe_syntax
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m py_compile scripts/watch_world_synoptic_sources.py scripts/probe_chmi_synoptic.py scripts/probe_russia_kazakhstan_synoptic.py scripts/audit_europe_synoptic_sources.py scripts/probe_imo_atlantic.py scripts/probe_cyprus_wrf.py scripts/probe_europe_synoptic_viewers.py scripts/probe_rhmz_original_charts.py scripts/dwd_synoptic_forecast.py scripts/validate_synoptic_probe_outputs.py
+      - name: Test ongoing worldwide source discovery and strict third-party image restrictions
+        id: world_test
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m unittest discover -s tests -p test_world_synoptic_source_watch.py -v
+      - name: Watch worldwide official synoptic analysis providers for new chart reference links
+        id: world_watch
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python scripts/watch_world_synoptic_sources.py
+      - name: Verify DWD ICON multi-validity forecast sheet parser (module not used by the chart update)
+        id: forecast_sheet_test
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m unittest discover -s tests -p test_dwd_synoptic_forecast.py -v
+      - name: Test ČHMÚ provenance and timestamp safeguards
+        id: chmi_probe_test
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m unittest discover -s tests -p test_chmi_synoptic_probe.py -v
+      - name: Probe official ČHMÚ source metadata without guessing chart timestamps
+        id: chmi_probe
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python scripts/probe_chmi_synoptic.py
+      - name: Verify all 47 European countries and 4 additional neighbors have safe source entries
+        id: coverage_test
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m unittest discover -s tests -p test_europe_country_coverage.py -v
+      - name: Test Russian original chart footer and dynamic Kazakhstan viewer safeguards
+        id: ru_kz_test
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m unittest discover -s tests -p test_russia_kazakhstan_synoptic.py -v
+      - name: Audit Russian chart printed UTC and Kazakhstan map sources without copying
+        id: ru_kz_probe
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python scripts/probe_russia_kazakhstan_synoptic.py
+      - name: Test European source reuse and timestamp policies
+        id: audit_test
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m unittest discover -s tests -p test_europe_synoptic_source_audit.py -v
+      - name: Publish European source permission audit (not a live availability claim)
+        id: audit
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python scripts/audit_europe_synoptic_sources.py
+      - name: Test Cyprus WRF original GIF, run time and exact UTC validation
+        id: cyprus_test
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m unittest discover -s tests -p test_cyprus_wrf_probe.py -v
+      - name: Inspect Cyprus 00Z and 12Z WRF original image dates (no image publication)
+        id: cyprus_probe
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python scripts/probe_cyprus_wrf.py
+      - name: Test newer official European chart viewers
+        id: viewers_test
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m unittest discover -s tests -p test_europe_synoptic_viewers.py -v
+      - name: Probe 19 official European and global surface analysis chart services
+        id: viewers_probe
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python scripts/probe_europe_synoptic_viewers.py
+      - name: Test original Serbian RHMZ printed UTC and stale-date safeguards
+        id: rhmz_test
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m unittest discover -s tests -p test_rhmz_original_charts.py -v
+      - name: Inspect RHMZ actual Europe 00/12 UTC printed dates (do not publish images)
+        id: rhmz_probe
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python scripts/probe_rhmz_original_charts.py
+      - name: Test per-file validation of probe outputs
+        id: probe_validator_test
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m unittest discover -s tests -p test_validate_synoptic_probe_outputs.py -v
+      - name: Validate probe outputs file by file
+        id: probe_outputs
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python scripts/validate_synoptic_probe_outputs.py --valid-list "$RUNNER_TEMP/valid-probe-outputs.txt"
+      - name: Publish valid probe outputs (own files only)
+        id: probe_publish
+        if: ${{ !cancelled() }}
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
-          cp -a data/synoptic_charts /tmp/synoptic-charts-publish
-          git config user.name "climate-dashboard-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            rm -rf data/synoptic_charts
-            mkdir -p data
-            cp -a /tmp/synoptic-charts-publish data/synoptic_charts
-            git add -A data/synoptic_charts
-            if git diff --cached --quiet; then
-              echo "No changes"
-              exit 0
+          list="$RUNNER_TEMP/valid-probe-outputs.txt"
+          if [ ! -s "$list" ]; then echo "No valid probe outputs to publish"; exit 0; fi
+          mapfile -t files < "$list"
+          bash scripts/publish_synoptic_paths.sh "Publish synoptic source watch and probe metadata" "${files[@]}"
+      - name: Report source watch and probe status (does not block charts)
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          OUTCOMES: |
+            IMO probe tests=${{ steps.imo_probe_test.outcome }}
+            IMO probe=${{ steps.imo_probe.outcome }}
+            Syntax-check probe and source-watch scripts=${{ steps.probe_syntax.outcome }}
+            Test ongoing worldwide source discovery and strict third-party image restrictions=${{ steps.world_test.outcome }}
+            Watch worldwide official synoptic analysis providers for new chart reference links=${{ steps.world_watch.outcome }}
+            Verify DWD ICON multi-validity forecast sheet parser=${{ steps.forecast_sheet_test.outcome }}
+            Test ČHMÚ provenance and timestamp safeguards=${{ steps.chmi_probe_test.outcome }}
+            Probe official ČHMÚ source metadata without guessing chart timestamps=${{ steps.chmi_probe.outcome }}
+            Verify all 47 European countries and 4 additional neighbors have safe source entries=${{ steps.coverage_test.outcome }}
+            Test Russian original chart footer and dynamic Kazakhstan viewer safeguards=${{ steps.ru_kz_test.outcome }}
+            Audit Russian chart printed UTC and Kazakhstan map sources without copying=${{ steps.ru_kz_probe.outcome }}
+            Test European source reuse and timestamp policies=${{ steps.audit_test.outcome }}
+            Publish European source permission audit=${{ steps.audit.outcome }}
+            Test Cyprus WRF original GIF, run time and exact UTC validation=${{ steps.cyprus_test.outcome }}
+            Inspect Cyprus 00Z and 12Z WRF original image dates=${{ steps.cyprus_probe.outcome }}
+            Test newer official European chart viewers=${{ steps.viewers_test.outcome }}
+            Probe 19 official European and global surface analysis chart services=${{ steps.viewers_probe.outcome }}
+            Test original Serbian RHMZ printed UTC and stale-date safeguards=${{ steps.rhmz_test.outcome }}
+            Inspect RHMZ actual Europe 00/12 UTC printed dates=${{ steps.rhmz_probe.outcome }}
+            Test per-file validation of probe outputs=${{ steps.probe_validator_test.outcome }}
+            Probe output validation=${{ steps.probe_outputs.outcome }}
+            Probe output publication=${{ steps.probe_publish.outcome }}
+        run: |
+          failed=0
+          {
+            echo "### Source watch and provider probes (never block the charts)"
+            echo "| Step | Outcome |"
+            echo "|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          while IFS='=' read -r label outcome; do
+            [ -n "$label" ] || continue
+            echo "| $label | ${outcome:-not run} |" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$outcome" = "failure" ]; then
+              echo "::warning title=Synoptic probe::$label failed (charts are not affected)"
+              failed=$((failed + 1))
             fi
-            git commit -m "Publish timestamp-verified original synoptic surface charts"
-            if git push origin HEAD:main; then exit 0; fi
-            echo "Push race retry $attempt"
-          done
-          exit 1
+          done <<< "$OUTCOMES"
+          echo "$failed probe step(s) failed"
