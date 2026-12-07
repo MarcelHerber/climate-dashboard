@@ -14,6 +14,8 @@ td.exact-hit{background:var(--hit-bg);color:var(--hit-ink);font-weight:750;box-s
 .rank-legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:12px;color:var(--muted);margin:7px 0}.legend-hit{padding:1px 6px;border-radius:4px;background:var(--hit-bg);color:var(--hit-ink);font-weight:700}
 @media print{td.exact-hit,.legend-hit{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .history-scroll{overflow:auto;border:1px solid var(--line);border-radius:8px;margin:9px 0 16px}.history-scroll svg{display:block;width:100%;height:auto;min-width:660px}.history-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,660px),1fr));gap:16px}.history-players{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:5px 12px;max-height:210px;overflow:auto;padding:8px 0}.history-player{display:flex;align-items:center;font-size:12px;gap:7px;min-width:0;font-weight:500;cursor:pointer}.history-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;flex-shrink:0}.history-player span:last-child{overflow-wrap:anywhere}.history-player input{margin:0}.history-note{font-size:13px;color:var(--muted)}
+.history-grid>div{min-width:0}.history-downloads{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 0}.history-downloads button{min-height:44px}.history-downloads button:disabled{opacity:.5;cursor:default}
+@media(max-width:600px){.history-downloads button{flex:1 1 0;min-width:100px}}
 @media print{.history-scroll{overflow:visible}.history-scroll svg{min-width:0}.history-players{display:none!important}}
 .signed-input{display:flex;align-items:stretch;gap:8px;min-width:0;margin-top:5px}
 .obs .signed-input input{flex:1;min-width:0;width:0;margin-top:0}
@@ -34,7 +36,8 @@ td.exact-hit{background:var(--hit-bg);color:var(--hit-ink);font-weight:750;box-s
 <section class="panel" id="history"><h2>Ranglistenverlauf &amp; Gesamtpunkte</h2><p class="muted">Entwicklung nach jedem gewerteten Spieltag. Platz 1 steht oben.</p>
 <div class="controls no-print"><label>Teilnehmer für beide Diagramme suchen<input id="history-search" type="search" placeholder="Name eingeben"></label><button id="history-top" type="button">Top 10</button><button id="history-all" type="button">Alle einblenden</button><button id="history-none" type="button">Alle ausblenden</button></div>
 <p id="history-status" class="history-note" role="status">Noch keine Wertung geladen.</p><div id="history-players" class="history-players no-print"></div>
-<div class="history-grid"><div><h2>Gesamtplatzierung</h2><div class="history-scroll"><svg id="rank-chart" role="img" aria-label="Gesamtplatzierung nach Spieltag"></svg></div></div><div><h2>Aufsummierte Punkte</h2><div class="history-scroll"><svg id="points-chart" role="img" aria-label="Gesamtpunkte nach Spieltag"></svg></div></div></div>
+<div class="history-grid"><div><h2>Gesamtplatzierung</h2><div class="history-downloads no-print" role="group" aria-label="Gesamtplatzierung herunterladen"><button id="rank-png" type="button" disabled>PNG herunterladen</button><button id="rank-svg" type="button" disabled>SVG herunterladen</button></div><div class="history-scroll"><svg id="rank-chart" role="img" aria-label="Gesamtplatzierung nach Spieltag"></svg></div></div><div><h2>Aufsummierte Punkte</h2><div class="history-downloads no-print" role="group" aria-label="Aufsummierte Punkte herunterladen"><button id="points-png" type="button" disabled>PNG herunterladen</button><button id="points-svg" type="button" disabled>SVG herunterladen</button></div><div class="history-scroll"><svg id="points-chart" role="img" aria-label="Gesamtpunkte nach Spieltag"></svg></div></div></div>
+<p id="history-export-status" class="history-note no-print" role="status" aria-live="polite"></p>
 <p class="history-note">Gestrichelte Verbindungen und hohle Marker kennzeichnen vorläufige Gesamtstände (*). Noch nicht gewertete Tage bleiben ohne neuen Datenpunkt. Lokale Messwerte verändern nur den Verlauf im eigenen Browser. Fehlende frühere Punktestände werden nicht erfunden.</p></section>
 <p class="foot">Unabhängige Darstellung der WZ-Teilnehmertabelle. Keine Tippabgabe. <a id="forum" href="https://www.wzforum.de/forum2/read.php?33,4459348" rel="noopener noreferrer">Wetterzentrale-Forum</a>. Die veröffentlichte Tabelle und lokal simulierte Wertungen sind getrennt. Isobarenlotse ist ein automatisierter zusätzlicher Teilnehmer der Dashboard-Wertung; keine Teilnahme im WZ-Forum. Die Gesamtplätze berücksichtigen alle auswertbaren Teilnehmer einschließlich Isobarenlotse. Veröffentlichte WZ-Punkte und Originalplätze bleiben Grundlage der Wertung; ausdrücklich gekennzeichnete Korrekturen können davon abweichen. Seine Gesamtpunkte erscheinen erst, wenn alle bisherigen Tipps vollständig auswertbar sind. Unbestätigte Punktregeln dienen ausschließlich einer Orientierung.</p></main>
 <script>
@@ -189,6 +192,11 @@ function renderHistory(){
  }
  $('history-status').textContent=d.days.filter(x=>x.scored).length+' von '+d.days.length+' Spieltagen gewertet · '+visible.size+' von '+d.players.length+' Teilnehmern ausgewählt'+(d.days.some(x=>x.scored&&x.provisional)?' · vorläufige Werte enthalten':'');
  drawHistory('rank-chart',d,visible,'rank');drawHistory('points-chart',d,visible,'total');
+ for(const [prefix,mode] of [['rank','rank'],['points','total']]){
+  const available=d.players.some(p=>visible.has(p.key)&&p.history.some(v=>Number.isFinite(v[mode])));
+  for(const format of ['png','svg'])$(prefix+'-'+format).disabled=!available;
+ }
+ $('history-export-status').textContent='';
 }
 
 function current(){return data?.events.find(e=>e.id===selected)}
@@ -255,6 +263,63 @@ async function load(initial=false){
  }catch(err){$('status').textContent='Tipptabelle konnte nicht geladen werden: '+err.message}
 }
 function download(blob,name){const u=URL.createObjectURL(blob),a=el('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+function historyExportLayout(chartWidth,chartHeight,nameWidth,count){
+ const padding=24,cell=Math.max(230,Math.ceil(nameWidth)+45),width=Math.max(chartWidth+padding*2,cell+padding*2,900),cols=Math.max(1,Math.floor((width-padding*2)/cell)),rows=Math.ceil(count/cols),legendTop=chartHeight+110;
+ return {width,height:legendTop+rows*24+32,padding,cols,cell,legendTop};
+}
+function historyExportColor(value,css){
+ return value.replace(/var\((--[\w-]+)\)/g,(_,name)=>css.getPropertyValue(name).trim()).replace(/hsl\((\d+) (\d+%) (\d+%)\)/g,'hsl($1, $2, $3)');
+}
+function makeHistoryExport(prefix){
+ if(!data)throw Error('Noch keine Wertung geladen.');
+ const source=$(prefix+'-chart'),mode=prefix==='rank'?'rank':'total',title=prefix==='rank'?'Gesamtplatzierung':'Aufsummierte Punkte';
+ const d=buildHistory(data.events,overrides),visible=historyVisible(d),series=d.players.filter(p=>visible.has(p.key)&&p.history.some(v=>Number.isFinite(v[mode])));
+ if(!series.length)throw Error('Keine ausgewerteten Teilnehmer ausgewählt.');
+ const [, ,cw,ch]=source.getAttribute('viewBox').split(/\s+/).map(Number);
+ if(!(cw>0&&ch>0))throw Error('Diagramm noch nicht geladen.');
+ const measure=document.createElement('canvas').getContext('2d');measure.font='14px Arial, sans-serif';
+ const longest=Math.max(...series.map(p=>measure.measureText(displayName(p.name)).width));
+ const {width,height,padding,cols,cell,legendTop}=historyExportLayout(cw,ch,longest,series.length),css=getComputedStyle(document.documentElement);
+ const color=name=>css.getPropertyValue(name).trim(),svg=hs('svg',{width,height,viewBox:'0 0 '+width+' '+height,'font-family':'Arial, sans-serif',role:'img','aria-label':'WZ-Adventstippspiel 2026 – '+title});
+ svg.append(hs('title',{},'WZ-Adventstippspiel 2026 – '+title));
+ svg.append(hs('rect',{width,height,fill:color('--panel')}));
+ svg.append(hs('text',{x:padding,y:30,fill:color('--text'),'font-size':23,'font-weight':700},title+' · WZ-Adventstippspiel 2026'));
+ svg.append(hs('text',{x:padding,y:52,fill:color('--muted'),'font-size':13},$('history-status').textContent));
+ const plot=hs('g',{transform:'translate('+padding+' 64)'});
+ for(const node of source.children)plot.append(node.cloneNode(true));
+ for(const node of plot.querySelectorAll('*'))for(const attr of Array.from(node.attributes)){
+  const resolved=historyExportColor(attr.value,css);if(resolved!==attr.value)node.setAttribute(attr.name,resolved);
+ }
+ svg.append(plot);
+ svg.append(hs('text',{x:padding,y:legendTop-15,fill:color('--text'),'font-size':14,'font-weight':700},'Teilnehmer'));
+ series.forEach((p,i)=>{
+  const x=padding+(i%cols)*cell,y=legendTop+Math.floor(i/cols)*24,c=historyExportColor(historyColor(p.key),css);
+  svg.append(hs('line',{x1:x,y1:y-5,x2:x+23,y2:y-5,stroke:c,'stroke-width':3}));
+  svg.append(hs('circle',{cx:x+11.5,cy:y-5,r:3,fill:c}));
+  svg.append(hs('text',{x:x+30,y,fill:color('--text'),'font-size':14},displayName(p.name)));
+ });
+ svg.append(hs('text',{x:padding,y:height-13,fill:color('--muted'),'font-size':12},'Gestrichelt / hohle Marker: vorläufige Werte · Dashboard-Wertung inkl. Isobarenlotse'));
+ return {svg:new XMLSerializer().serializeToString(svg),width,height,name:'WZ-'+(prefix==='rank'?'Ranglistenverlauf':'Gesamtpunkte')+'-'+(d.days[d.last]?.date||data.updated||'2026')};
+}
+async function downloadHistory(prefix,format){
+ const status=$('history-export-status'),button=$(prefix+'-'+format);button.disabled=true;
+ try{
+  const {svg,width,height,name}=makeHistoryExport(prefix),blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});
+  if(format==='svg'){download(blob,name+'.svg');status.textContent='SVG-Datei erstellt.';return}
+  const url=URL.createObjectURL(blob);
+  try{
+   const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('SVG konnte nicht gerendert werden.'));img.src=url});
+   const scale=Math.min(2,8192/width,8192/height,Math.sqrt(10000000/(width*height))),canvas=document.createElement('canvas');
+   canvas.width=Math.max(1,Math.floor(width*scale));canvas.height=Math.max(1,Math.floor(height*scale));
+   const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas nicht verfügbar.');
+   ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!png)throw Error('PNG konnte nicht erstellt werden.');
+   download(png,name+'.png');status.textContent='PNG-Datei erstellt.';
+  }finally{URL.revokeObjectURL(url)}
+ }catch(err){status.textContent='Diagramm-Download fehlgeschlagen: '+err.message+(format==='png'?' · SVG als Alternative verwenden.':'')}
+ finally{button.disabled=false}
+}
+for(const prefix of ['rank','points'])for(const format of ['png','svg'])$(prefix+'-'+format).onclick=()=>downloadHistory(prefix,format);
 function fullModel(){const e=current();return e&&lastResult?tableModel(e,[...lastResult.rows].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity)||a.name.localeCompare(b.name,'de'))):null}
 $('csv').onclick=()=>{const m=fullModel();if(!m)return;const q=v=>'"'+String(v??'').replaceAll('"','""')+'"';download(new Blob(['\ufeff'+[m.headers,...m.rows.map(r=>r.cells)].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'WZ-Tipps-'+selected+'.csv')};
 $('png').onclick=()=>{
