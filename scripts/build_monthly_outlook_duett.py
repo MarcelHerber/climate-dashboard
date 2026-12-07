@@ -53,10 +53,13 @@ def revision_rank(revision: str) -> tuple[int, str]:
     return (1, revision) if revision else (0, "")
 
 
-def source_candidates(html: str, year_month: str) -> dict[str, list[str]]:
+def source_candidates(html: str, year_month: str, resolution: str = "1km") -> dict[str, list[str]]:
     """All official candidate files, preferred revision first."""
     candidates: dict[str, set[tuple[tuple[int, str], str]]] = {}
-    for filename, timestamp, revision in PATTERN.findall(html):
+    if resolution not in ("1km", "2km"):
+        raise ValueError("Unsupported DUETT resolution")
+    pattern = PATTERN if resolution == "1km" else re.compile(PATTERN.pattern.replace("_1km_", "_2km_"))
+    for filename, timestamp, revision in pattern.findall(html):
         if not timestamp.startswith(year_month) or timestamp[-2:] != "50":
             continue
         candidates.setdefault(timestamp, set()).add((revision_rank(revision), filename))
@@ -161,6 +164,44 @@ def area_hourly_minutes(field: np.ndarray, masks: dict[str, np.ndarray], coverag
             raise ValueError(f"DUETT {region} spatial coverage {fraction:.1%} < {coverage:.0%}")
         result[region] = float(np.mean(field[spatial]))
     return result
+
+
+def remap_duett_2km(x, y, field, target_x, target_y):
+    """DWD 2-km EPSG:3034 -> 1-km EPSG:3035 grid, nearest cell, no extrapolation.
+
+    The two official DUETT products use different CRSs. Never treat their
+    coordinates or regional masks as interchangeable. Preserve missing cells.
+    """
+    axes = []
+    for axis in (x, y):
+        axis = np.asarray(axis, dtype=float)
+        if axis.ndim != 1 or len(axis) < 2 or not np.all(np.isfinite(axis)):
+            raise ValueError("Invalid DUETT 2-km axis")
+        delta = np.diff(axis)
+        if not (np.all(delta > 0) or np.all(delta < 0)):
+            raise ValueError("Nonmonotonic DUETT 2-km axis")
+        spacing = float(np.median(np.abs(delta)))
+        if np.isclose(spacing, 2.0, rtol=.01):
+            axis = axis * 1000.0
+        elif not np.isclose(spacing, 2000.0, rtol=.01):
+            raise ValueError(f"Unexpected DUETT 2-km axis spacing: {spacing}")
+        if not np.allclose(np.abs(np.diff(axis)), 2000., rtol=.01):
+            raise ValueError("Irregular DUETT 2-km grid")
+        axes.append(axis)
+    sx, sy = axes
+    if field.shape != (len(sy), len(sx)):
+        raise ValueError("DUETT 2-km grid shape mismatch")
+    xx, yy = np.meshgrid(target_x, target_y)
+    tx, ty = Transformer.from_crs(3035, 3034, always_xy=True).transform(xx, yy)
+    def nearest(axis, values):
+        step = float(axis[1] - axis[0])
+        frac = (values - axis[0]) / step
+        valid = np.isfinite(frac) & (frac >= -.5) & (frac < len(axis)-.5)
+        idx = np.clip(np.floor(np.where(valid, frac, 0.) + .5).astype(int), 0, len(axis)-1)
+        return idx, valid
+    ix, vx = nearest(sx, tx)
+    iy, vy = nearest(sy, ty)
+    return np.where(vx & vy, field[iy, ix], np.nan)
 
 
 def sdk_day_value(blob: bytes, day: str) -> float | None:
@@ -284,8 +325,9 @@ def validate_previous(previous: dict, month: str) -> tuple[list[str], dict[str, 
 def build(*, today: date, previous: dict | None, work: Path, workers: int = 8) -> dict:
     target_day = today - timedelta(days=1)
     month = target_day.strftime("%Y-%m")
-    candidates = source_candidates(get(BASE, timeout=120).decode("utf-8", errors="replace"),
-                                   target_day.strftime("%Y%m"))
+    listing = get(BASE, timeout=120).decode("utf-8", errors="replace")
+    candidates = source_candidates(listing, target_day.strftime("%Y%m"))
+    candidates_2km = source_candidates(listing, target_day.strftime("%Y%m"), "2km")
     index = {stamp: files[0] for stamp, files in candidates.items()}
     available = consecutive_days(index, target_day)
     existing_days, daily = validate_previous(previous or {}, month)
@@ -303,7 +345,7 @@ def build(*, today: date, previous: dict | None, work: Path, workers: int = 8) -
 
     cached_sources = (previous or {}).get("day_sources", {}) if (previous or {}).get("month") == month else {}
     day_sources = {day: cached_sources[day] for day in existing_days[:keep]
-                   if cached_sources.get(day, {}).get("kind") == "dwd_sdk_idw"}
+                   if cached_sources.get(day, {}).get("kind") in ("dwd_sdk_idw", "duett_2km_hours")}
     # Recheck previously estimated days when the official hours are listed again.
     # Do not re-download days already verified from DUETT.
     process_days = [day for day in available[:keep]
@@ -347,11 +389,27 @@ def build(*, today: date, previous: dict | None, work: Path, workers: int = 8) -
                         print(f"DUETT rejected {stamp} {filename}: {exc}; {detail}", flush=True)
                 if stamp not in grids:
                     failures.append(stamp)
+        # Replace ONLY rejected 1-km hours with the parallel official DWD
+        # 2-km product. All 24 hours and the same 90% area checks still apply.
+        replacements = {}
+        if failures and masks is not None:
+            for stamp in sorted(failures):
+                for filename in candidates_2km.get(stamp, []):
+                    try:
+                        x, y, field = load_sdu(get(BASE + filename))
+                        remapped = remap_duett_2km(x, y, field, expected_x, expected_y)
+                        grids[stamp] = area_hourly_minutes(remapped, masks)
+                        replacements[stamp] = filename
+                        print(f"DUETT valid 2km substitute: {stamp} {filename}", flush=True)
+                        break
+                    except (ValueError, RuntimeError, OSError) as exc:
+                        print(f"DUETT 2km rejected {stamp} {filename}: {exc}", flush=True)
+        failures = [stamp for stamp in failures if stamp not in grids]
         day_index = available.index(day)
         if len(grids) != 24:
             failed = ", ".join(sorted(failures))
             if day_index < keep and day in day_sources:
-                print(f"DUETT still incomplete {day}; retaining previously verified SDK estimate", flush=True)
+                print(f"DUETT still incomplete {day}; retaining previously verified substitute day", flush=True)
                 continue
             if masks is None:
                 raise ValueError(f"Not all DUETT hours valid for {day}; failed UTC timestamps: {failed}; no verified grid")
@@ -365,8 +423,13 @@ def build(*, today: date, previous: dict | None, work: Path, workers: int = 8) -
         else:
             day_values = {name: round(sum(grids[stamp][name] for stamp in stamps) / 60, 4)
                           for name in REGIONS}
-            day_sources.pop(day, None)
-            print(f"DUETT day complete: {day}", flush=True)
+            if replacements:
+                day_sources[day] = {"kind": "duett_2km_hours",
+                                    "hours": replacements,
+                                    "method": "Official DWD DUETT 2km EPSG:3034, nearest-cell remapped to EPSG:3035; 90% regional coverage"}
+            else:
+                day_sources.pop(day, None)
+            print(f"DUETT day complete: {day} (2km substitute hours: {len(replacements)})", flush=True)
         for name in REGIONS:
             if day_index < len(daily[name]):
                 daily[name][day_index] = day_values[name]
@@ -377,7 +440,7 @@ def build(*, today: date, previous: dict | None, work: Path, workers: int = 8) -
     return {
         "schema_version": 1,
         "product": "state_monthly_duett_sunshine_observations",
-        "source": ("DWD DUETT SDU 1km + provisional DWD SDK station estimates on flagged days"
+        "source": ("DWD DUETT SDU 1km + flagged official 2km substitute hours and/or provisional SDK station estimates"
                    if day_sources else "DWD DUETT SDU 1km synoptic 60min (satellite + stations)"),
         "day_sources": day_sources,
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -396,7 +459,7 @@ def build(*, today: date, previous: dict | None, work: Path, workers: int = 8) -
         "unit": "h",
         "forecast": False,
         "complete": len(dates) == calendar.monthrange(target_day.year, target_day.month)[1],
-        "method": "24 UTC synoptic hours (00:50-23:50) per DUETT day; SDU minutes/60; area mean EPSG:3035, min 90% coverage each hour; flagged SDK days are whole-day provisional station IDW estimates (different daily observation convention possible), min 90% spatial coverage in every region; no zero-filled missing hours",
+        "method": "24 UTC synoptic hours (00:50-23:50) per DUETT day; SDU minutes/60; area mean EPSG:3035, min 90% coverage each hour; flagged official DUETT 2km hours are remapped EPSG:3034 to EPSG:3035; flagged SDK days are whole-day provisional station IDW estimates (different daily observation convention possible), min 90% spatial coverage in every region; no zero-filled missing hours",
         "station_note": "DUETT already blends stations and satellite; independent station checks should not be added again to the area mean.",
     }
 

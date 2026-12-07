@@ -405,8 +405,10 @@ function renderHeader(r){
   if(hydroMode()){
     const d=parameterDoc(),config=paramConfig();
     const estimatedDays=selectedParameter()==="sunshine"?Object.keys(d.observation_estimated_days||{}):[];
-    const observationLabel=estimatedDays.length?"DUETT + vorläufige DWD-SDK-Schätzung":config.source;
-    const estimateNote=estimatedDays.length?" · Stationsschätzung statt DUETT: "+estimatedDays.join(", "):"";
+    const substituteDays=selectedParameter()==="sunshine"?Object.keys(d.observation_2km_days||{}):[];
+    const observationLabel=estimatedDays.length?"DUETT + vorläufige DWD-SDK-Schätzung":substituteDays.length?"DWD DUETT 1 km / 2 km":config.source;
+    const estimateNote=(estimatedDays.length?" · Stationsschätzung statt DUETT: "+estimatedDays.join(", "):"")+
+      (substituteDays.length?" · Amtliche DUETT-2-km-Ersatzstunden: "+substituteDays.map(day=>day+" ("+Object.keys(d.observation_2km_days[day].hours||{}).length+" h)").join(", "):"");
     const title=el("stateMonthlyTitle");
     if(title)title.textContent=`${reg} · ${config.label} · ${MONTHS[(d.month||1)-1]} ${d.year}`;
     const info=el("stateMonthlyInfo");

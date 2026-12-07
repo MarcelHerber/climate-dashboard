@@ -388,5 +388,50 @@ class DuettFilenameSchemaTests(unittest.TestCase):
                                       {k: 2.0 for k in positions})
 
 
+
+    def test_2km_replaces_only_bad_hours_and_rechecks_later(self):
+        day = date(2026, 12, 1)
+        bad = "202612011250"
+        alt = "SDU_duett_2km_DE_60min_202612011250.nc"
+        names = day_names(day) + [alt]
+        axis = np.array([0., 1000.])
+        masks = {r: np.ones((2, 2), dtype=bool) for r in TEST_REGIONS}
+        repaired = False
+        def fake_get(url, **kwargs):
+            return page(names).encode() if url == duett.BASE else url.encode()
+        def fake_load(blob):
+            name = blob.decode()
+            v = 60.0 if "_2km_" in name else np.nan if bad in name and not repaired else 30.0
+            return axis, axis, np.full((2, 2), v)
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(duett, "REGIONS", TEST_REGIONS), \
+                patch.object(duett, "get", side_effect=fake_get), \
+                patch.object(duett, "load_sdu", side_effect=fake_load), \
+                patch.object(duett, "build_masks", return_value=masks), \
+                patch.object(duett, "load_states", return_value={}), \
+                patch.object(duett, "remap_duett_2km", side_effect=lambda x,y,f,tx,ty:f), \
+                patch.object(duett, "sdk_fallback", side_effect=AssertionError("SDK should not run")):
+            payload = duett.build(today=date(2026, 12, 2), previous=None, work=Path(tmp), workers=2)
+            self.assertEqual(payload["regions"]["Deutschland"]["daily"], [12.5])
+            self.assertEqual(payload["day_sources"]["2026-12-01"]["hours"], {bad: alt})
+            repaired = True
+            recovered = duett.build(today=date(2026, 12, 2), previous=payload, work=Path(tmp), workers=2)
+            self.assertEqual(recovered["regions"]["Deutschland"]["daily"], [12.0])
+            self.assertEqual(recovered["day_sources"], {})
+
+    def test_2km_remap_no_extrapolation_or_fill(self):
+        from pyproj import Transformer
+        transformer = Transformer.from_crs(3034, 3035, always_xy=True)
+        px, py = transformer.transform(4000000., 2800000.)
+        x = np.array([4000000., 4002000.])
+        y = np.array([2800000., 2798000.])
+        field = np.array([[30., np.nan], [15., 0.]])
+        got = duett.remap_duett_2km(x, y, field, np.array([px, px+1000000.]), np.array([py]))
+        self.assertAlmostEqual(got[0, 0], 30.)
+        self.assertTrue(np.isnan(got[0, 1]))
+        self.assertEqual(duett.source_candidates(page(["SDU_duett_2km_DE_60min_202612011250.nc"]), "202612"), {})
+        self.assertEqual(duett.source_candidates(page(["SDU_duett_2km_DE_60min_202612011250.nc"]), "202612", "2km"),
+                         {"202612011250": ["SDU_duett_2km_DE_60min_202612011250.nc"]})
+
 if __name__ == "__main__":
     unittest.main()
