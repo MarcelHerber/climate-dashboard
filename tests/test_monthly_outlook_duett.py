@@ -1,10 +1,12 @@
 """Offline tests of DUETT hourly minutes -> valid daily regional sunshine hours."""
 from __future__ import annotations
 
+import io
 import sys
 import tempfile
 import unittest
-from datetime import date
+from contextlib import redirect_stdout
+from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -85,6 +87,194 @@ class DuettTests(unittest.TestCase):
             self.assertEqual(payload["regions"]["Deutschland"]["daily"], [12.0])
             self.assertEqual(payload["regions"]["Hessen"]["running"], [12.0])
             self.assertFalse(payload["forecast"])
+
+
+OLD = "SDU_duett_1km_DE_60min_{stamp}_{revision}.nc"  # bis 2026-12-01 11:50 UTC
+NEW = "SDU_duett_1km_DE_60min_{stamp}.nc"             # ab 2026-12-01 12:50 UTC
+TEST_REGIONS = ("Deutschland", "Hessen")
+
+
+def href(name: str) -> str:
+    return f'<a href="{name}">{name}</a>'
+
+
+def day_names(day: date, schema: str = NEW, revision: str = "008", skip: tuple[str, ...] = ()) -> list[str]:
+    return [schema.format(stamp=stamp, revision=revision)
+            for stamp in duett.hour_keys(day) if stamp[-4:-2] not in skip]
+
+
+def switch_day_names() -> list[str]:
+    """1 December 2026 as DWD published it: 00:50-11:50 with, 12:50-23:50 without revision."""
+    return [OLD.format(stamp=s, revision="008") if int(s[8:10]) < 12 else NEW.format(stamp=s)
+            for s in duett.hour_keys(date(2026, 12, 1))]
+
+
+def page(names: list[str]) -> str:
+    return "<html><pre>" + "".join(href(n) for n in names) + "</pre></html>"
+
+
+def cached(month: str, days: int, value: float = 10.0) -> dict:
+    start = date.fromisoformat(month + "-01")
+    dates = [(start + timedelta(days=i)).isoformat() for i in range(days)]
+    return {"schema_version": 1, "forecast": False, "month": month,
+            "data_through": dates[-1] if dates else None, "dates": dates,
+            "regions": {r: {"daily": [value] * days} for r in TEST_REGIONS}}
+
+
+class DuettFilenameSchemaTests(unittest.TestCase):
+    """DWD dropped the revision suffix of the hourly SDU files on 2026-12-01 at 12:50 UTC."""
+
+    def run_build(self, today: date, previous: dict | None, listing: str):
+        """build() offline: every hourly grid is 30 SDU minutes, i.e. 12.0 h per complete day."""
+        calls: list[str] = []
+
+        def fake_get(url, **_kwargs):
+            calls.append(url)
+            return listing.encode() if url == duett.BASE else b"netcdf"
+
+        axis = np.array([0, 1000], dtype=float)
+        masks = {"Deutschland": np.ones((2, 2), dtype=bool),
+                 "Hessen": np.array([[True, False], [False, False]])}
+        log = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(duett, "REGIONS", TEST_REGIONS), \
+                patch.object(duett, "get", side_effect=fake_get), \
+                patch.object(duett, "load_sdu", return_value=(axis, axis, np.full((2, 2), 30.0))), \
+                patch.object(duett, "build_masks", return_value=masks), \
+                patch.object(duett, "load_states", return_value={}), \
+                redirect_stdout(log):
+            payload = duett.build(today=today, previous=previous, work=Path(tmp), workers=2)
+        downloaded = [url[len(duett.BASE):] for url in calls if url != duett.BASE]
+        return payload, downloaded, log.getvalue()
+
+    # --- Dateinamen ---------------------------------------------------------
+
+    def test_new_schema_without_revision_is_recognised(self):
+        index = duett.source_index(page(day_names(date(2026, 12, 2))), "202612")
+        self.assertEqual(len(index), 24)
+        self.assertEqual(index["202612020050"], "SDU_duett_1km_DE_60min_202612020050.nc")
+        self.assertEqual(duett.consecutive_days(index, date(2026, 12, 2)), [])  # 1.12. fehlt
+        self.assertEqual(index["202612022350"], "SDU_duett_1km_DE_60min_202612022350.nc")
+
+    def test_old_schema_with_revision_still_recognised(self):
+        index = duett.source_index(page(day_names(date(2026, 11, 30), OLD, "008d")), "202611")
+        self.assertEqual(len(index), 24)
+        self.assertEqual(index["202611300050"], "SDU_duett_1km_DE_60min_202611300050_008d.nc")
+
+    def test_switch_day_with_both_schemas_is_one_complete_day(self):
+        index = duett.source_index(page(switch_day_names()), "202612")
+        self.assertEqual(duett.consecutive_days(index, date(2026, 12, 1)), ["2026-12-01"])
+        self.assertEqual(index["202612011150"], "SDU_duett_1km_DE_60min_202612011150_008.nc")
+        self.assertEqual(index["202612011250"], "SDU_duett_1km_DE_60min_202612011250.nc")
+
+    def test_malformed_and_foreign_files_are_ignored(self):
+        foreign = [
+            "SDU_duett_1km_DE_60min_202612011250_.nc",     # leere Revision
+            "SDU_duett_2km_DE_60min_202612011250.nc",      # 2-km-Produkt
+            "SDU_duett_1km_DE_60min_20261201125.nc",       # 11-stelliger Zeitstempel
+            "SDU_duett_1km_DE_60min_202612011250.nc.md5",  # Begleitdatei
+            "SDU_duett_1km_DE_60min_202612011220.nc",      # keine synoptische HH:50-Stunde
+            "SDU_duett_1km_DE_month_202611.nc",            # Monatsprodukt
+            "SDU_duett_1km_DE_60min_202611301250.nc",      # anderer Monat
+        ]
+        self.assertEqual(duett.source_index(page(foreign), "202612"), {})
+
+    # --- Revisionsauswahl ---------------------------------------------------
+
+    def test_highest_explicit_revision_wins_regardless_of_order(self):
+        names = ["SDU_duett_1km_DE_60min_202612011150_008.nc",
+                 "SDU_duett_1km_DE_60min_202612011150_009a.nc",
+                 "SDU_duett_1km_DE_60min_202612011150.nc"]
+        for ordered in (names, names[::-1], [names[2], names[0], names[1]]):
+            with self.subTest(order=ordered):
+                index = duett.source_index(page(ordered), "202612")
+                self.assertEqual(index, {"202612011150": "SDU_duett_1km_DE_60min_202612011150_009a.nc"})
+
+    def test_explicit_revision_preferred_over_file_without_revision(self):
+        names = ["SDU_duett_1km_DE_60min_202612011150.nc", "SDU_duett_1km_DE_60min_202612011150_008.nc"]
+        for ordered in (names, names[::-1]):
+            with self.subTest(order=ordered):
+                index = duett.source_index(page(ordered), "202612")
+                self.assertEqual(index["202612011150"], "SDU_duett_1km_DE_60min_202612011150_008.nc")
+
+    def test_file_without_revision_used_when_it_is_the_only_one(self):
+        index = duett.source_index(page(["SDU_duett_1km_DE_60min_202612011250.nc"]), "202612")
+        self.assertEqual(index, {"202612011250": "SDU_duett_1km_DE_60min_202612011250.nc"})
+
+    # --- Unvollständige Tage ------------------------------------------------
+
+    def test_missing_switch_hour_blocks_the_whole_day(self):
+        names = [n for n in switch_day_names() if "202612011250" not in n]
+        index = duett.source_index(page(names), "202612")
+        self.assertEqual(len(index), 23)
+        self.assertEqual(duett.consecutive_days(index, date(2026, 12, 1)), [])
+
+    def test_missing_hour_stops_the_contiguous_range_without_zero_filling(self):
+        names = switch_day_names() + day_names(date(2026, 12, 2)) + day_names(date(2026, 12, 3), skip=("17",))
+        names += day_names(date(2026, 12, 4))
+        payload, downloaded, _ = self.run_build(date(2026, 12, 5), None, page(names))
+        self.assertEqual(payload["dates"], ["2026-12-01", "2026-12-02"])
+        self.assertEqual(payload["regions"]["Deutschland"]["daily"], [12.0, 12.0])
+        self.assertEqual(len(downloaded), 48)
+        self.assertFalse(any("20261203" in n or "20261204" in n for n in downloaded))
+
+    def test_incomplete_first_day_publishes_no_observations(self):
+        names = [n for n in switch_day_names() if "202612012350" not in n] + day_names(date(2026, 12, 2))
+        payload, downloaded, log = self.run_build(date(2026, 12, 3), cached("2026-11", 30), page(names))
+        self.assertEqual(payload["month"], "2026-12")
+        self.assertEqual(payload["dates"], [])
+        self.assertEqual(downloaded, [])
+        self.assertIn("retaining 0 verified days", log)
+
+    # --- Monatswechsel und Nachberechnung -----------------------------------
+
+    def test_december_backfill_after_november_cache(self):
+        """Erster Lauf nach dem Fix: November im Cache, alle Dezember-Tage werden nachberechnet."""
+        names = day_names(date(2026, 11, 29), OLD) + day_names(date(2026, 11, 30), OLD) + switch_day_names()
+        for d in range(2, 7):
+            names += day_names(date(2026, 12, d))
+        names += [n for n in day_names(date(2026, 12, 7)) if int(n[31:33]) <= 6]  # 7.12. bis 06:50 UTC
+        payload, downloaded, _ = self.run_build(date(2026, 12, 7), cached("2026-11", 30), page(names))
+
+        expected = [f"2026-12-0{d}" for d in range(1, 7)]
+        self.assertEqual(payload["month"], "2026-12")
+        self.assertEqual(payload["dates"], expected)
+        self.assertEqual(payload["data_through"], "2026-12-06")
+        self.assertEqual(payload["days_in_month"], 31)
+        self.assertFalse(payload["complete"])
+        self.assertEqual(payload["regions"]["Deutschland"]["daily"], [12.0] * 6)
+        self.assertEqual(payload["regions"]["Hessen"]["running"], [12.0, 24.0, 36.0, 48.0, 60.0, 72.0])
+        self.assertEqual(len(downloaded), 6 * 24)
+        self.assertEqual(sum(n.endswith("_008.nc") for n in downloaded), 12)
+        self.assertFalse(any("202611" in n or "20261207" in n for n in downloaded))
+
+        # Folgelauf: die nachberechneten Tage werden übernommen, nur der 7.12. kommt neu hinzu.
+        names += day_names(date(2026, 12, 7))
+        payload2, downloaded2, _ = self.run_build(date(2026, 12, 8), payload, page(names))
+        self.assertEqual(payload2["dates"], expected + ["2026-12-07"])
+        self.assertCountEqual(downloaded2, day_names(date(2026, 12, 7)))
+
+    def test_first_of_month_still_completes_previous_month(self):
+        names = [n for d in range(1, 31) for n in day_names(date(2026, 11, d), OLD)]
+        names += day_names(date(2026, 12, 1), OLD)[:4]  # frühe Stunden des Folgemonats ignorieren
+        payload, downloaded, _ = self.run_build(date(2026, 12, 1), cached("2026-11", 29), page(names))
+        self.assertEqual(payload["month"], "2026-11")
+        self.assertEqual(len(payload["dates"]), 30)
+        self.assertTrue(payload["complete"])
+        self.assertEqual(payload["regions"]["Deutschland"]["daily"], [10.0] * 29 + [12.0])
+        self.assertCountEqual(downloaded, day_names(date(2026, 11, 30), OLD))
+
+    def test_year_rollover(self):
+        dec = [n for d in range(1, 32) for n in day_names(date(2026, 12, d))]
+        jan1 = day_names(date(2027, 1, 1))
+        with self.subTest("31.12. wird am 1.1. noch dem Dezember zugeordnet"):
+            payload, downloaded, _ = self.run_build(date(2027, 1, 1), cached("2026-12", 30), page(dec + jan1[:3]))
+            self.assertEqual((payload["month"], payload["data_through"], payload["complete"]), ("2026-12", "2026-12-31", True))
+            self.assertCountEqual(downloaded, day_names(date(2026, 12, 31)))
+        with self.subTest("2.1. beginnt den Januar neu"):
+            payload, downloaded, _ = self.run_build(date(2027, 1, 2), cached("2026-12", 31), page(dec + jan1))
+            self.assertEqual((payload["month"], payload["dates"], payload["days_in_month"]), ("2027-01", ["2027-01-01"], 31))
+            self.assertCountEqual(downloaded, jan1)
 
 
 if __name__ == "__main__":

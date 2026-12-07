@@ -5,6 +5,10 @@ Uses the current 1-km EPSG:3035 product SDU (unit: minutes per synoptic
 hour ending at HH:50 UTC). Only 24-hour-complete days are accepted; an
 incomplete day is never silently treated as overcast. Previously processed
 days can be reused from the dedicated data branch.
+
+DWD file names, both accepted (DWD dropped the revision on 2026-12-01 12:50 UTC):
+  SDU_duett_1km_DE_60min_202612011150_008.nc   (with revision)
+  SDU_duett_1km_DE_60min_202612011250.nc       (without revision)
 """
 from __future__ import annotations
 
@@ -27,21 +31,32 @@ from build_hyras_tmean_regions import EXPECTED_STATES, build_masks, load_states
 
 BASE = "https://opendata.dwd.de/climate_environment/CDC/grids_germany/hourly/duett/sunshine_duration/recent/"
 REGIONS = ("Deutschland", *EXPECTED_STATES)
-PATTERN = re.compile(r'href="(SDU_duett_1km_DE_60min_(\d{12})_([A-Za-z0-9]+)\.nc)"')
+# The revision suffix is optional: findall() yields "" for files without one.
+PATTERN = re.compile(r'href="(SDU_duett_1km_DE_60min_(\d{12})(?:_([A-Za-z0-9]+))?\.nc)"')
 USER_AGENT = "climate-dashboard-duett-sunshine/1.0 (+GitHub Actions)"
 MIN_COVERAGE = .90
 
 
+def revision_rank(revision: str) -> tuple[int, str]:
+    """Order of candidate files for one timestamp.
+
+    An explicit DWD revision outranks a file without one (so already published
+    days keep their source file); among explicit revisions the highest wins.
+    """
+    return (1, revision) if revision else (0, "")
+
+
 def source_index(html: str, year_month: str) -> dict[str, str]:
-    """Newest revision for each UTC synoptic hourly timestamp."""
-    latest: dict[str, tuple[str, str]] = {}
+    """One file per UTC synoptic hourly timestamp, chosen by revision_rank()."""
+    latest: dict[str, tuple[tuple[int, str], str]] = {}
     for filename, timestamp, revision in PATTERN.findall(html):
         if not timestamp.startswith(year_month):
             continue
         if timestamp[-2:] != "50":
             continue
-        if timestamp not in latest or revision > latest[timestamp][0]:
-            latest[timestamp] = (revision, filename)
+        rank = revision_rank(revision)
+        if timestamp not in latest or rank > latest[timestamp][0]:
+            latest[timestamp] = (rank, filename)
     return {stamp: value[1] for stamp, value in latest.items()}
 
 
