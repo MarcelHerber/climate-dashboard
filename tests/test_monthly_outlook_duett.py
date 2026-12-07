@@ -277,5 +277,60 @@ class DuettFilenameSchemaTests(unittest.TestCase):
             self.assertCountEqual(downloaded, jan1)
 
 
+    def test_invalid_raster_uses_valid_official_alternate_revision(self):
+        day = date(2026, 12, 1)
+        stamp = "202612011250"
+        preferred = OLD.format(stamp=stamp, revision="009")
+        alternate = NEW.format(stamp=stamp)
+        names = day_names(day) + [preferred]
+        axis = np.array([0, 1000], dtype=float)
+        masks = {r: np.ones((2, 2), dtype=bool) for r in TEST_REGIONS}
+
+        def fake_get(url, **kwargs):
+            return page(names).encode() if url == duett.BASE else url.encode()
+
+        def fake_load(blob):
+            values = np.nan if blob.decode().endswith(preferred) else 30.0
+            return axis, axis, np.full((2, 2), values)
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(duett, "REGIONS", TEST_REGIONS), \
+                patch.object(duett, "get", side_effect=fake_get), \
+                patch.object(duett, "load_sdu", side_effect=fake_load), \
+                patch.object(duett, "build_masks", return_value=masks), \
+                patch.object(duett, "load_states", return_value={}), \
+                redirect_stdout(io.StringIO()) as log:
+            payload = duett.build(today=date(2026, 12, 2), previous=None, work=Path(tmp), workers=2)
+        self.assertEqual(payload["regions"]["Deutschland"]["daily"], [12.0])
+        self.assertIn("DUETT valid alternate revision", log.getvalue())
+        self.assertIn(alternate, log.getvalue())
+
+    def test_invalid_hours_report_all_timestamps_and_never_fill_zero(self):
+        day = date(2026, 12, 1)
+        bad = ["202612010050", "202612011250"]
+        axis = np.array([0, 1000], dtype=float)
+        masks = {r: np.ones((2, 2), dtype=bool) for r in TEST_REGIONS}
+
+        def fake_get(url, **kwargs):
+            return page(day_names(day)).encode() if url == duett.BASE else url.encode()
+
+        def fake_load(blob):
+            value = np.nan if any(stamp in blob.decode() for stamp in bad) else 30.0
+            return axis, axis, np.full((2, 2), value)
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(duett, "REGIONS", TEST_REGIONS), \
+                patch.object(duett, "get", side_effect=fake_get), \
+                patch.object(duett, "load_sdu", side_effect=fake_load), \
+                patch.object(duett, "build_masks", return_value=masks), \
+                patch.object(duett, "load_states", return_value={}), \
+                redirect_stdout(io.StringIO()) as log:
+            with self.assertRaisesRegex(ValueError, ", ".join(bad)):
+                duett.build(today=date(2026, 12, 2), previous=None, work=Path(tmp), workers=2)
+        for stamp in bad:
+            self.assertIn("DUETT rejected " + stamp, log.getvalue())
+        self.assertNotIn("DUETT day complete", log.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

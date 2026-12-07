@@ -46,18 +46,20 @@ def revision_rank(revision: str) -> tuple[int, str]:
     return (1, revision) if revision else (0, "")
 
 
+def source_candidates(html: str, year_month: str) -> dict[str, list[str]]:
+    """All official candidate files, preferred revision first."""
+    candidates: dict[str, set[tuple[tuple[int, str], str]]] = {}
+    for filename, timestamp, revision in PATTERN.findall(html):
+        if not timestamp.startswith(year_month) or timestamp[-2:] != "50":
+            continue
+        candidates.setdefault(timestamp, set()).add((revision_rank(revision), filename))
+    return {stamp: [name for _, name in sorted(files, reverse=True)]
+            for stamp, files in candidates.items()}
+
+
 def source_index(html: str, year_month: str) -> dict[str, str]:
     """One file per UTC synoptic hourly timestamp, chosen by revision_rank()."""
-    latest: dict[str, tuple[tuple[int, str], str]] = {}
-    for filename, timestamp, revision in PATTERN.findall(html):
-        if not timestamp.startswith(year_month):
-            continue
-        if timestamp[-2:] != "50":
-            continue
-        rank = revision_rank(revision)
-        if timestamp not in latest or rank > latest[timestamp][0]:
-            latest[timestamp] = (rank, filename)
-    return {stamp: value[1] for stamp, value in latest.items()}
+    return {stamp: files[0] for stamp, files in source_candidates(html, year_month).items()}
 
 
 def hour_keys(day: date) -> list[str]:
@@ -118,6 +120,28 @@ def load_sdu(blob: bytes) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             return x, y, arr
 
 
+def describe_sdu(blob: bytes) -> str:
+    """Raw NetCDF metadata for rejected hours, without altering any values."""
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".nc") as file:
+            file.write(blob)
+            file.flush()
+            with xr.open_dataset(file.name, mask_and_scale=False, decode_times=False) as ds:
+                da = ds["SDU"]
+                raw = np.asarray(da.values)
+                finite = raw[np.isfinite(raw)]
+                values, counts = np.unique(finite, return_counts=True)
+                top = np.argsort(counts)[-6:][::-1]
+                common = [(float(values[i]), int(counts[i])) for i in top]
+                attrs = {k: str(v) for k, v in da.attrs.items()
+                         if k in ("units", "_FillValue", "missing_value", "scale_factor",
+                                  "add_offset", "valid_range", "valid_min", "valid_max")}
+                return (f"bytes={len(blob)} dims={dict(da.sizes)} dtype={raw.dtype} "
+                        f"finite={finite.size}/{raw.size} common_raw={common} attrs={attrs}")
+    except Exception as exc:
+        return f"bytes={len(blob)} metadata unavailable: {exc}"
+
+
 def area_hourly_minutes(field: np.ndarray, masks: dict[str, np.ndarray], coverage: float = MIN_COVERAGE) -> dict[str, float]:
     result: dict[str, float] = {}
     valid = np.isfinite(field)
@@ -156,7 +180,9 @@ def validate_previous(previous: dict, month: str) -> tuple[list[str], dict[str, 
 def build(*, today: date, previous: dict | None, work: Path, workers: int = 8) -> dict:
     target_day = today - timedelta(days=1)
     month = target_day.strftime("%Y-%m")
-    index = source_index(get(BASE, timeout=120).decode("utf-8", errors="replace"), target_day.strftime("%Y%m"))
+    candidates = source_candidates(get(BASE, timeout=120).decode("utf-8", errors="replace"),
+                                   target_day.strftime("%Y%m"))
+    index = {stamp: files[0] for stamp, files in candidates.items()}
     available = consecutive_days(index, target_day)
     existing_days, daily = validate_previous(previous or {}, month)
     if len(available) < len(existing_days) or not available:
@@ -174,23 +200,44 @@ def build(*, today: date, previous: dict | None, work: Path, workers: int = 8) -
     process_days = available[keep:]
     masks = None
     expected_x = expected_y = None
+    def aggregate(blob: bytes, stamp: str) -> dict[str, float]:
+        nonlocal expected_x, expected_y, masks
+        x, y, field = load_sdu(blob)
+        if expected_x is None:
+            new_masks = build_masks(load_states(work), x, y)
+        elif (x.shape != expected_x.shape or y.shape != expected_y.shape
+              or not np.array_equal(x, expected_x) or not np.array_equal(y, expected_y)):
+            raise ValueError(f"DUETT spatial grid changed for {stamp}")
+        else:
+            new_masks = masks
+        result = area_hourly_minutes(field, new_masks)
+        if expected_x is None:
+            expected_x, expected_y, masks = x, y, new_masks
+        return result
+
     for day in process_days:
         stamps = hour_keys(date.fromisoformat(day))
+        failures = []
         with ThreadPoolExecutor(max_workers=min(workers, 12)) as pool:
             futures = {pool.submit(get, BASE + index[stamp]): stamp for stamp in stamps}
             grids = {}
             for future in as_completed(futures):
                 stamp = futures[future]
-                x, y, field = load_sdu(future.result())
-                if expected_x is None:
-                    expected_x, expected_y = x, y
-                    masks = build_masks(load_states(work), x, y)
-                elif (x.shape != expected_x.shape or y.shape != expected_y.shape
-                      or not np.array_equal(x, expected_x) or not np.array_equal(y, expected_y)):
-                    raise ValueError(f"DUETT spatial grid changed for {stamp}")
-                grids[stamp] = area_hourly_minutes(field, masks)
+                for i, filename in enumerate(candidates[stamp]):
+                    blob = None
+                    try:
+                        blob = future.result() if i == 0 else get(BASE + filename)
+                        grids[stamp] = aggregate(blob, stamp)
+                        if i:
+                            print(f"DUETT valid alternate revision: {stamp} {filename}", flush=True)
+                        break
+                    except (ValueError, RuntimeError, OSError) as exc:
+                        detail = describe_sdu(blob) if blob is not None else "download failed"
+                        print(f"DUETT rejected {stamp} {filename}: {exc}; {detail}", flush=True)
+                if stamp not in grids:
+                    failures.append(stamp)
         if len(grids) != 24:
-            raise ValueError(f"Not all DUETT hours available for {day}")
+            raise ValueError(f"Not all DUETT hours valid for {day}; failed UTC timestamps: {', '.join(sorted(failures))}")
         for name in REGIONS:
             # SDU is minutes per hour, not hours, and each day has 24 UTC hours.
             daily[name].append(round(sum(grids[stamp][name] for stamp in stamps) / 60, 4))
