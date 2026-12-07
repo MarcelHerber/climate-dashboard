@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-11-27T09:50:15+00:00",
-  "source_count": 9,
+  "generated_utc": "2026-12-07T12:59:14+00:00",
+  "source_count": 16,
   "method": "bounded official-page HTML link discovery only",
   "no_image_copied": true,
   "no_automatic_chart_publication": true,
@@ -13,7 +13,7 @@
       "status": "source_html_available",
       "original_images_republished": false,
       "sync_ready": false,
-      "last_checked_utc": "2026-11-27T09:50:15+00:00",
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
       "reference_image_candidates": [],
       "new_candidate_urls": [],
       "explicit_utc_date_in_html": false
@@ -25,7 +25,7 @@
       "status": "source_html_available",
       "original_images_republished": false,
       "sync_ready": false,
-      "last_checked_utc": "2026-11-27T09:50:15+00:00",
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
       "reference_image_candidates": [],
       "new_candidate_urls": [],
       "explicit_utc_date_in_html": false
@@ -34,13 +34,13 @@
       "id": "cma",
       "country": "China",
       "source_url": "https://disp.nmc.cn/publish/observations/asia/dm/weatherchart-h000/basic.html",
-      "status": "unreachable",
+      "status": "source_html_available",
       "original_images_republished": false,
       "sync_ready": false,
-      "last_checked_utc": "2026-11-27T09:50:15+00:00",
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
       "reference_image_candidates": [],
       "new_candidate_urls": [],
-      "reason": "RemoteDisconnected: Remote end closed connection without response"
+      "explicit_utc_date_in_html": true
     },
     {
       "id": "bom",
@@ -49,7 +49,7 @@
       "status": "source_html_available",
       "original_images_republished": false,
       "sync_ready": false,
-      "last_checked_utc": "2026-11-27T09:50:15+00:00",
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
       "reference_image_candidates": [],
       "new_candidate_urls": [],
       "explicit_utc_date_in_html": false
@@ -61,7 +61,7 @@
       "status": "excluded_provider_terms",
       "original_images_republished": false,
       "sync_ready": false,
-      "last_checked_utc": "2026-11-27T09:50:15+00:00",
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
       "reference_image_candidates": [],
       "new_candidate_urls": [],
       "reason": "MetService NZ web terms restrict automated monitoring and scraping; external link only"
@@ -73,7 +73,7 @@
       "status": "source_html_available",
       "original_images_republished": false,
       "sync_ready": false,
-      "last_checked_utc": "2026-11-27T09:50:15+00:00",
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
       "reference_image_candidates": [],
       "new_candidate_urls": [],
       "explicit_utc_date_in_html": false
@@ -85,7 +85,7 @@
       "status": "source_html_available",
       "original_images_republished": false,
       "sync_ready": false,
-      "last_checked_utc": "2026-11-27T09:50:15+00:00",
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
       "reference_image_candidates": [],
       "new_candidate_urls": [],
       "explicit_utc_date_in_html": false
@@ -97,10 +97,94 @@
       "status": "source_html_available",
       "original_images_republished": false,
       "sync_ready": false,
-      "last_checked_utc": "2026-11-27T09:50:15+00:00",
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
       "reference_image_candidates": [],
       "new_candidate_urls": [],
       "explicit_utc_date_in_html": false
+    },
+    {
+      "id": "dmc",
+      "country": "Chile",
+      "source_url": "https://climatologia.meteochile.gob.cl/application/historico/cartaSuperficie",
+      "status": "manual_review_required",
+      "original_images_republished": false,
+      "sync_ready": false,
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
+      "reference_image_candidates": [],
+      "new_candidate_urls": [],
+      "reason": "Historical archive; automated access and individual image rights pending"
+    },
+    {
+      "id": "inmet",
+      "country": "Brasilien",
+      "source_url": "https://portal.inmet.gov.br/cartasinotica",
+      "status": "manual_review_required",
+      "original_images_republished": false,
+      "sync_ready": false,
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
+      "reference_image_candidates": [],
+      "new_candidate_urls": [],
+      "reason": "ZIP archive; inspect contents and reuse terms before downloading"
+    },
+    {
+      "id": "pmd",
+      "country": "Pakistan",
+      "source_url": "https://www.weather.gov.pk/aviation/weather-charts",
+      "status": "manual_review_required",
+      "original_images_republished": false,
+      "sync_ready": false,
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
+      "reference_image_candidates": [],
+      "new_candidate_urls": [],
+      "reason": "Image timestamps and automated access terms pending"
+    },
+    {
+      "id": "smn",
+      "country": "Argentinien",
+      "source_url": "https://repositorio.smn.gob.ar/",
+      "status": "manual_review_required",
+      "original_images_republished": false,
+      "sync_ready": false,
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
+      "reference_image_candidates": [],
+      "new_candidate_urls": [],
+      "reason": "Internal archive; public feed and permission pending"
+    },
+    {
+      "id": "ncm",
+      "country": "Saudi-Arabien",
+      "source_url": "https://api-doc.ncm.gov.sa/en/api/request/advanced-requests/isolines",
+      "status": "manual_review_required",
+      "original_images_republished": false,
+      "sync_ready": false,
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
+      "reference_image_candidates": [],
+      "new_candidate_urls": [],
+      "reason": "Authenticated model API; credentials and license pending"
+    },
+    {
+      "id": "kmd",
+      "country": "Kuwait",
+      "source_url": "https://www.met.gov.kw/Analysis/sfc.php?lang=eng",
+      "status": "manual_review_required",
+      "original_images_republished": false,
+      "sync_ready": false,
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
+      "reference_image_candidates": [],
+      "new_candidate_urls": [],
+      "reason": "Written permission required for republication; automated access terms pending"
+    },
+    {
+      "id": "bmd",
+      "country": "Bangladesch",
+      "source_url": "https://server6.bmd.gov.bd/en/p/Weather-Charts",
+      "status": "manual_review_required",
+      "original_images_republished": false,
+      "sync_ready": false,
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
+      "reference_image_candidates": [],
+      "new_candidate_urls": [],
+      "reason": "Image availability and automated access terms pending"
     },
     {
       "id": "imd",
@@ -109,7 +193,7 @@
       "status": "source_html_available",
       "original_images_republished": false,
       "sync_ready": false,
-      "last_checked_utc": "2026-11-27T09:50:15+00:00",
+      "last_checked_utc": "2026-12-07T12:59:14+00:00",
       "reference_image_candidates": [],
       "new_candidate_urls": [],
       "explicit_utc_date_in_html": false

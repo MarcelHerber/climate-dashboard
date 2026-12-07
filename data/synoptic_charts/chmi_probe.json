@@ -1,10 +1,39 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-11-27T09:50:35+00:00",
+  "generated_utc": "2026-12-07T12:59:27+00:00",
   "provider": "ČHMÚ",
   "source_page": "https://www.chmi.cz/predpoved-pocasi/synopticka-situace",
-  "state": "fetch_error",
+  "state": "static_metadata_only",
   "verified_utc_charts": 0,
-  "note": "Only original charts with independently published UTC validity can be included.",
-  "reason": "UnicodeEncodeError: 'latin-1' codec can't encode character '\\u010c' in position 29: ordinal not in range(256)"
+  "note": "No independently dated synoptic image found in static HTML. Dynamic provider API not yet identified; link to original page only.",
+  "html_bytes": 247137,
+  "links_seen": 279,
+  "trusted_links": 246,
+  "dated_synoptic_images": 0,
+  "synoptic_image_links": [],
+  "dated_image_paths": [],
+  "js_resources": [
+    "https://www.chmi.cz/o/chmu-theme/js/vendor/jquery-3.7.1.min.js",
+    "https://www.chmi.cz/o/chmu-theme/js/vendor/glightbox.min.js",
+    "https://www.chmi.cz/o/chmu-theme/js/vendor/choices.min.js",
+    "https://www.chmi.cz/o/chmu-theme/js/vendor/panzoom.min.js",
+    "https://www.chmi.cz/o/chmu-theme/js/ga.js",
+    "https://www.chmi.cz/combo",
+    "https://www.chmi.cz/o/frontend-js-loader-modules-extender/loader.js",
+    "https://www.chmi.cz/o/chmu-theme/js/main.js"
+  ],
+  "synoptic_page_links": [
+    "https://www.chmi.cz/predpoved-pocasi/synopticka-situace",
+    "https://www.chmi.cz/voda/aktualni-stav-rek-povodnova-mapa",
+    "https://www.chmi.cz/namerena-data/data-z-mericich-stanic/aktualni-mapy-kvality-ovzdusi-cr",
+    "https://www.chmi.cz/namerena-data/historicka-data/mapy-teploty-vzduchu",
+    "https://www.chmi.cz/namerena-data/historicka-data/mapy-srazkovych-uhrnu",
+    "https://www.chmi.cz/voda/aktualni-stav-rek-povodnova-mapa/praha",
+    "https://www.chmi.cz/voda/aktualni-stav-rek-povodnova-mapa/stredocesky-kraj",
+    "https://www.chmi.cz/voda/aktualni-stav-rek-povodnova-mapa/jihocesky-kraj",
+    "https://www.chmi.cz/voda/aktualni-stav-rek-povodnova-mapa/plzensky-kraj",
+    "https://www.chmi.cz/voda/aktualni-stav-rek-povodnova-mapa/karlovarsky-kraj",
+    "https://www.chmi.cz/voda/aktualni-stav-rek-povodnova-mapa/ustecky-kraj",
+    "https://www.chmi.cz/voda/aktualni-stav-rek-povodnova-mapa/liberecky-kraj"
+  ]
 }
