@@ -392,7 +392,7 @@ function render(){
     const obsCard=observedOnly&&k===MODEL_ORDER[0];
     card.hidden=!m&&!obsCard;const title=card.querySelector("h3");if(title)title.textContent=obsCard?(hydroMode()?"Beobachtete Monatssumme":"Beobachtetes Periodenmittel"):MODEL_LABELS[k]||k;
     const meta=card.querySelector(".state-monthly-model-meta");
-    if(meta)meta.textContent=m?`${m.member_count} Member · Prognose bis ${dateShort(m.forecast_through)} · ${m.support_points} Stützpunkte · ${m.run?"Lauf "+fmtRun(m.run):m.retrieved_at?"Datenabruf "+fmtRun(m.retrieved_at):"Laufzeit nicht gemeldet"}${modelFreshness(m)?" · "+modelFreshness(m):""}`:obsCard?`Nur ${paramConfig().source}-Beobachtungen`:"nicht verfügbar";
+    if(meta)meta.textContent=m?`${m.member_count} Member · Prognose bis ${dateShort(m.forecast_through)} · ${m.support_points} Stützpunkte · ${m.run?"Lauf "+fmtRun(m.run):m.retrieved_at?"Datenabruf "+fmtRun(m.retrieved_at):"Laufzeit nicht gemeldet"}${modelFreshness(m)?" · "+modelFreshness(m):""}`:obsCard?`Nur ${selectedParameter()==="sunshine"&&Object.keys(parameterDoc()?.observation_estimated_days||{}).length?"DUETT + vorläufige Stationsschätzung":paramConfig().source}-Daten`:"nicht verfügbar";
     if(m||obsCard){
       const datasets=displayDatasets(k,r);
       charts[k]=new Chart(canvas,{type:"line",data:{labels:labs,datasets},options:chartOptions(chartBounds(datasets))});
@@ -404,13 +404,16 @@ function renderHeader(r){
   const reg=el("stateMonthlyRegion")?.value||"Deutschland";
   if(hydroMode()){
     const d=parameterDoc(),config=paramConfig();
+    const estimatedDays=selectedParameter()==="sunshine"?Object.keys(d.observation_estimated_days||{}):[];
+    const observationLabel=estimatedDays.length?"DUETT + vorläufige DWD-SDK-Schätzung":config.source;
+    const estimateNote=estimatedDays.length?" · Stationsschätzung statt DUETT: "+estimatedDays.join(", "):"";
     const title=el("stateMonthlyTitle");
     if(title)title.textContent=`${reg} · ${config.label} · ${MONTHS[(d.month||1)-1]} ${d.year}`;
     const info=el("stateMonthlyInfo");
     const normal=historicalMonthNormal(selectedParameter(),reg);
     const normalText=normal===null?`Klimareferenz ${referenceLabel()} noch nicht verfügbar`:`${referenceLabel()}: Monatsgesamtwert ${fmt(normal,1)} ${config.unit}`;
     if(info){
-      info.innerHTML=(r.observed_through?`<strong>${config.source} bis ${dateShort(r.observed_through)}</strong><span>Bisher ${fmt(r.observed_current,1)} ${config.unit}</span><span>Beobachtung + Ensemblefortschreibung</span>`:`<strong>Noch keine Beobachtungen – reine Ensemble-Prognose</strong>`)+`<span>${normalText}</span>`;
+      info.innerHTML=(r.observed_through?`<strong>${observationLabel} bis ${dateShort(r.observed_through)}</strong><span>Bisher ${fmt(r.observed_current,1)} ${config.unit}</span><span>Beobachtung + Ensemblefortschreibung</span>`:`<strong>Noch keine Beobachtungen – reine Ensemble-Prognose</strong>`)+`<span>${normalText}</span>`;
       if(hydroMode()){
         const daily=dailyHydroRunning(reg);
         const index=(d.dates||[]).indexOf(r.observed_through);
@@ -453,7 +456,7 @@ function renderHeader(r){
     const daySeries=dailyHydroRunning(reg),dayAvailable=oldReferenceSelected()?readyReference(daySeries):daySeries?.some(v=>v!=null);
     const refPending=oldReferenceSelected()&&(!dayAvailable||normal===null);
     const freshness=freshnessWarning(d,r.models,complete,preview);
-    setStatus(`${d.observation_data_through?`Datenstand ${config.source}: ${d.observation_data_through}`:"Noch keine Beobachtungen"} · Generiert ${label} · ${complete?"Monat vollständig beobachtet":`${Object.keys(r.models||{}).length}/4 Ensemblemodelle`}${preview?" · Reichweite je Modell unterschiedlich":""}${retained?` · ${retained} aus vorherigen Läufen`:""}${qcText}${refPending?` · Klimareferenz ${referenceLabel()} noch nicht vollständig verfügbar`:""}${freshness}`,!freshness&&!refPending&&(complete||(preview||Object.keys(r.models||{}).length===4)&&!qcWarning&&!retained)?"ok":"warn");
+    setStatus(`${d.observation_data_through?`Datenstand ${observationLabel}: ${d.observation_data_through}`:"Noch keine Beobachtungen"} · Generiert ${label} · ${complete?"Monat vollständig beobachtet":`${Object.keys(r.models||{}).length}/4 Ensemblemodelle`}${preview?" · Reichweite je Modell unterschiedlich":""}${retained?` · ${retained} aus vorherigen Läufen`:""}${qcText}${estimateNote}${refPending?` · Klimareferenz ${referenceLabel()} noch nicht vollständig verfügbar`:""}${freshness}`,!estimatedDays.length&&!freshness&&!refPending&&(complete||(preview||Object.keys(r.models||{}).length===4)&&!qcWarning&&!retained)?"ok":"warn");
     const note=el("stateMonthlyDataNote");
     if(note){
       const refNote=dayAvailable?
@@ -466,7 +469,7 @@ function renderHeader(r){
         selectedMetric()==="anomaly"?
         "Diese Darstellung zeigt Abweichungen vom kumulierten Tagesklimamittel; die Nulllinie bedeutet genau im Mittel.":
         "Diese Darstellung zeigt absolute kumulierte Gebietssummen.";
-      note.textContent=`${config.source} · ${config.unit} · ${metricDescription} ${refNote} Modellprognosen sind Flächenannäherungen aus Stützpunkten. ${selectedParameter()==="sunshine"?"Historische Sonnenschein-Norm: stationsinterpoliertes DWD-Raster; aktuelle DUETT-Daten kombinieren Satellit und Stationen, daher methodischer Unterschied. Die historische Sonnenschein-Tagesreferenz ist eine stationsbasierte Rekonstruktion und methodisch nicht identisch mit DUETT.":""} Fehlende Tage werden nicht zu null.`;
+      note.textContent=`${observationLabel}${estimateNote} · ${config.unit} · ${metricDescription} ${refNote} Modellprognosen sind Flächenannäherungen aus Stützpunkten. ${selectedParameter()==="sunshine"?"Historische Sonnenschein-Norm: stationsinterpoliertes DWD-Raster; aktuelle DUETT-Daten kombinieren Satellit und Stationen, daher methodischer Unterschied. Die historische Sonnenschein-Tagesreferenz ist eine stationsbasierte Rekonstruktion und methodisch nicht identisch mit DUETT.":""} Fehlende Tage werden nicht zu null.`;
     }
     return;
   }

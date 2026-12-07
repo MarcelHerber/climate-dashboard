@@ -29,6 +29,9 @@ def compare(duett: dict, station: dict, *, warn_relative: float = .25, warn_hour
     if cutoff not in days:
         return outcome
     n = days.index(cutoff)
+    if any(day in duett.get("day_sources", {}) for day in days[:n+1]):
+        outcome["note"] = "Comparison skipped: cumulative period includes SDK station estimates."
+        return outcome
     for region, data in duett.get("regions", {}).items():
         reference = station.get("areas", {}).get(region, {}).get("sun")
         if not isinstance(reference, (int, float)) or not math.isfinite(reference):

@@ -55,6 +55,8 @@ def build_payload(doc: dict, models: dict, *, target=None) -> dict:
     validate_observations(doc)
     year, month = target or tuple(map(int, doc["month"].split("-")))
     observed_days, daily = month_observations(doc, year, month)
+    estimated_days = {day: doc.get("day_sources", {})[day] for day in observed_days
+                      if doc.get("day_sources", {}).get(day, {}).get("kind") == "dwd_sdk_idw"}
     period_dates = [date(year, month, d).isoformat()
                     for d in range(1, calendar.monthrange(year, month)[1]+1)]
     regions = {}
@@ -91,14 +93,16 @@ def build_payload(doc: dict, models: dict, *, target=None) -> dict:
         "dates": period_dates,
         "regions_order": list(REGION_ORDER),
         "models_order": list(models),
-        "observation_source": "DWD DUETT SDU 1km satellite+stations",
+        "observation_source": ("DWD DUETT + provisional DWD SDK station estimates" if estimated_days
+                               else "DWD DUETT SDU 1km satellite+stations"),
+        "observation_estimated_days": estimated_days,
         "observation_data_through": observed_days[-1] if observed_days else None,
         "forecast_source": "Open-Meteo Ensemble API (hourly sunshine_duration)",
         "climatology_available": False,
         "station_quality": doc.get("station_quality") if observed_days else None,
         "regions": regions,
         "method": {
-            "observation": "DUETT per-hour region means in minutes, accumulated to complete 24-hour UTC days and converted to hours",
+            "observation": "DUETT per-hour region means in minutes, accumulated to complete 24-hour UTC days and converted to hours. Flagged SDK days are provisional whole-day station IDW area estimates, not DUETT observations.",
             "forecast": "Hourly sunshine_duration per ensemble member (seconds), 24 hours ending 01:00 through next-day 00:00 UTC (closest to DUETT :50 synoptic hours), converted to hours; area support-point means",
             "gap_policy": "Missing observed hours or model hours are never counted as zero",
             "reference": "Climatology 1991-2020 will be added from a separate historical product",

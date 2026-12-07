@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import argparse
 import calendar
+import csv
+import zipfile
 import io
 import json
 import re
@@ -26,6 +28,7 @@ from pathlib import Path
 import numpy as np
 import requests
 import xarray as xr
+from pyproj import Transformer
 
 from build_hyras_tmean_regions import EXPECTED_STATES, build_masks, load_states
 
@@ -35,6 +38,10 @@ REGIONS = ("Deutschland", *EXPECTED_STATES)
 PATTERN = re.compile(r'href="(SDU_duett_1km_DE_60min_(\d{12})(?:_([A-Za-z0-9]+))?\.nc)"')
 USER_AGENT = "climate-dashboard-duett-sunshine/1.0 (+GitHub Actions)"
 MIN_COVERAGE = .90
+SDK_BASE = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/recent/"
+SDK_MIN_STATIONS = 45
+SDK_MAX_NEAREST_M = 60000
+SDK_MAX_SECOND_M = 100000
 
 
 def revision_rank(revision: str) -> tuple[int, str]:
@@ -156,6 +163,103 @@ def area_hourly_minutes(field: np.ndarray, masks: dict[str, np.ndarray], coverag
     return result
 
 
+def sdk_day_value(blob: bytes, day: str) -> float | None:
+    """DWD daily SDK, hours. Whitespace in legacy CSV headers is intentional."""
+    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+        member = next((name for name in archive.namelist()
+                       if "produkt_klima_tag" in name.lower() and name.lower().endswith(".txt")), None)
+        if member is None:
+            return None
+        reader = csv.DictReader(io.StringIO(archive.read(member).decode("latin-1")), delimiter=";")
+        for raw in reader:
+            row = {(k or "").strip(): (v or "").strip() for k, v in raw.items()}
+            if row.get("MESS_DATUM") != day.replace("-", ""):
+                continue
+            try:
+                value = float(row.get("SDK", "").replace(",", "."))
+            except ValueError:
+                continue
+            if np.isfinite(value) and 0 <= value <= 24:
+                return value
+    return None
+
+
+def sdk_interpolate(x, y, masks, positions, readings):
+    """Provisional daily area estimate from actual DWD stations, not a DUETT raster.
+
+    Use the verified DUETT grid and all region cells (including small states).
+    Require 3 nearest station candidates, at least 2 within 100 km, nearest <=60 km,
+    and >=90% valid area in EVERY region. Distances are EPSG:3035 metres.
+    """
+    if len(readings) < SDK_MIN_STATIONS:
+        raise ValueError(f"Too few SDK stations: {len(readings)} < {SDK_MIN_STATIONS}")
+    names = sorted(readings)
+    transform = Transformer.from_crs(4326, 3035, always_xy=True)
+    sx, sy = transform.transform([positions[k][1] for k in names],
+                                 [positions[k][0] for k in names])
+    coords = np.column_stack((sx, sy))
+    values = np.asarray([readings[k] for k in names], dtype=float)
+    if not np.all(np.isfinite(coords)) or not np.all(np.isfinite(values)) or np.any((values < 0) | (values > 24)):
+        raise ValueError("Invalid SDK station data")
+    union = np.logical_or.reduce(list(masks.values()))
+    iy, ix = np.nonzero(union)
+    points = np.column_stack((np.asarray(x)[ix], np.asarray(y)[iy]))
+    field = np.full(union.shape, np.nan, dtype=np.float64)
+    interpolated = np.full(len(points), np.nan)
+    for start in range(0, len(points), 800):
+        end = min(start + 800, len(points))
+        dist2 = np.square(points[start:end, None, :] - coords[None, :, :]).sum(axis=2)
+        nearest = np.argpartition(dist2, 2, axis=1)[:, :3]
+        d2 = np.take_along_axis(dist2, nearest, axis=1)
+        nearby = d2 <= SDK_MAX_SECOND_M ** 2
+        w = np.where(nearby, 1 / np.maximum(d2, 1000 ** 2), 0.0)
+        valid = (nearby.sum(axis=1) >= 2) & (d2.min(axis=1) <= SDK_MAX_NEAREST_M ** 2)
+        interpolated[start:end][valid] = ((values[nearest[valid]] * w[valid]).sum(axis=1)
+                                          / w[valid].sum(axis=1))
+    field[iy, ix] = interpolated
+    result, coverage = {}, {}
+    for region, mask in masks.items():
+        valid = mask & np.isfinite(field)
+        fraction = int(valid.sum()) / max(1, int(mask.sum()))
+        if fraction < MIN_COVERAGE:
+            raise ValueError(f"SDK {region} coverage {fraction:.1%} < {MIN_COVERAGE:.0%}")
+        result[region] = round(float(field[valid].mean()), 4)
+        coverage[region] = round(fraction, 4)
+    return result, coverage
+
+
+def sdk_fallback(day, x, y, masks, workers):
+    """Obtain independent daily SDK station data for a rejected DUETT day."""
+    listing = get(SDK_BASE, timeout=120).decode("latin-1")
+    ids = set(re.findall(r"tageswerte_KL_(\d{5})_akt\.zip", listing))
+    metadata = get(SDK_BASE + "KL_Tageswerte_Beschreibung_Stationen.txt").decode("latin-1")
+    positions = {}
+    stamp = day.replace("-", "")
+    pattern = re.compile(r"^\s*(\d{5})\s+(\d{8})\s+(\d{8})\s+-?\d+\s+([\d.]+)\s+([\d.]+)")
+    for line in metadata.splitlines():
+        m = pattern.match(line)
+        if m and m[2] <= stamp <= m[3]:
+            lat, lon = float(m[4]), float(m[5])
+            if 46 < lat < 56 and 5 < lon < 16:
+                positions[m[1]] = (lat, lon)
+    selected = sorted(ids.intersection(positions))
+    readings = {}
+    with ThreadPoolExecutor(max_workers=min(workers, 12)) as pool:
+        futures = {pool.submit(get, SDK_BASE + f"tageswerte_KL_{station}_akt.zip"): station
+                   for station in selected}
+        for future in as_completed(futures):
+            try:
+                value = sdk_day_value(future.result(), day)
+                if value is not None:
+                    readings[futures[future]] = value
+            except (ValueError, RuntimeError, OSError, zipfile.BadZipFile):
+                continue
+    values, coverage = sdk_interpolate(x, y, masks, positions, readings)
+    return values, {"kind": "dwd_sdk_idw", "stations": len(readings),
+                    "min_area_coverage": min(coverage.values()), "coverage": coverage,
+                    "method": "DWD daily SDK station readings, 1 km EPSG:3035 grid, 3-nearest IDW; provisional estimate, not DUETT"}
+
+
 def validate_previous(previous: dict, month: str) -> tuple[list[str], dict[str, list[float]]]:
     if not previous or previous.get("month") != month:
         return [], {name: [] for name in REGIONS}
@@ -197,7 +301,14 @@ def build(*, today: date, previous: dict | None, work: Path, workers: int = 8) -
     for name in REGIONS:
         daily[name] = daily[name][:keep]
 
-    process_days = available[keep:]
+    cached_sources = (previous or {}).get("day_sources", {}) if (previous or {}).get("month") == month else {}
+    day_sources = {day: cached_sources[day] for day in existing_days[:keep]
+                   if cached_sources.get(day, {}).get("kind") == "dwd_sdk_idw"}
+    # Recheck previously estimated days when the official hours are listed again.
+    # Do not re-download days already verified from DUETT.
+    process_days = [day for day in available[:keep]
+                    if day in day_sources and all(stamp in candidates for stamp in hour_keys(date.fromisoformat(day)))]
+    process_days += available[keep:]
     masks = None
     expected_x = expected_y = None
     def aggregate(blob: bytes, stamp: str) -> dict[str, float]:
@@ -236,18 +347,39 @@ def build(*, today: date, previous: dict | None, work: Path, workers: int = 8) -
                         print(f"DUETT rejected {stamp} {filename}: {exc}; {detail}", flush=True)
                 if stamp not in grids:
                     failures.append(stamp)
+        day_index = available.index(day)
         if len(grids) != 24:
-            raise ValueError(f"Not all DUETT hours valid for {day}; failed UTC timestamps: {', '.join(sorted(failures))}")
+            failed = ", ".join(sorted(failures))
+            if day_index < keep and day in day_sources:
+                print(f"DUETT still incomplete {day}; retaining previously verified SDK estimate", flush=True)
+                continue
+            if masks is None:
+                raise ValueError(f"Not all DUETT hours valid for {day}; failed UTC timestamps: {failed}; no verified grid")
+            try:
+                day_values, provenance = sdk_fallback(day, expected_x, expected_y, masks, workers)
+            except Exception as exc:
+                raise ValueError(f"Not all DUETT hours valid for {day}; failed UTC timestamps: {failed}; SDK fallback unavailable: {exc}") from exc
+            provenance["failed_duett_hours"] = sorted(failures)
+            day_sources[day] = provenance
+            print(f"DUETT {day}: provisional SDK area estimate ({provenance['stations']} stations, min coverage {provenance['min_area_coverage']:.1%}); failed hours {failed}", flush=True)
+        else:
+            day_values = {name: round(sum(grids[stamp][name] for stamp in stamps) / 60, 4)
+                          for name in REGIONS}
+            day_sources.pop(day, None)
+            print(f"DUETT day complete: {day}", flush=True)
         for name in REGIONS:
-            # SDU is minutes per hour, not hours, and each day has 24 UTC hours.
-            daily[name].append(round(sum(grids[stamp][name] for stamp in stamps) / 60, 4))
-        print(f"DUETT day complete: {day}", flush=True)
+            if day_index < len(daily[name]):
+                daily[name][day_index] = day_values[name]
+            else:
+                daily[name].append(day_values[name])
 
-    dates = available[:keep + len(process_days)]
+    dates = available
     return {
         "schema_version": 1,
         "product": "state_monthly_duett_sunshine_observations",
-        "source": "DWD DUETT SDU 1km synoptic 60min (satellite + stations)",
+        "source": ("DWD DUETT SDU 1km + provisional DWD SDK station estimates on flagged days"
+                   if day_sources else "DWD DUETT SDU 1km synoptic 60min (satellite + stations)"),
+        "day_sources": day_sources,
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "month": month,
         "data_through": dates[-1] if dates else None,
@@ -264,7 +396,7 @@ def build(*, today: date, previous: dict | None, work: Path, workers: int = 8) -
         "unit": "h",
         "forecast": False,
         "complete": len(dates) == calendar.monthrange(target_day.year, target_day.month)[1],
-        "method": "24 UTC synoptic hours (00:50-23:50) per day; DUETT SDU minutes/60; area mean EPSG:3035, min 90% coverage each hour, no zero-filled missing hours",
+        "method": "24 UTC synoptic hours (00:50-23:50) per DUETT day; SDU minutes/60; area mean EPSG:3035, min 90% coverage each hour; flagged SDK days are whole-day provisional station IDW estimates (different daily observation convention possible), min 90% spatial coverage in every region; no zero-filled missing hours",
         "station_note": "DUETT already blends stations and satellite; independent station checks should not be added again to the area mean.",
     }
 

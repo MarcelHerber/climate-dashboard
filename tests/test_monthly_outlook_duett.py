@@ -324,12 +324,68 @@ class DuettFilenameSchemaTests(unittest.TestCase):
                 patch.object(duett, "load_sdu", side_effect=fake_load), \
                 patch.object(duett, "build_masks", return_value=masks), \
                 patch.object(duett, "load_states", return_value={}), \
+                patch.object(duett, "sdk_fallback", side_effect=ValueError("no stations")), \
                 redirect_stdout(io.StringIO()) as log:
             with self.assertRaisesRegex(ValueError, ", ".join(bad)):
                 duett.build(today=date(2026, 12, 2), previous=None, work=Path(tmp), workers=2)
         for stamp in bad:
             self.assertIn("DUETT rejected " + stamp, log.getvalue())
         self.assertNotIn("DUETT day complete", log.getvalue())
+
+
+    def test_sdk_fallback_is_whole_day_labelled_and_replaced_when_duett_recovers(self):
+        day = date(2026, 12, 1)
+        names = day_names(day) + day_names(date(2026, 12, 2))
+        axis = np.array([0, 1000], dtype=float)
+        masks = {r: np.ones((2, 2), dtype=bool) for r in TEST_REGIONS}
+        bad = "202612011250"
+        recovery = False
+        def fake_get(url, **kwargs):
+            return page(names).encode() if url == duett.BASE else url.encode()
+        def fake_load(blob):
+            v = np.nan if bad in blob.decode() and not recovery else 30.0
+            return axis, axis, np.full((2, 2), v)
+        estimate = ({r: 2.5 for r in TEST_REGIONS},
+                    {"kind": "dwd_sdk_idw", "stations": 100, "min_area_coverage": .95})
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(duett, "REGIONS", TEST_REGIONS), \
+                patch.object(duett, "get", side_effect=fake_get), \
+                patch.object(duett, "load_sdu", side_effect=fake_load), \
+                patch.object(duett, "build_masks", return_value=masks), \
+                patch.object(duett, "load_states", return_value={}), \
+                patch.object(duett, "sdk_fallback", return_value=estimate) as fallback:
+            payload = duett.build(today=date(2026, 12, 3), previous=None, work=Path(tmp), workers=2)
+            self.assertEqual(payload["regions"]["Deutschland"]["daily"], [2.5, 12.0])
+            self.assertEqual(payload["day_sources"]["2026-12-01"]["failed_duett_hours"], [bad])
+            self.assertEqual(fallback.call_count, 1)
+            recovery = True
+            recovered = duett.build(today=date(2026, 12, 3), previous=payload, work=Path(tmp), workers=2)
+            self.assertEqual(recovered["regions"]["Deutschland"]["daily"], [12.0, 12.0])
+            self.assertEqual(recovered["day_sources"], {})
+            self.assertEqual(fallback.call_count, 1)
+
+    def test_sdk_csv_with_padded_headers_and_missing_values(self):
+        import zipfile
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as archive:
+            archive.writestr("produkt_klima_tag_test.txt",
+                             "STATIONS_ID; MESS_DATUM; SDK; eor\n1;20261201;2.5;eor\n1;20261202;-999;eor\n")
+        self.assertEqual(duett.sdk_day_value(stream.getvalue(), "2026-12-01"), 2.5)
+        self.assertIsNone(duett.sdk_day_value(stream.getvalue(), "2026-12-02"))
+
+    def test_sdk_interpolation_requires_local_coverage(self):
+        axis_x = np.array([4321000., 4322000.])
+        axis_y = np.array([3210000., 3211000.])
+        masks = {"Deutschland": np.ones((2, 2), dtype=bool)}
+        positions = {"1": (52., 10.), "2": (52.01, 10.01), "3": (52.02, 10.02)}
+        with patch.object(duett, "SDK_MIN_STATIONS", 3):
+            values, coverage = duett.sdk_interpolate(axis_x, axis_y, masks, positions,
+                                                      {k: 2.0 for k in positions})
+            self.assertEqual(values["Deutschland"], 2.0)
+            self.assertEqual(coverage["Deutschland"], 1.0)
+            with self.assertRaisesRegex(ValueError, "coverage"):
+                duett.sdk_interpolate(axis_x + 1000000, axis_y, masks, positions,
+                                      {k: 2.0 for k in positions})
 
 
 if __name__ == "__main__":
