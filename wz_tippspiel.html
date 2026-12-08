@@ -71,7 +71,8 @@ function score(e,values,base){
    if(!Number.isFinite(actual)||!Number.isFinite(tip))return {dev:null,p:null};
    const rounded=Math.sign(actual)*Math.round((Math.abs(actual)+Number.EPSILON)*factor)/factor;
    const dev=Math.round((tip-rounded)*1e9)/1e9;
-   return {dev,p:Math.round(Math.max(rule.floor,rule.max_points-rule.penalty_per_step*Math.abs(dev)*factor)*1e9)/1e9};
+   const penalty=c.rule?.penalty_per_step??rule.penalty_per_step;
+   return {dev,p:Math.round(Math.max(rule.floor,rule.max_points-penalty*Math.abs(dev)*factor)*1e9)/1e9};
   });
   const used=metrics.filter(x=>x.p!=null).length;
   const calculated=used?Math.round(metrics.reduce((n,x)=>n+(x.p??0),0)*1e9)/1e9:null;
