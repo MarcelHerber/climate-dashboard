@@ -1910,8 +1910,15 @@ PY
 import json
 from pathlib import Path
 data=json.loads(Path("data/synoptic_charts/worldwide_source_watch.json").read_text(encoding="utf-8"))
-assert data["schema_version"]==1 and data["source_count"]==9
+assert data["schema_version"]==1
+sources=data["sources"]
+assert isinstance(sources,list) and sources, "Worldwide source watch: empty or invalid sources"
+assert type(data["source_count"]) is int and data["source_count"]==len(sources), "Worldwide source watch: source count mismatch"
+ids=[s["id"] for s in sources]
+assert all(isinstance(i,str) and i.strip() for i in ids) and len(ids)==len(set(ids)), "Worldwide source watch: missing or duplicate source IDs"
 assert data["no_image_copied"] is True and data["no_automatic_chart_publication"] is True
+assert all(s["original_images_republished"] is False and s["sync_ready"] is False for s in sources), "Worldwide source watch: unexpected image publication or sync approval"
+print("Worldwide source watch: validated",len(sources),"independent source records")
 PY
     cp data/synoptic_charts/worldwide_source_watch.json _site/data/synoptic_charts/
   fi
