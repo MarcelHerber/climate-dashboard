@@ -1,0 +1,121 @@
+{
+  "ready": true,
+  "period": "2026-11",
+  "year": 2026,
+  "month": 11,
+  "label": "November 2026",
+  "products": {
+    "t850": {
+      "label": "Temperatur 850 hPa",
+      "short_label": "T850",
+      "unit": "°C",
+      "level_hpa": 850,
+      "absolute": {
+        "file": "era5_europe/archive/2026-11/t850_absolute.png"
+      },
+      "anomaly": {
+        "file": "era5_europe/archive/2026-11/t850_anomaly.png",
+        "reference_period": "1991–2020"
+      },
+      "rank": {
+        "file": "era5_europe/archive/2026-11/t850_rank.png",
+        "history_start": 1940,
+        "history_end": 2026,
+        "comparison_years": 86,
+        "total_rank_positions": 87,
+        "direction": "1 = wärmster",
+        "rank1_area_percent": 2.977473508438128,
+        "top3_area_percent": 12.779988409597912
+      },
+      "stats": {
+        "current_area_mean": 5.633555665260005,
+        "reference_area_mean": 4.703007855174581,
+        "anomaly_area_mean": 0.9305478101364689
+      }
+    },
+    "z500": {
+      "label": "Geopotentialhöhe 500 hPa",
+      "short_label": "Z500",
+      "unit": "gpm",
+      "level_hpa": 500,
+      "absolute": {
+        "file": "era5_europe/archive/2026-11/z500_absolute.png"
+      },
+      "anomaly": {
+        "file": "era5_europe/archive/2026-11/z500_anomaly.png",
+        "reference_period": "1991–2020"
+      },
+      "rank": {
+        "file": "era5_europe/archive/2026-11/z500_rank.png",
+        "history_start": 1940,
+        "history_end": 2026,
+        "comparison_years": 86,
+        "total_rank_positions": 87,
+        "direction": "1 = höchste Geopotentialhöhe",
+        "rank1_area_percent": 20.175059736226135,
+        "top3_area_percent": 26.970178906328073
+      },
+      "stats": {
+        "current_area_mean": 5625.10603635431,
+        "reference_area_mean": 5610.831978382344,
+        "anomaly_area_mean": 14.274057971966618
+      }
+    },
+    "wind300": {
+      "label": "Wind 300 hPa",
+      "short_label": "300-hPa-Wind",
+      "unit": "m/s",
+      "level_hpa": 300,
+      "absolute": {
+        "file": "era5_europe/archive/2026-11/wind300_absolute.png"
+      },
+      "anomaly": {
+        "file": "era5_europe/archive/2026-11/wind300_anomaly.png",
+        "reference_period": "1991–2020"
+      },
+      "rank": {
+        "file": "era5_europe/archive/2026-11/wind300_rank.png",
+        "history_start": 1940,
+        "history_end": 2026,
+        "comparison_years": 86,
+        "total_rank_positions": 87,
+        "direction": "1 = stärkster Wind",
+        "rank1_area_percent": 0.8826323703699535,
+        "top3_area_percent": 4.307476984115044
+      },
+      "stats": {
+        "current_area_mean": 17.52558953278001,
+        "reference_area_mean": 17.827987828839486,
+        "anomaly_area_mean": -0.30239829597272694
+      }
+    },
+    "mslp": {
+      "label": "Luftdruck auf Meereshöhe",
+      "short_label": "MSLP",
+      "unit": "hPa",
+      "level_hpa": null,
+      "absolute": {
+        "file": "era5_europe/archive/2026-11/mslp_absolute.png"
+      },
+      "anomaly": {
+        "file": "era5_europe/archive/2026-11/mslp_anomaly.png",
+        "reference_period": "1991–2020"
+      },
+      "rank": {
+        "file": "era5_europe/archive/2026-11/mslp_rank.png",
+        "history_start": 1940,
+        "history_end": 2026,
+        "comparison_years": 86,
+        "total_rank_positions": 87,
+        "direction": "1 = höchster Luftdruck",
+        "rank1_area_percent": 0.5825043474523585,
+        "top3_area_percent": 4.349180044479498
+      },
+      "stats": {
+        "current_area_mean": 1014.8883956591687,
+        "reference_area_mean": 1015.0171441699446,
+        "anomaly_area_mean": -0.1287485107758567
+      }
+    }
+  }
+}
