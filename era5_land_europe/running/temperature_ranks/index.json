@@ -1,6 +1,6 @@
 {
   "ready": true,
-  "data_through": "2026-11-30",
+  "data_through": "2026-12-01",
   "current_year": 2026,
   "history_start": 1950,
   "history_end": 2025,
@@ -11,17 +11,17 @@
   "products": {
     "day": {
       "file": "era5_land_europe/running/temperature_ranks/temperature_day_rank.png",
-      "label": "30.11.2026",
+      "label": "01.12.2026",
       "unit": "Rang",
       "history_start": 1950,
       "history_end": 2025,
       "comparison_years": 76,
       "total_rank_positions": 77,
       "rank_direction": "1 = wärmster",
-      "note": "Vergleich des 30.11. mit demselben Kalendertag 1950–2025.",
+      "note": "Vergleich des 01.12. mit demselben Kalendertag 1950–2025.",
       "stats": {
-        "rank1_area_percent": 0.28986244509867926,
-        "top3_area_percent": 1.9113284693127142,
+        "rank1_area_percent": 2.0168563159597377,
+        "top3_area_percent": 5.47159825739512,
         "valid_gridpoints": 125942,
         "min_rank": 1,
         "max_rank": 77
@@ -29,55 +29,55 @@
     },
     "month_to_date": {
       "file": "era5_land_europe/running/temperature_ranks/temperature_month_to_date_rank.png",
-      "label": "01.–30.11.2026",
+      "label": "01.–01.12.2026",
       "unit": "Rang",
       "history_start": 1950,
       "history_end": 2025,
       "comparison_years": 76,
       "total_rank_positions": 77,
       "rank_direction": "1 = wärmster",
-      "note": "Vergleich 01.–30.11. mit demselben Monatsabschnitt 1950–2025.",
+      "note": "Vergleich 01.–01.12. mit demselben Monatsabschnitt 1950–2025.",
       "stats": {
-        "rank1_area_percent": 2.0242857053035084,
-        "top3_area_percent": 5.629631250188182,
+        "rank1_area_percent": 2.0168563159597377,
+        "top3_area_percent": 5.47159825739512,
         "valid_gridpoints": 125942,
         "min_rank": 1,
-        "max_rank": 72
+        "max_rank": 77
       }
     },
     "season_to_date": {
       "file": "era5_land_europe/running/temperature_ranks/temperature_season_to_date_rank.png",
-      "label": "Herbst · 01.09.2026–30.11.2026",
+      "label": "Winter · 01.12.2026–01.12.2026",
       "unit": "Rang",
-      "season_key": "autumn",
-      "season_name": "Herbst",
+      "season_key": "winter",
+      "season_name": "Winter",
       "history_start": 1950,
       "history_end": 2025,
       "comparison_years": 76,
       "total_rank_positions": 77,
       "rank_direction": "1 = wärmster",
-      "note": "Vergleich Herbst ab 01.09. bis 30.11. mit demselben Jahreszeitenabschnitt 1950–2025.",
+      "note": "Vergleich Winter ab 01.12. bis 01.12. mit demselben Jahreszeitenabschnitt 1950–2025.",
       "stats": {
-        "rank1_area_percent": 9.444039947600528,
-        "top3_area_percent": 26.741776582506297,
+        "rank1_area_percent": 2.0168563159597377,
+        "top3_area_percent": 5.47159825739512,
         "valid_gridpoints": 125942,
         "min_rank": 1,
-        "max_rank": 56
+        "max_rank": 77
       }
     },
     "year_to_date": {
       "file": "era5_land_europe/running/temperature_ranks/temperature_year_to_date_rank.png",
-      "label": "01.01.–30.11.2026",
+      "label": "01.01.–01.12.2026",
       "unit": "Rang",
       "history_start": 1950,
       "history_end": 2025,
       "comparison_years": 76,
       "total_rank_positions": 77,
       "rank_direction": "1 = wärmster",
-      "note": "Vergleich 01.01.–30.11. mit demselben Jahresabschnitt 1950–2025.",
+      "note": "Vergleich 01.01.–01.12. mit demselben Jahresabschnitt 1950–2025.",
       "stats": {
-        "rank1_area_percent": 18.174325539938987,
-        "top3_area_percent": 29.810424515089913,
+        "rank1_area_percent": 18.161420113579144,
+        "top3_area_percent": 29.595401772821706,
         "valid_gridpoints": 125942,
         "min_rank": 1,
         "max_rank": 65
@@ -418,7 +418,8 @@
     "2026-11-27",
     "2026-11-28",
     "2026-11-29",
-    "2026-11-30"
+    "2026-11-30",
+    "2026-12-01"
   ],
   "archive_index_pattern": "era5_land_europe/running/temperature_ranks/archive/{date}/index.json",
   "archive_image_format": "lossless-webp"
