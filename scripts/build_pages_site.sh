@@ -268,7 +268,12 @@ assert set(d)=={"version","season","updated","source","events"} and d["version"]
 for e in d["events"]:
     assert set(e)=={"id","date","title","columns","rows","published","source","rule"}
     for c in e["columns"]:
-        assert set(c)=={"label","unit","window","observation","status"}
+        required_column_keys={"label","unit","window","observation","status"}
+        assert required_column_keys <= set(c) <= required_column_keys | {"rule"}, (e["id"], "invalid column fields", sorted(c))
+        if "rule" in c:
+            assert isinstance(c["rule"],dict) and set(c["rule"])=={"penalty_per_step"}, (e["id"], "invalid column rule")
+            penalty=c["rule"]["penalty_per_step"]
+            assert type(penalty) in (int,float) and 0 < penalty <= 100, (e["id"], "invalid penalty_per_step", penalty)
     assert set(e["rule"])=={"max_points","penalty_per_step","precision","floor","confirmed"}
     for r in e["rows"]:
         assert set(r)=={"name","tips"} and len(r["tips"])==len(e["columns"])
