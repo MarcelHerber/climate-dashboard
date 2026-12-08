@@ -1,9 +1,9 @@
 {
   "ready": true,
   "payload_version": 10,
-  "generated_at": "2026-12-06T23:04:40+00:00",
-  "latest_month_key": "2026-10",
-  "data_through": "2026-10-31",
+  "generated_at": "2026-12-08T03:59:49+00:00",
+  "latest_month_key": "2026-11",
+  "data_through": "2026-11-30",
   "reference_period": "1991–2020",
   "dataset": "reanalysis-era5-land-monthly-means",
   "source": "Copernicus Climate Change Service / ECMWF · ERA5-Land monthly averaged data",
@@ -87,7 +87,8 @@
       7,
       8,
       9,
-      10
+      10,
+      11
     ]
   },
   "click_geometry": {
@@ -130,10 +131,10 @@
   "periods": {
     "latest_month": {
       "id": "latest_month",
-      "label": "Oktober 2026",
+      "label": "November 2026",
       "year": 2026,
       "months": [
-        10
+        11
       ],
       "temperature": {
         "absolute": {
@@ -147,9 +148,9 @@
           "label": "Abweichung 1991–2020"
         },
         "stats": {
-          "current": 11.11482911921168,
-          "reference": 9.38870149318387,
-          "difference": 1.726127626027811
+          "current": 4.745850071442727,
+          "reference": 3.7911337979744837,
+          "difference": 0.9547162734682435
         },
         "rank": {
           "file": "era5_land_europe/maps/temperature_latest_month_rank.png",
@@ -160,8 +161,8 @@
           "rank_direction": "1 = wärmster",
           "note": "Historischer Temperaturrang am 0,1°-Gitterpunkt für denselben Zeitraum 1950–2026. Rang 1 ist der wärmste Wert; die Historienfelder stammen aus dem kompakten 0,1°-Archiv.",
           "stats": {
-            "rank_area_percent": 2.3010444818622617,
-            "top3_area_percent": 19.473629086051496,
+            "rank_area_percent": 2.0204970180137525,
+            "top3_area_percent": 5.704510391527788,
             "valid_gridpoints": 125942
           }
         }
@@ -178,9 +179,9 @@
           "label": "Prozent vom Mittel 1991–2020"
         },
         "stats": {
-          "current": 32.78903943679143,
-          "reference": 33.62710449099048,
-          "percent": 97.50776920319264
+          "current": 40.661928042981664,
+          "reference": 32.838072399139335,
+          "percent": 123.82556304994135
         }
       },
       "soil_moisture": {
@@ -207,13 +208,13 @@
               "label": "Perzentil / Dürreklasse 1991–2020"
             },
             "stats": {
-              "current": 0.2928719994430898,
-              "reference": 0.3014813883094309,
-              "difference": -0.008609388866341106,
-              "dry_area_percent": 32.53161464108687,
-              "very_dry_area_percent": 18.992986273069818,
-              "wet_area_percent": 18.146457398427945,
-              "very_wet_area_percent": 10.92277192991967
+              "current": 0.33175868962904487,
+              "reference": 0.32667546351935256,
+              "difference": 0.005083226109692307,
+              "dry_area_percent": 21.682408103338634,
+              "very_dry_area_percent": 9.244918930475029,
+              "wet_area_percent": 22.84289521743359,
+              "very_wet_area_percent": 16.209968204355825
             }
           },
           "layer2": {
@@ -238,13 +239,13 @@
               "label": "Perzentil / Dürreklasse 1991–2020"
             },
             "stats": {
-              "current": 0.283222215394239,
-              "reference": 0.29630955797675196,
-              "difference": -0.013087342582512984,
-              "dry_area_percent": 35.51128750178184,
-              "very_dry_area_percent": 21.365614014945493,
-              "wet_area_percent": 19.231479368183788,
-              "very_wet_area_percent": 11.212125265414045
+              "current": 0.32577944605433956,
+              "reference": 0.3228023383925729,
+              "difference": 0.002977107661766676,
+              "dry_area_percent": 23.7052805949279,
+              "very_dry_area_percent": 10.905551035845704,
+              "wet_area_percent": 20.093126737647626,
+              "very_wet_area_percent": 13.935342089084951
             }
           },
           "layer3": {
@@ -269,13 +270,13 @@
               "label": "Perzentil / Dürreklasse 1991–2020"
             },
             "stats": {
-              "current": 0.25251985604449145,
-              "reference": 0.2702200928055299,
-              "difference": -0.017700236761038435,
-              "dry_area_percent": 38.2000843262154,
-              "very_dry_area_percent": 28.07081555136491,
-              "wet_area_percent": 25.107641751413258,
-              "very_wet_area_percent": 16.02801968731062
+              "current": 0.27969392303720053,
+              "reference": 0.29293906319635504,
+              "difference": -0.013245140159154511,
+              "dry_area_percent": 33.759320705282455,
+              "very_dry_area_percent": 20.03509120367723,
+              "wet_area_percent": 16.00995507290541,
+              "very_wet_area_percent": 10.888657841962072
             }
           },
           "layer4": {
@@ -300,13 +301,13 @@
               "label": "Perzentil / Dürreklasse 1991–2020"
             },
             "stats": {
-              "current": 0.3039858584119916,
-              "reference": 0.3115389941170501,
-              "difference": -0.0075531357050585,
-              "dry_area_percent": 42.58336960487186,
-              "very_dry_area_percent": 31.954907712234025,
-              "wet_area_percent": 19.04598132728944,
-              "very_wet_area_percent": 11.256042164100355
+              "current": 0.30414170237626026,
+              "reference": 0.31263022286644987,
+              "difference": -0.00848852049018961,
+              "dry_area_percent": 41.28778852821647,
+              "very_dry_area_percent": 31.022121077849036,
+              "wet_area_percent": 18.877638826129843,
+              "very_wet_area_percent": 11.182210608135932
             }
           }
         },
@@ -331,13 +332,13 @@
           "label": "Perzentil / Dürreklasse 1991–2020"
         },
         "stats": {
-          "current": 0.2928719994430898,
-          "reference": 0.3014813883094309,
-          "difference": -0.008609388866341106,
-          "dry_area_percent": 32.53161464108687,
-          "very_dry_area_percent": 18.992986273069818,
-          "wet_area_percent": 18.146457398427945,
-          "very_wet_area_percent": 10.92277192991967
+          "current": 0.33175868962904487,
+          "reference": 0.32667546351935256,
+          "difference": 0.005083226109692307,
+          "dry_area_percent": 21.682408103338634,
+          "very_dry_area_percent": 9.244918930475029,
+          "wet_area_percent": 22.84289521743359,
+          "very_wet_area_percent": 16.209968204355825
         }
       },
       "evaporation": {
@@ -357,13 +358,13 @@
           "label": "Perzentil 1991–2020"
         },
         "stats": {
-          "current": 29.125586915839577,
-          "reference": 28.25498257237536,
-          "difference": 0.8706043434642154,
-          "low_area_percent": 21.499651035782133,
-          "very_low_area_percent": 13.024628867210936,
-          "high_area_percent": 31.919167898858692,
-          "very_high_area_percent": 19.17975932162411
+          "current": 17.752468220179495,
+          "reference": 15.825464453924228,
+          "difference": 1.9270037662552664,
+          "low_area_percent": 8.928694508640078,
+          "very_low_area_percent": 4.8319243055161305,
+          "high_area_percent": 48.62692975584846,
+          "very_high_area_percent": 28.175075917348984
         }
       },
       "runoff": {
@@ -383,13 +384,13 @@
           "label": "Perzentil 1991–2020"
         },
         "stats": {
-          "current": 14.990107424346641,
-          "reference": 14.983861650801666,
-          "difference": 0.006245773544975464,
-          "low_area_percent": 38.45424286341489,
-          "very_low_area_percent": 28.34368023291332,
-          "high_area_percent": 21.399782310711068,
-          "very_high_area_percent": 13.567089258335718
+          "current": 17.43210278017448,
+          "reference": 16.637745859350037,
+          "difference": 0.7943569208244412,
+          "low_area_percent": 24.905733468433837,
+          "very_low_area_percent": 15.413663543889959,
+          "high_area_percent": 26.034028207977883,
+          "very_high_area_percent": 17.02345312001977
         }
       },
       "surface_runoff": {
@@ -409,13 +410,13 @@
           "label": "Perzentil 1991–2020"
         },
         "stats": {
-          "current": 2.2203672600883504,
-          "reference": 2.598642277236549,
-          "difference": -0.3782750171481988,
-          "low_area_percent": 23.941488524715716,
-          "very_low_area_percent": 13.629939366171806,
-          "high_area_percent": 20.395882375315345,
-          "very_high_area_percent": 11.826608953123896
+          "current": 4.084206519512702,
+          "reference": 2.689973338899108,
+          "difference": 1.3942331806135941,
+          "low_area_percent": 11.052938172833409,
+          "very_low_area_percent": 3.6859482263760595,
+          "high_area_percent": 28.51026765918185,
+          "very_high_area_percent": 18.612541176510067
         }
       },
       "sub_surface_runoff": {
@@ -435,13 +436,13 @@
           "label": "Perzentil 1991–2020"
         },
         "stats": {
-          "current": 12.769734196985237,
-          "reference": 12.385208704878123,
-          "difference": 0.3845254921071142,
-          "low_area_percent": 41.71741904031871,
-          "very_low_area_percent": 30.946145159800253,
-          "high_area_percent": 18.763890683848246,
-          "very_high_area_percent": 11.202439824386378
+          "current": 13.347888242559403,
+          "reference": 13.947764658354464,
+          "difference": -0.5998764157950607,
+          "low_area_percent": 37.90737881672829,
+          "very_low_area_percent": 27.734540708048012,
+          "high_area_percent": 19.015414953869406,
+          "very_high_area_percent": 11.30325598449483
         }
       },
       "water_balance": {
@@ -461,13 +462,13 @@
           "label": "Perzentil 1991–2020"
         },
         "stats": {
-          "current": 38.43830800076947,
-          "reference": 41.035798527051895,
-          "difference": -2.597490526282428,
-          "low_area_percent": 25.35957762549093,
-          "very_low_area_percent": 17.552449240083003,
-          "high_area_percent": 19.196720620492723,
-          "very_high_area_percent": 11.174200052495818
+          "current": 66.03401289033779,
+          "reference": 51.839465994116246,
+          "difference": 14.194546896221546,
+          "low_area_percent": 14.69909730376289,
+          "very_low_area_percent": 7.164209420308462,
+          "high_area_percent": 33.89310407480041,
+          "very_high_area_percent": 21.31562141218446
         }
       },
       "snow_depth": {
@@ -487,13 +488,13 @@
           "label": "Perzentil 1991–2020"
         },
         "stats": {
-          "current": 12.411042192412664,
-          "reference": 13.160907999051974,
-          "difference": -0.7498658066393098,
-          "low_area_percent": 17.329587715514645,
-          "very_low_area_percent": 11.644081220260121,
-          "high_area_percent": 50.26862380274133,
-          "very_high_area_percent": 39.4671800359396
+          "current": 14.831038106732437,
+          "reference": 16.850438105530976,
+          "difference": -2.019399998798539,
+          "low_area_percent": 7.974986537832465,
+          "very_low_area_percent": 3.1991351425123318,
+          "high_area_percent": 24.123813744413784,
+          "very_high_area_percent": 16.698457358588122
         }
       },
       "snow_water_equivalent": {
@@ -513,13 +514,13 @@
           "label": "Perzentil 1991–2020"
         },
         "stats": {
-          "current": 36.99534032328036,
-          "reference": 38.290487023231336,
-          "difference": -1.2951466999509762,
-          "low_area_percent": 93.16649571527245,
-          "very_low_area_percent": 89.84189609999524,
-          "high_area_percent": 0.706552573167198,
-          "very_high_area_percent": 0.36009314598092274
+          "current": 41.07188621702825,
+          "reference": 44.97225179497292,
+          "difference": -3.900365577944669,
+          "low_area_percent": 33.37876611161977,
+          "very_low_area_percent": 28.1312457113363,
+          "high_area_percent": 3.956111587239805,
+          "very_high_area_percent": 1.097403026000485
         }
       },
       "snow_cover": {
@@ -539,13 +540,13 @@
           "label": "Perzentil 1991–2020"
         },
         "stats": {
-          "current": 1.7635050304641395,
-          "reference": 6.204099455259404,
-          "difference": -4.440594424795265,
-          "low_area_percent": 40.25291290180017,
-          "very_low_area_percent": 27.6108748677293,
-          "high_area_percent": 0.718722317515395,
-          "very_high_area_percent": 0.3599913811918459
+          "current": 16.216530452555475,
+          "reference": 21.623626912472787,
+          "difference": -5.407096459917312,
+          "low_area_percent": 13.671345179917166,
+          "very_low_area_percent": 4.9089071834467966,
+          "high_area_percent": 3.3890215790131113,
+          "very_high_area_percent": 0.8561230876763434
         }
       }
     },
@@ -571,8 +572,8 @@
         },
         "stats": {
           "current": 20.193361128992237,
-          "reference": 18.88006515321575,
-          "difference": 1.3132959757764873
+          "reference": 18.880063065796655,
+          "difference": 1.3132980631955817
         },
         "rank": {
           "file": "era5_land_europe/maps/temperature_summer_rank.png",
@@ -602,8 +603,8 @@
         },
         "stats": {
           "current": 87.75454843000969,
-          "reference": 97.23144963521283,
-          "percent": 90.25325525767845
+          "reference": 97.23144965365661,
+          "percent": 90.25325524055835
         }
       },
       "soil_moisture": {
@@ -1604,16 +1605,66 @@
     },
     "month_11": {
       "id": "month_11",
-      "label": "November",
-      "year": 2025,
+      "label": "November 2026",
+      "year": 2026,
       "months": [
         11
       ],
-      "historical_only": true,
+      "historical_only": false,
+      "tp_month_current": true,
+      "analysis_ready": false,
       "parameters": [
         "temperature",
         "precipitation"
-      ]
+      ],
+      "temperature": {
+        "absolute": {
+          "file": "era5_land_europe/maps/temperature_month_11_absolute.png",
+          "unit": "°C",
+          "label": "Temperatur"
+        },
+        "anomaly": {
+          "file": "era5_land_europe/maps/temperature_month_11_anomaly.png",
+          "unit": "K",
+          "label": "Abweichung 1991–2020"
+        },
+        "stats": {
+          "current": 4.745850071442727,
+          "reference": 3.7911337972048207,
+          "difference": 0.9547162742379065
+        },
+        "rank": {
+          "file": "era5_land_europe/maps/temperature_month_11_rank.png",
+          "unit": "Rang",
+          "label": "Historischer Rang 1950–2026",
+          "history_start": 1950,
+          "history_end": 2026,
+          "rank_direction": "1 = wärmster",
+          "note": "Historischer Temperaturrang am 0,1°-Gitterpunkt für denselben Zeitraum 1950–2026. Rang 1 ist der wärmste Wert; die Historienfelder stammen aus dem kompakten 0,1°-Archiv.",
+          "stats": {
+            "rank_area_percent": 2.0204970180137525,
+            "top3_area_percent": 5.704510391527788,
+            "valid_gridpoints": 125942
+          }
+        }
+      },
+      "precipitation": {
+        "absolute": {
+          "file": "era5_land_europe/maps/precipitation_month_11_absolute.png",
+          "unit": "mm",
+          "label": "Niederschlag"
+        },
+        "percent": {
+          "file": "era5_land_europe/maps/precipitation_month_11_percent.png",
+          "unit": "%",
+          "label": "Prozent vom Mittel 1991–2020"
+        },
+        "stats": {
+          "current": 83.78648111051727,
+          "reference": 67.66493044232922,
+          "percent": 123.82556305430394
+        }
+      }
     },
     "month_12": {
       "id": "month_12",
@@ -1623,111 +1674,6 @@
         12
       ],
       "historical_only": true,
-      "parameters": [
-        "temperature",
-        "precipitation"
-      ]
-    },
-    "running_month": {
-      "id": "running_month",
-      "label": "November 2026 bis 30.11.",
-      "date_start": "2026-11-01",
-      "date_end": "2026-11-30",
-      "year": 2026,
-      "partial_daily": true,
-      "temperature": {
-        "absolute": {
-          "file": "era5_land_europe/running/maps/temperature_running_month_absolute.png",
-          "unit": "°C",
-          "label": "Temperatur"
-        },
-        "anomaly": {
-          "file": "era5_land_europe/running/maps/temperature_running_month_anomaly.png",
-          "unit": "K",
-          "label": "Abweichung 1991–2020"
-        },
-        "stats": {
-          "current": 4.7566389071411415,
-          "reference": 3.797635307840032,
-          "difference": 0.9590035993011097
-        }
-      },
-      "precipitation": {
-        "absolute": {
-          "file": "era5_land_europe/running/maps/precipitation_running_month_absolute.png",
-          "unit": "mm",
-          "label": "Niederschlag"
-        },
-        "percent": {
-          "file": "era5_land_europe/running/maps/precipitation_running_month_percent.png",
-          "unit": "%",
-          "label": "Prozent vom Mittel 1991–2020"
-        },
-        "stats": {
-          "current": 83.78647360119948,
-          "reference": 67.6649302080172,
-          "percent": 123.8255523852918
-        }
-      },
-      "historical_only": false,
-      "analysis_ready": false,
-      "running_only": true,
-      "running_data_through": "2026-11-30",
-      "parameters": [
-        "temperature",
-        "precipitation"
-      ]
-    },
-    "running_autumn": {
-      "id": "running_autumn",
-      "label": "Herbst 2026 bis 30.11.",
-      "date_start": "2026-09-01",
-      "date_end": "2026-11-30",
-      "year": 2026,
-      "partial_daily": true,
-      "temperature": {
-        "absolute": {
-          "file": "era5_land_europe/running/maps/temperature_running_autumn_absolute.png",
-          "unit": "°C",
-          "label": "Temperatur"
-        },
-        "anomaly": {
-          "file": "era5_land_europe/running/maps/temperature_running_autumn_anomaly.png",
-          "unit": "K",
-          "label": "Abweichung 1991–2020"
-        },
-        "stats": {
-          "current": 10.821557687994972,
-          "reference": 9.32785900775319,
-          "difference": 1.4936986802417813
-        }
-      },
-      "precipitation": {
-        "absolute": {
-          "file": "era5_land_europe/running/maps/precipitation_running_autumn_absolute.png",
-          "unit": "mm",
-          "label": "Niederschlag"
-        },
-        "percent": {
-          "file": "era5_land_europe/running/maps/precipitation_running_autumn_percent.png",
-          "unit": "%",
-          "label": "Prozent vom Mittel 1991–2020"
-        },
-        "stats": {
-          "current": 210.52513124580048,
-          "reference": 199.87720551346715,
-          "percent": 105.32723364076446
-        }
-      },
-      "completed_months": [
-        "2026-09",
-        "2026-10"
-      ],
-      "partial_month": 11,
-      "historical_only": false,
-      "analysis_ready": false,
-      "running_only": true,
-      "running_data_through": "2026-11-30",
       "parameters": [
         "temperature",
         "precipitation"
@@ -1748,18 +1694,10 @@
       7,
       8,
       9,
-      10
+      10,
+      11
     ],
-    "latest_complete_month": 10,
+    "latest_complete_month": 11,
     "note": "Temperatur und Niederschlag sind im aktuellen ERA5-Land-Jahr für alle vollständig verfügbaren Monate einzeln auswählbar. Historische Jahre bleiben für dieselben Monate ab 1950 verfügbar."
-  },
-  "running": {
-    "ready": true,
-    "data_through": "2026-11-30",
-    "source_file": "era5_land_europe/running/index.json",
-    "preliminary": true,
-    "availability_note": "Laufende Zeiträume verwenden ERA5-Land-T und enden am jüngsten gemeinsam verfügbaren vollständigen UTC-Tag für Temperatur und Niederschlag.",
-    "reference_note": "Abweichungen und Niederschlagsprozente werden gegen exakt dieselben Kalendertage 1991–2020 berechnet.",
-    "season_id": "running_autumn"
   }
 }
