@@ -34,10 +34,48 @@
   "target_days": 30,
   "initial_backfill_days": 29,
   "archive_policy": "append_only",
-  "archive_days": 59,
-  "fully_mapped_days": 59,
-  "latest_date": "2026-12-02",
+  "archive_days": 60,
+  "fully_mapped_days": 60,
+  "latest_date": "2026-12-03",
   "days": [
+    {
+      "date": "2026-12-03",
+      "regions": {
+        "80": {
+          "boundary_version": 3,
+          "temperature_png": "maps/t2m_80n_20261203.png",
+          "anomaly_png": "maps/anomaly_80n_20261203.png",
+          "mean_c": -13.63,
+          "mean_anomaly_k": 9.5,
+          "min_c": -26.88,
+          "max_c": 2.7,
+          "min_anomaly_k": -1.36,
+          "max_anomaly_k": 20.58
+        },
+        "70": {
+          "boundary_version": 3,
+          "temperature_png": "maps/t2m_70n_20261203.png",
+          "anomaly_png": "maps/anomaly_70n_20261203.png",
+          "mean_c": -14.72,
+          "mean_anomaly_k": 6.46,
+          "min_c": -38.44,
+          "max_c": 6.11,
+          "min_anomaly_k": -6.76,
+          "max_anomaly_k": 20.58
+        },
+        "60": {
+          "boundary_version": 3,
+          "temperature_png": "maps/t2m_60n_20261203.png",
+          "anomaly_png": "maps/anomaly_60n_20261203.png",
+          "mean_c": -14.46,
+          "mean_anomaly_k": 4.47,
+          "min_c": -41.92,
+          "max_c": 10.79,
+          "min_anomaly_k": -13.7,
+          "max_anomaly_k": 20.58
+        }
+      }
+    },
     {
       "date": "2026-12-02",
       "regions": {
@@ -2281,5 +2319,5 @@
       }
     }
   ],
-  "generated_utc": "2026-12-08T22:02:46+00:00"
+  "generated_utc": "2026-12-09T04:10:34+00:00"
 }
