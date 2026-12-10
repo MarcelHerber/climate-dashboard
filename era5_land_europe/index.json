@@ -1,7 +1,7 @@
 {
   "ready": true,
   "payload_version": 10,
-  "generated_at": "2026-12-10T01:51:02+00:00",
+  "generated_at": "2026-12-10T06:36:40+00:00",
   "latest_month_key": "2026-11",
   "data_through": "2026-11-30",
   "reference_period": "1991–2020",
@@ -1681,9 +1681,9 @@
     },
     "running_month": {
       "id": "running_month",
-      "label": "Dezember 2026 bis 02.12.",
+      "label": "Dezember 2026 bis 04.12.",
       "date_start": "2026-12-01",
-      "date_end": "2026-12-02",
+      "date_end": "2026-12-04",
       "year": 2026,
       "partial_daily": true,
       "temperature": {
@@ -1698,9 +1698,9 @@
           "label": "Abweichung 1991–2020"
         },
         "stats": {
-          "current": 0.25108766441393104,
-          "reference": 1.0930186190719098,
-          "difference": -0.8419309546579787
+          "current": 0.5596167017267374,
+          "reference": 1.0963663863068562,
+          "difference": -0.5367496845801188
         }
       },
       "precipitation": {
@@ -1715,15 +1715,15 @@
           "label": "Prozent vom Mittel 1991–2020"
         },
         "stats": {
-          "current": 3.4085673237383185,
-          "reference": 4.504491499614711,
-          "percent": 75.67041305394557
+          "current": 6.9787329931362025,
+          "reference": 8.953255627594457,
+          "percent": 77.94631677473097
         }
       },
       "historical_only": false,
       "analysis_ready": false,
       "running_only": true,
-      "running_data_through": "2026-12-02",
+      "running_data_through": "2026-12-04",
       "parameters": [
         "temperature",
         "precipitation"
@@ -1731,9 +1731,9 @@
     },
     "running_winter": {
       "id": "running_winter",
-      "label": "Winter 2026/27 bis 02.12.",
+      "label": "Winter 2026/27 bis 04.12.",
       "date_start": "2026-12-01",
-      "date_end": "2026-12-02",
+      "date_end": "2026-12-04",
       "year": 2026,
       "partial_daily": true,
       "temperature": {
@@ -1748,9 +1748,9 @@
           "label": "Abweichung 1991–2020"
         },
         "stats": {
-          "current": 0.25108766441393104,
-          "reference": 1.0930186190719098,
-          "difference": -0.8419309546579787
+          "current": 0.5596167017267374,
+          "reference": 1.0963663863068562,
+          "difference": -0.5367496845801188
         }
       },
       "precipitation": {
@@ -1765,9 +1765,9 @@
           "label": "Prozent vom Mittel 1991–2020"
         },
         "stats": {
-          "current": 3.4085673237383185,
-          "reference": 4.504491499614711,
-          "percent": 75.67041305394557
+          "current": 6.9787329931362025,
+          "reference": 8.953255627594457,
+          "percent": 77.94631677473097
         }
       },
       "completed_months": [],
@@ -1775,7 +1775,7 @@
       "historical_only": false,
       "analysis_ready": false,
       "running_only": true,
-      "running_data_through": "2026-12-02",
+      "running_data_through": "2026-12-04",
       "parameters": [
         "temperature",
         "precipitation"
@@ -1804,7 +1804,7 @@
   },
   "running": {
     "ready": true,
-    "data_through": "2026-12-02",
+    "data_through": "2026-12-04",
     "source_file": "era5_land_europe/running/index.json",
     "preliminary": true,
     "availability_note": "Laufende Zeiträume verwenden ERA5-Land-T und enden am jüngsten gemeinsam verfügbaren vollständigen UTC-Tag für Temperatur und Niederschlag.",
