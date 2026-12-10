@@ -29,14 +29,20 @@ td.exact-hit{background:var(--hit-bg);color:var(--hit-ink);font-weight:750;box-s
  .table-actions h2{flex-basis:100%}
  .table-actions button{min-height:44px}
 }
+.stats-heading{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}.stats-card{min-width:0}.stats-card h3{font-size:16px;margin:0 0 4px}.stats-card p{font-size:12px;color:var(--muted)}.stats-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;margin:7px 0}.stats-legend span{display:inline-flex;align-items:center;gap:6px}.stats-legend i{width:12px;height:12px;border-radius:3px;display:inline-block}.stats-control{margin:12px 0}.stats-card .history-scroll{max-height:680px}.stats-card svg{font-family:Arial,sans-serif}
 </style></head>
 <body><header><div><div><small>Climate Dashboard Deutschland</small><h1>WZ-Adventstippspiel 2026</h1></div><a href="index.html">← Zum Dashboard</a></div></header>
 <main><section class="panel"><div class="controls no-print"><label>Spieltag<select id="day"></select></label><label>Teilnehmer suchen<input type="search" id="search" placeholder="Name"></label><label>Sortierung<select id="sort"><option value="overall">Gesamtplatz</option><option value="daily">Tagespunkte</option><option value="name">Name A–Z</option></select></label><button id="refresh" type="button">Daten neu laden</button></div><p id="status" role="status" class="muted">Lade veröffentlichte Tipptabelle …</p><h2 id="task"></h2><p id="source" class="muted"></p><div id="observations" class="observations"></div><div id="input-actions" class="actions no-print"><button id="reset" type="button">Eigene Messwerte zurücksetzen</button><small>Manuelle Eingaben gelten nur in diesem Browser, nicht für andere Besucher.</small></div><p id="notice" class="notice"></p><div class="mobile-downloads no-print" role="group" aria-label="Vollständige Teilnehmertabelle herunterladen"><span>Teilnehmertabelle herunterladen</span><button id="mobile-png" type="button">PNG herunterladen</button><button id="mobile-csv" type="button">CSV herunterladen</button></div></section>
 <section class="panel"><div class="actions table-actions"><h2 style="margin-right:auto">Teilnehmerwertung</h2><button class="no-print" id="csv">CSV</button><button class="no-print" id="png">PNG Tabelle</button><button class="no-print" id="print">Drucken</button></div><p id="count" class="muted"></p><div class="rank-legend" aria-label="Legende"><span class="legend-up">↑ 3 Plätze besser</span><span class="legend-down">↓ 2 Plätze schlechter</span><span>→ unverändert</span><span class="legend-hit">Volltreffer · 100 Punkte</span><span>Vergleich mit dem letzten gewerteten Spieltag; * vorläufig.</span></div><div class="tablewrap"><table><thead id="head"></thead><tbody id="body"></tbody></table></div></section>
 <section class="panel" id="history"><h2>Ranglistenverlauf &amp; Gesamtpunkte</h2><p class="muted">Entwicklung nach jedem gewerteten Spieltag. Platz 1 steht oben.</p>
-<div class="controls no-print"><label>Teilnehmer für beide Diagramme suchen<input id="history-search" type="search" placeholder="Name eingeben"></label><button id="history-top" type="button">Top 10</button><button id="history-all" type="button">Alle einblenden</button><button id="history-none" type="button">Alle ausblenden</button></div>
+<div class="controls no-print"><label>Teilnehmer für die Diagramme suchen<input id="history-search" type="search" placeholder="Name eingeben"></label><button id="history-top" type="button">Top 10</button><button id="history-all" type="button">Alle einblenden</button><button id="history-none" type="button">Alle ausblenden</button></div>
 <p id="history-status" class="history-note" role="status">Noch keine Wertung geladen.</p><div id="history-players" class="history-players no-print"></div>
 <div class="history-grid"><div><h2>Gesamtplatzierung</h2><div class="history-downloads no-print" role="group" aria-label="Gesamtplatzierung herunterladen"><button id="rank-png" type="button" disabled>PNG herunterladen</button><button id="rank-svg" type="button" disabled>SVG herunterladen</button></div><div class="history-scroll"><svg id="rank-chart" role="img" aria-label="Gesamtplatzierung nach Spieltag"></svg></div></div><div><h2>Aufsummierte Punkte</h2><div class="history-downloads no-print" role="group" aria-label="Aufsummierte Punkte herunterladen"><button id="points-png" type="button" disabled>PNG herunterladen</button><button id="points-svg" type="button" disabled>SVG herunterladen</button></div><div class="history-scroll"><svg id="points-chart" role="img" aria-label="Gesamtpunkte nach Spieltag"></svg></div></div></div>
+<h2 class="stats-heading">Weitere Tippspielstatistiken</h2>
+<p class="history-note">Teilnehmerbezogene Diagramme nutzen die gemeinsame Auswahl oben. Feldstatistiken und Tagessiege beziehen sich auf das gesamte gewertete Dashboard-Feld einschließlich Isobarenlotse. Nur vollständig auswertbare Tagesleistungen zählen; Gleichstände bei Siegen werden für alle Sieger gezählt.</p>
+<div class="controls stats-control no-print"><label>Direktduell – Teilnehmer 1<select id="duel-a"></select></label><label>Direktduell – Teilnehmer 2<select id="duel-b"></select></label><label>Tippgenauigkeit – Einheit<select id="accuracy-unit"></select></label></div>
+<div id="stats-grid" class="history-grid"></div>
+<p class="history-note">* Vorläufige Daten aus lokalen Eingaben. Fehlende Tipps zählen nicht als Nullpunkte; nachträgliche Gesamtstandkorrekturen werden nicht als Tagesleistung verbucht. Trefferzahlen beziehen sich auf die dokumentierten, auswertbaren Tipps. Die Tippgenauigkeit ist die mittlere absolute Abweichung je Einheit.</p>
 <p id="history-export-status" class="history-note no-print" role="status" aria-live="polite"></p>
 <p class="history-note">Gestrichelte Verbindungen und hohle Marker kennzeichnen vorläufige Gesamtstände (*). Noch nicht gewertete Tage bleiben ohne neuen Datenpunkt. Lokale Messwerte verändern nur den Verlauf im eigenen Browser. Fehlende frühere Punktestände werden nicht erfunden.</p></section>
 <p class="foot">Unabhängige Darstellung der WZ-Teilnehmertabelle. Keine Tippabgabe. <a id="forum" href="https://www.wzforum.de/forum2/read.php?33,4459348" rel="noopener noreferrer">Wetterzentrale-Forum</a>. Die veröffentlichte Tabelle und lokal simulierte Wertungen sind getrennt. Isobarenlotse ist ein automatisierter zusätzlicher Teilnehmer der Dashboard-Wertung; keine Teilnahme im WZ-Forum. Die Gesamtplätze berücksichtigen alle auswertbaren Teilnehmer einschließlich Isobarenlotse. Veröffentlichte WZ-Punkte und Originalplätze bleiben Grundlage der Wertung; ausdrücklich gekennzeichnete Korrekturen können davon abweichen. Seine Gesamtpunkte erscheinen erst, wenn alle bisherigen Tipps vollständig auswertbar sind. Unbestätigte Punktregeln dienen ausschließlich einer Orientierung.</p></main>
@@ -182,6 +188,149 @@ function drawHistory(id,d,visible,mode){
   });
  }
 }
+
+const statsDefinitions=[
+ ['gap','Abstand zur Spitze','Rückstand auf den jeweiligen Gesamtführenden in Punkten.'],
+ ['daily','Tagesleistungen','Punkte je vollständig ausgewertetem Spieltag.'],
+ ['hits','Volltreffer-Verlauf','Aufsummierte exakte Tipps.'],
+ ['hit-rank','Volltreffer-Rangliste','Exakte Tipps je Teilnehmer.'],
+ ['field','Tagesrekorde des Feldes','Bestes, schlechtestes, mittleres und medianes Tagesergebnis aller gewerteten Teilnehmer.'],
+ ['personal','Persönliche Tagesrekorde','Beste und schlechteste Tagespunktzahl je Teilnehmer.'],
+ ['consistency','Konstanz-Rangliste','Mittelwert und Standardabweichung der Tagespunkte; sortiert nach geringster Streuung.'],
+ ['wins','Tagessiege','Anzahl der Tagesbestleistungen; geteilte Siege zählen für alle Gleichplatzierten.'],
+ ['leaders','Tage an der Tabellenspitze','Anzahl der gewerteten Tage auf Gesamtplatz 1.'],
+ ['positions','Platzierungsrekorde','Beste und schlechteste Gesamtplatzierung nach gewerteten Tagen.'],
+ ['duel','Direktes Tippduell','Tagespunkte der beiden oben gewählten Teilnehmer; unabhängig von der gemeinsamen Auswahl.'],
+ ['accuracy','Tippgenauigkeit','Mittlere absolute Abweichung je auswertbarem Tipp, nach Einheit getrennt.'],
+ ['lost','Punkteverluste','Verlorene Punkte gegenüber der maximalen Tagespunktzahl; fehlende Tipps bleiben Lücken.']
+];
+const statsSpecs=new Map();
+const avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
+const medianValue=a=>{if(!a.length)return null;const b=[...a].sort((x,y)=>x-y);return (b[Math.floor((b.length-1)/2)]+b[Math.floor(b.length/2)])/2};
+function buildStatistics(events,local,d){
+ const ordered=[...events].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+ const players=new Map(d.players.map(p=>[p.key,{...p,days:[],errors:new Map(),wins:0,leaders:0,hits:0,hitCount:0}]));
+ const days=[];let totals=new Map();
+ ordered.forEach((e,i)=>{
+  const obs=observations(e,local),res=score(e,obs,totals);totals=res.totals;
+  const full=obs.every(Number.isFinite),maximum=e.columns.length*e.rule.max_points;
+  const scored=full?res.rows.filter(r=>r.metrics.length===e.columns.length&&r.metrics.every(m=>Number.isFinite(m.p))):[];
+  // Derive daily points only from the documented tips, never from a cumulative checkpoint.
+  const dayRows=new Map(scored.map(r=>[key(r.name),{daily:r.metrics.reduce((a,m)=>a+m.p,0),hits:r.metrics.filter(m=>m.dev===0&&m.p===e.rule.max_points).length,metrics:r.metrics}]));
+  const values=[...dayRows.values()].map(x=>x.daily),best=values.length?Math.max(...values):null;
+  const ranks=d.players.map(p=>p.history[i]?.total).filter(Number.isFinite),lead=ranks.length?Math.max(...ranks):null;
+  days.push({...d.days[i],full,maximum,best,worst:values.length?Math.min(...values):null,mean:avg(values),median:medianValue(values),count:values.length});
+  for(const p of players.values()){
+   const h=p.history[i],x=dayRows.get(p.key);
+   if(x){p.hits+=x.hits;p.hitCount+=e.columns.length;if(x.daily===best)p.wins++}
+   if(h?.rank===1)p.leaders++;
+   if(full&&x)x.metrics.forEach((m,k)=>{const unit=e.columns[k].unit||'sonstige';const a=p.errors.get(unit)||[];a.push(Math.abs(m.dev));p.errors.set(unit,a)});
+   p.days.push({daily:x?.daily??null,gap:lead!=null&&Number.isFinite(h?.total)?Math.max(0,lead-h.total):null,hits:full&&values.length&&p.hitCount?p.hits:null,lost:x?Math.max(0,maximum-x.daily):null,rank:h?.rank??null});
+  }
+ });
+ for(const p of players.values()){
+  const a=p.days.map(x=>x.daily).filter(Number.isFinite),r=p.days.map(x=>x.rank).filter(Number.isFinite);
+  p.count=a.length;p.mean=avg(a);p.sd=a.length>=2?Math.sqrt(avg(a.map(v=>(v-p.mean)**2))):null;
+  p.best=a.length?Math.max(...a):null;p.worst=a.length?Math.min(...a):null;
+  p.bestRank=r.length?Math.min(...r):null;p.worstRank=r.length?Math.max(...r):null;
+ }
+ return {days,players:[...players.values()]};
+}
+function statisticsModels(d,stats,visible,duelA,duelB,unit){
+ const chosen=stats.players.filter(p=>visible.has(p.key)),series=(mode,players=chosen)=>players.map(p=>({name:p.name,color:historyColor(p.key),values:p.days.map(v=>v[mode])})).filter(s=>s.values.some(Number.isFinite));
+ const bar=(players,metrics,sort,valid)=>players.filter(valid).sort(sort).map(p=>({name:p.name+(p.count?' ('+p.count+' T)':''),values:metrics.map(m=>typeof m==='function'?m(p):p[m])}));
+ const color=['#2583b8','#d97706','#16a34a','#a855c7'];
+ const lines=(id,mode,limit,players)=>({id,type:'line',series:series(mode,players),max:limit});
+ const bars=(id,rows,labels,max)=>({id,type:'bar',rows,series:labels.map((name,i)=>({name,color:color[i]})),max});
+ const desc=(a,b)=>b-a;
+ const models=[
+  lines('gap','gap'),lines('daily','daily',Math.max(200,...stats.days.map(d=>d.maximum))),lines('hits','hits'),
+  bars('hit-rank',bar(chosen,['hits'],(a,b)=>desc(a.hits,b.hits)||a.name.localeCompare(b.name,'de'),p=>p.hitCount>0),['Volltreffer']),
+  {id:'field',type:'line',series:[['best','Bestes'],['worst','Schlechtestes'],['mean','Mittel der Tagespunkte'],['median','Median der Tagespunkte']].map(([k,name],i)=>({name,color:color[i],values:stats.days.map(d=>d[k])})),max:Math.max(200,...stats.days.map(d=>d.maximum))},
+  bars('personal',bar(chosen,['best','worst'],(a,b)=>desc(a.best,b.best),p=>p.count>0),['Bestes','Schlechtestes'],Math.max(200,...stats.days.map(d=>d.maximum))),
+  bars('consistency',bar(chosen,['mean','sd'],(a,b)=>a.sd-b.sd||desc(a.mean,b.mean),p=>p.count>=2),['Mittelwert','Standardabweichung'],Math.max(200,...stats.days.map(d=>d.maximum))),
+  bars('wins',bar(chosen,['wins'],(a,b)=>desc(a.wins,b.wins)||a.name.localeCompare(b.name,'de'),p=>p.count>0),['Tagessiege']),
+  bars('leaders',bar(chosen,['leaders'],(a,b)=>desc(a.leaders,b.leaders)||a.name.localeCompare(b.name,'de'),p=>p.bestRank!=null),['Tage auf Platz 1']),
+  bars('positions',bar(chosen,['bestRank','worstRank'],(a,b)=>a.bestRank-b.bestRank||a.worstRank-b.worstRank,p=>p.bestRank!=null),['Bester Platz','Schlechtester Platz']),
+  lines('duel','daily',Math.max(200,...stats.days.map(d=>d.maximum)),stats.players.filter(p=>p.key===duelA||p.key===duelB)),
+  bars('accuracy',chosen.filter(p=>p.errors.get(unit)?.length).map(p=>({name:p.name+' ('+p.errors.get(unit).length+' Tipps)',values:[avg(p.errors.get(unit))]})).sort((a,b)=>a.values[0]-b.values[0]),['Mittlere Abweichung ('+unit+')']),
+  lines('lost','lost',Math.max(200,...stats.days.map(d=>d.maximum)))
+ ];
+ return models.map(m=>({...m,title:statsDefinitions.find(x=>x[0]===m.id)[1],days:stats.days,available:m.type==='line'?m.series.some(s=>s.values.some(Number.isFinite)):m.rows.length>0}));
+}
+function statNum(v){return Number(v).toLocaleString('de-DE',{maximumFractionDigits:2})}
+function drawStatisticsChart(svg,m){
+ const w=Math.max(900,m.days.length*48+120),l=m.type==='bar'?340:66,r=w-65,t=30;
+ const h=m.type==='bar'?Math.max(150,75+m.rows.length*(m.series.length*15+14)):350,b=h-48;
+ svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.replaceChildren();
+ const text=(x,y,v,attrs={})=>svg.append(hs('text',{x,y,fill:'var(--text)','font-size':12,...attrs},v));
+ const line=(x1,y1,x2,y2,attrs={})=>svg.append(hs('line',{x1,y1,x2,y2,stroke:'var(--line)','stroke-width':1,...attrs}));
+ if(!m.available){text(w/2,h/2,'Keine auswertbaren Daten für die Auswahl',{'text-anchor':'middle','font-size':16});return}
+ const vals=m.type==='line'?m.series.flatMap(s=>s.values.filter(Number.isFinite)):m.rows.flatMap(s=>s.values.filter(Number.isFinite));
+ const highest=Math.max(1,...vals,m.max||0),power=10**Math.floor(Math.log10(highest/5)),step=Math.max(m.id==='accuracy'?0.01:1,Math.ceil(highest/5/power)*power),high=Math.ceil(highest/step)*step;
+ if(m.type==='bar'){
+  const rowH=m.series.length*15+14,x=v=>l+v/high*(r-l);
+  for(let n=0;n<=high+step/100;n+=step){line(x(n),t,x(n),b);text(x(n),b+17,statNum(n),{'text-anchor':'middle'})}
+  m.rows.forEach((p,i)=>{
+   const y=t+i*rowH+8;text(l-9,y+(m.series.length*15)/2,p.name.length>49?p.name.slice(0,47)+'…':p.name,{'text-anchor':'end'});
+   svg.lastChild.append(hs('title',{},p.name));
+   p.values.forEach((v,k)=>{if(!Number.isFinite(v))return;const yy=y+k*15;const rect=hs('rect',{x:l,y:yy,width:Math.max(0,x(v)-l),height:12,rx:2,fill:m.series[k].color});rect.append(hs('title',{},p.name+' · '+m.series[k].name+': '+statNum(v)));svg.append(rect);text(x(v)+5,yy+11,statNum(v),{'font-size':11})})
+  });
+ }else{
+  const x=i=>m.days.length<=1?(l+r)/2:l+i*(r-l)/(m.days.length-1),y=v=>b-v/high*(b-t);
+  for(let n=0;n<=high+step/100;n+=step){line(l,y(n),r,y(n));text(l-8,y(n)+4,statNum(n),{'text-anchor':'end'})}
+  m.days.forEach((d,i)=>{line(x(i),t,x(i),b,{'stroke-dasharray':'2 4'});text(x(i),b+20,d.date.slice(8,10)+'.'+d.date.slice(5,7)+'.'+(d.provisional?'*':''),{'text-anchor':'middle','font-size':11})});
+  m.series.forEach(s=>{let prev=null;s.values.forEach((v,i)=>{if(!Number.isFinite(v)){prev=null;return}const xx=x(i),yy=y(v),provisional=m.days[i].provisional;
+   if(prev)line(prev.x,prev.y,xx,yy,{stroke:s.color,'stroke-width':2,opacity:m.series.length>25?.5:.95,'stroke-dasharray':provisional?'6 4':'none'});
+   const dot=hs('circle',{cx:xx,cy:yy,r:m.series.length>25?2:3,fill:provisional?'var(--panel)':s.color,stroke:s.color,'stroke-width':1.4});dot.append(hs('title',{},s.name+' · '+m.days[i].date+' · '+statNum(v)));svg.append(dot);prev={x:xx,y:yy};
+  })});
+ }
+}
+function initStats(){
+ const grid=$('stats-grid');
+ for(const [id,title,description] of statsDefinitions){
+  const card=el('div');card.className='stats-card';card.append(el('h3',title),el('p',description));
+  const buttons=el('div');buttons.className='history-downloads no-print';
+  for(const fmt of ['png','svg']){const btn=el('button',fmt.toUpperCase()+' herunterladen');btn.type='button';btn.id=id+'-'+fmt;btn.disabled=true;btn.onclick=()=>downloadHistory(id,fmt);buttons.append(btn)}
+  const legend=el('div');legend.id=id+'-legend';legend.className='stats-legend';
+  const scroll=el('div');scroll.className='history-scroll';const svg=hs('svg',{id:id+'-chart',role:'img','aria-label':title});scroll.append(svg);card.append(buttons,legend,scroll);grid.append(card);
+ }
+ for(const id of ['duel-a','duel-b','accuracy-unit'])$(id).onchange=renderHistory;
+}
+function renderStatistics(d,visible){
+ const st=buildStatistics(data.events,overrides,d);
+ for(const [id,preferred] of [['duel-a','marcel herber'],['duel-b',comparisonKey]]){
+  const select=$(id),old=select.value;
+  select.replaceChildren(...st.players.map(p=>new Option(p.name,p.key)));
+  const value=st.players.some(p=>p.key===old)?old:st.players.some(p=>p.key===preferred)?preferred:st.players[id==='duel-a'?0:Math.min(1,st.players.length-1)]?.key;
+  if(value)select.value=value;
+ }
+ const unit=$('accuracy-unit'),old=unit.value,units=[...new Set(data.events.flatMap(e=>e.columns.map(c=>c.unit||'sonstige')))];
+ unit.replaceChildren(...units.map(v=>new Option(v,v)));if(units.includes(old))unit.value=old;
+ for(const m of statisticsModels(d,st,visible,$('duel-a').value,$('duel-b').value,unit.value)){
+  statsSpecs.set(m.id,m);drawStatisticsChart($(m.id+'-chart'),m);
+  const legend=$(m.id+'-legend');legend.replaceChildren(...m.series.map(s=>{const span=el('span'),sw=el('i');sw.style.background=s.color;span.append(sw,el('span',s.name));return span}));
+  for(const f of ['png','svg'])$(m.id+'-'+f).disabled=!m.available;
+ }
+}
+function makeStatisticsExport(prefix){
+ const m=statsSpecs.get(prefix);if(!m?.available)throw Error('Keine ausgewerteten Daten.');
+ const source=$(prefix+'-chart'),[, ,cw,ch]=source.getAttribute('viewBox').split(/\s+/).map(Number);
+ const measure=document.createElement('canvas').getContext('2d');measure.font='14px Arial, sans-serif';
+ const longest=Math.max(0,...m.series.map(p=>measure.measureText(p.name).width)),layout=historyExportLayout(cw,ch,longest,m.series.length);
+ const {width,height,padding,cols,cell,legendTop}=layout,css=getComputedStyle(document.documentElement),color=name=>css.getPropertyValue(name).trim();
+ const svg=hs('svg',{width,height,viewBox:'0 0 '+width+' '+height,'font-family':'Arial, sans-serif',role:'img','aria-label':m.title});
+ svg.append(hs('title',{},m.title+' · WZ-Adventstippspiel 2026'),hs('rect',{width,height,fill:color('--panel')}));
+ svg.append(hs('text',{x:padding,y:30,fill:color('--text'),'font-size':23,'font-weight':700},m.title+' · WZ-Adventstippspiel 2026'));
+ svg.append(hs('text',{x:padding,y:52,fill:color('--muted'),'font-size':13},'Stand '+data.updated+' · dokumentierte Tipps und Messwerte'));
+ const plot=hs('g',{transform:'translate('+padding+' 64)'});for(const node of source.children)plot.append(node.cloneNode(true));
+ for(const node of plot.querySelectorAll('*'))for(const attr of Array.from(node.attributes)){const resolved=historyExportColor(attr.value,css);if(resolved!==attr.value)node.setAttribute(attr.name,resolved)}
+ svg.append(plot);
+ m.series.forEach((p,i)=>{const x=padding+i%cols*cell,y=legendTop+Math.floor(i/cols)*24;svg.append(hs('rect',{x,y:y-12,width:22,height:11,rx:2,fill:historyExportColor(p.color,css)}),hs('text',{x:x+30,y,fill:color('--text'),'font-size':14},p.name))});
+ svg.append(hs('text',{x:padding,y:height-13,fill:color('--muted'),'font-size':12},'* vorläufig · fehlende Tipps nicht als Nullpunkte gewertet'));
+ return {svg:new XMLSerializer().serializeToString(svg),width,height,name:'WZ-'+prefix+'-'+(m.days.filter(d=>d.scored).at(-1)?.date||data.updated)};
+}
+
 function renderHistory(){
  if(!data)return;
  const d=buildHistory(data.events,overrides),visible=historyVisible(d),q=$('history-search').value.trim().toLocaleLowerCase('de');
@@ -197,6 +346,7 @@ function renderHistory(){
   const available=d.players.some(p=>visible.has(p.key)&&p.history.some(v=>Number.isFinite(v[mode])));
   for(const format of ['png','svg'])$(prefix+'-'+format).disabled=!available;
  }
+ renderStatistics(d,visible);
  $('history-export-status').textContent='';
 }
 
@@ -272,6 +422,7 @@ function historyExportColor(value,css){
  return value.replace(/var\((--[\w-]+)\)/g,(_,name)=>css.getPropertyValue(name).trim()).replace(/hsl\((\d+) (\d+%) (\d+%)\)/g,'hsl($1, $2, $3)');
 }
 function makeHistoryExport(prefix){
+ if(statsSpecs.has(prefix))return makeStatisticsExport(prefix);
  if(!data)throw Error('Noch keine Wertung geladen.');
  const source=$(prefix+'-chart'),mode=prefix==='rank'?'rank':'total',title=prefix==='rank'?'Gesamtplatzierung':'Aufsummierte Punkte';
  const d=buildHistory(data.events,overrides),visible=historyVisible(d),series=d.players.filter(p=>visible.has(p.key)&&p.history.some(v=>Number.isFinite(v[mode])));
@@ -327,5 +478,5 @@ $('png').onclick=()=>{
  const m=fullModel();if(!m)return;const c=document.createElement('canvas'),ctx=c.getContext('2d');ctx.font='bold 14px Arial';const widths=m.headers.map((h,i)=>Math.max(i===0?260:90,Math.ceil(ctx.measureText(h).width)+24));ctx.font='14px Arial';for(const r of m.rows)r.cells.forEach((v,i)=>widths[i]=Math.max(widths[i],Math.ceil(ctx.measureText(String(v)).width)+24));const w=widths.reduce((a,b)=>a+b,0)+32,h=104+32*m.rows.length,mobile=matchMedia('(max-width:600px)').matches,scale=Math.min(2,16380/w,16380/h,Math.sqrt((mobile?12000000:30000000)/(w*h)));if(scale<(mobile?.5:1)){$('notice').textContent='PNG zu groß; bitte CSV nutzen.';return}c.width=Math.ceil(w*scale);c.height=Math.ceil(h*scale);ctx.scale(scale,scale);ctx.fillStyle='#142333';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e9f1fb';ctx.font='bold 20px Arial';ctx.fillText('WZ-Adventstippspiel · '+selected,16,30);ctx.font='13px Arial';ctx.fillText($('count').textContent+(lastResult.provisional?' · lokale Eingaben':''),16,50);let y=65;[m.headers,...m.rows.map(r=>r.cells)].forEach((row,i)=>{ctx.fillStyle=i===0?'#294156':key(String(row[0]))==='marcel herber'?'#225047':i%2?'#172536':'#1e3042';ctx.fillRect(16,y,w-32,32);ctx.font=(i===0?'bold ':'')+'14px Arial';ctx.fillStyle='#e9f1fb';let x=16;row.forEach((v,j)=>{const meta=i>0?m.rows[i-1]:null;ctx.fillStyle='#e9f1fb';ctx.font=(i===0?'bold ':'')+'14px Arial';if(meta?.hits.includes(j)){ctx.fillStyle='#24543b';ctx.fillRect(x,y,widths[j],32);ctx.fillStyle='#c2fbd2';ctx.font='bold 14px Arial'}else if(meta&&j===2){ctx.fillStyle=meta.rankChange==null||meta.rankChange===0?'#b3c5d6':meta.rankChange>0?'#85e6a8':'#ff9da5';ctx.font='bold 14px Arial'}ctx.textAlign=j===0?'left':j===2?'center':'right';ctx.fillText(String(v),j===0?x+12:j===2?x+widths[j]/2:x+widths[j]-12,y+21);x+=widths[j]});y+=32});c.toBlob(b=>{if(b)download(b,'WZ-Tipps-'+selected+'.png');else $('notice').textContent='PNG konnte nicht erstellt werden; bitte CSV nutzen.'},'image/png');
 };
 $('mobile-png').onclick=$('png').onclick;$('mobile-csv').onclick=$('csv').onclick;
-$('day').onchange=()=>{selected=$('day').value;renderDay()};$('search').oninput=renderTable;$('sort').onchange=renderTable;$('refresh').onclick=()=>load();$('reset').onclick=()=>{delete overrides[selected];persist();renderDay()};$('print').onclick=()=>window.print();$('history-search').oninput=renderHistory;for(const [id,mode] of [['history-top','top'],['history-all','all'],['history-none','none']])$(id).onclick=()=>{historySelection=mode;renderHistory()};overrides=saved();load(true);
+$('day').onchange=()=>{selected=$('day').value;renderDay()};$('search').oninput=renderTable;$('sort').onchange=renderTable;$('refresh').onclick=()=>load();$('reset').onclick=()=>{delete overrides[selected];persist();renderDay()};$('print').onclick=()=>window.print();$('history-search').oninput=renderHistory;for(const [id,mode] of [['history-top','top'],['history-all','all'],['history-none','none']])$(id).onclick=()=>{historySelection=mode;renderHistory()};initStats();overrides=saved();load(true);
 </script></body></html>
