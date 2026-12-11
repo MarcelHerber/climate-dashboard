@@ -15,6 +15,7 @@ import numpy as np
 from synop_anomalies.baseline import day_of_year_366
 from update_synop_preliminary import REFERENCES, reference_stats
 import probe_eccc_canada as P
+from world_daily_archive import mean_curves, archive_refs
 
 CACHE=Path(".cache/eccc-canada/history-v1")
 OUT=Path("canada_anomaly")
@@ -103,10 +104,12 @@ def wmo_id(raw):
     if re.fullmatch(r"\d{1,5}",s) and int(s)>0:return s.zfill(5)
     return ""
 
-def station_records(base,s,today,cache):
+def station_records(base,s,today,cache,backfill=False):
     path=cache/(s["id"]+".json.gz")
     arr=baseline_arrays(get_gzip(path)) if path.exists() else {}
-    rows=read_days(base,s["id"],today-dt.timedelta(days=14),today-dt.timedelta(days=1))
+    start=min(today-dt.timedelta(days=14),dt.date(today.year,1,1)) if backfill else today-dt.timedelta(days=14)
+    rows=read_days(base,s["id"],start,today-dt.timedelta(days=1))
+    curves={e:mean_curves(*a) for e,a in arr.items()} if backfill else {}
     result=[]
     for day,x,n in rows:
         doy=int(day_of_year_366([dt.date.fromisoformat(day)])[0])
@@ -114,7 +117,10 @@ def station_records(base,s,today,cache):
             if value is None:continue
             refs={}
             if element in arr:
-                refs={f"{a}-{b}":reference_stats(*arr[element],doy,value,a,b) for a,b in REFERENCES}
+                if backfill and dt.date.fromisoformat(day)<today-dt.timedelta(days=14):
+                    refs=archive_refs(curves[element],doy,value)
+                else:
+                    refs={f"{a}-{b}":reference_stats(*arr[element],doy,value,a,b) for a,b in REFERENCES}
             result.append(dict(station_id="ECCC:"+s["id"],wmo=wmo_id(s["wmo"]),ghcnd_id="",name=s["name"] or s["id"],lat=s["lat"],lon=s["lon"],province=s["prov"],country="CA",date=day,element=element,value=value,source="official",source_label="Environment and Climate Change Canada (ECCC)",references=refs))
     return result
 
@@ -131,8 +137,8 @@ def parallel(stations,fn):
             if i%50==0:print(f"{i}/{len(stations)} processed, {sum(x is None for x in outcomes)} errors",flush=True)
     return outcomes
 
-def export(base,stations,today,cache,out):
-    results=parallel(stations,lambda s:station_records(base,s,today,cache))
+def export(base,stations,today,cache,out,backfill=False):
+    results=parallel(stations,lambda s:station_records(base,s,today,cache,backfill))
     errors=sum(r is None for r in results)
     if errors>max(5,len(stations)*.05):raise RuntimeError(f"Too many ECCC errors: {errors}")
     rows=[row for r in results if r is not None for row in r]
@@ -142,13 +148,12 @@ def export(base,stations,today,cache,out):
     previous=out/"index.json"
     if previous.exists() and days[-1]<json.loads(previous.read_text())["latest_date"]:raise RuntimeError("Date regression")
     out.mkdir(parents=True,exist_ok=True)
-    counts={}
+    counts=dict(json.loads(previous.read_text()).get('day_counts',{})) if previous.exists() else {}
     for day in days:
         records=[r for r in rows if r["date"]==day]
         counts[day]={"stations":len({r["station_id"] for r in records}),"tmax":sum(r["element"]=="tmax" for r in records),"tmin":sum(r["element"]=="tmin" for r in records),"tmax_anomaly_1991_2020":sum(r["element"]=="tmax" and r["references"].get("1991-2020",{}).get("anomaly") is not None for r in records)}
         put_gzip(out/(day+".json.gz"),{"date":day,"source":"eccc_ca","records":records})
-    for p in out.glob("????-??-??.json.gz"):
-        if p.name[:-8] not in days: p.unlink()
+    days=sorted(counts) # Permanent date archive; only refreshed dates are replaced.
     index=dict(version=1,ready=True,source="eccc_ca",generated_at=dt.datetime.now(dt.timezone.utc).isoformat(),latest_date=days[-1],dates=days,day_counts=counts,stations=len({r["station_id"] for r in rows}),candidates=len(stations),errors=errors,references=[f"{a}-{b}" for a,b in REFERENCES],method=METHOD,attribution=P.LICENCE_NOTE,day_definition=P.DAY_NOTE)
     tmp=previous.with_suffix(".tmp")
     tmp.write_text(json.dumps(index,ensure_ascii=False,indent=2),encoding="utf-8")
@@ -157,7 +162,7 @@ def export(base,stations,today,cache,out):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("mode",choices=("history","daily","smoke"))
+    parser.add_argument("mode",choices=("history","daily","smoke","backfill"))
     args=parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     install_rate_limit()
@@ -176,6 +181,6 @@ def main():
         print(f"ECCC history: eligible={len(eligible)} outcomes={dict((str(x),result.count(x)) for x in set(result))}",flush=True)
         if not any(x in ("cached","downloaded") for x in result):raise RuntimeError("No usable history")
         if sum(x is None for x in result)>max(5,len(eligible)*.05):raise RuntimeError("Too many history errors")
-    else:export(P.BASE,stations,today,CACHE,OUT)
+    else:export(P.BASE,stations,today,CACHE,OUT,args.mode=="backfill")
 
 if __name__=="__main__":main()

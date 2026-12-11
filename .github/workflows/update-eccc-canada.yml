@@ -81,7 +81,7 @@ jobs:
     needs: [verify, history]
     if: always() && github.ref == 'refs/heads/main' && needs.verify.result == 'success' && (needs.history.result == 'success' || needs.history.result == 'skipped')
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     permissions:
       contents: write
       actions: write
@@ -100,7 +100,12 @@ jobs:
           key: eccc-ca-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: eccc-ca-history-v1-
       - name: Update national daily data
-        run: python scripts/update_eccc_canada.py daily
+        run: |
+          if [[ '${{ github.event_name }}' == 'push' || '${{ github.event.schedule }}' == '25 3 * * 0' ]]; then
+            python scripts/update_eccc_canada.py backfill
+          else
+            python scripts/update_eccc_canada.py daily
+          fi
       - name: Commit only Canadian daily export
         id: publish
         run: |
