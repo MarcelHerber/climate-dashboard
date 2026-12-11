@@ -54,7 +54,7 @@ const el=(tag,v)=>{const a=document.createElement(tag);if(v!=null)a.textContent=
 const key=n=>n.trim().toLocaleLowerCase('de');
 const comparisonKey='isobarenlotse';
 const comparison=n=>key(n)===comparisonKey;
-const displayName=n=>comparison(n)?n+' (ChatGPT · außer Konkurrenz)':n;
+const displayName=n=>comparison(n)?n+' (außer Konkurrenz)':n;
 const fmt=(n,d=1)=>n==null?'–':Number(n).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const pts=n=>n==null?'–':Number(n).toLocaleString('de-DE',{maximumFractionDigits:4});
 const normalizedNumber=s=>String(s).trim().replace(/\u2212/g,'-').replace(',','.');
