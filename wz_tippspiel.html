@@ -30,11 +30,12 @@ td.exact-hit{background:var(--hit-bg);color:var(--hit-ink);font-weight:750;box-s
  .table-actions button{min-height:44px}
 }
 .stats-heading{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}.stats-card{min-width:0}.stats-card h3{font-size:16px;margin:0 0 4px}.stats-card p{font-size:12px;color:var(--muted)}.stats-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;margin:7px 0}.stats-legend span{display:inline-flex;align-items:center;gap:6px}.stats-legend i{width:12px;height:12px;border-radius:3px;display:inline-block}.stats-control{margin:12px 0}.stats-card .history-scroll{max-height:680px}.stats-card svg{font-family:Arial,sans-serif}
+tbody tr.comparison,tbody tr.comparison td:first-child{background:#e8e1fa}tbody tr.comparison td:first-child{font-weight:750;color:#51368a}@media(prefers-color-scheme:dark){tbody tr.comparison,tbody tr.comparison td:first-child{background:#392951}tbody tr.comparison td:first-child{color:#e4d7ff}}
 </style></head>
 <body><header><div><div><small>Climate Dashboard Deutschland</small><h1>WZ-Adventstippspiel 2026</h1></div><a href="index.html">← Zum Dashboard</a></div></header>
 <main><section class="panel"><div class="controls no-print"><label>Spieltag<select id="day"></select></label><label>Teilnehmer suchen<input type="search" id="search" placeholder="Name"></label><label>Sortierung<select id="sort"><option value="overall">Gesamtplatz</option><option value="daily">Tagespunkte</option><option value="name">Name A–Z</option></select></label><button id="refresh" type="button">Daten neu laden</button></div><p id="status" role="status" class="muted">Lade veröffentlichte Tipptabelle …</p><h2 id="task"></h2><p id="source" class="muted"></p><div id="observations" class="observations"></div><div id="input-actions" class="actions no-print"><button id="reset" type="button">Eigene Messwerte zurücksetzen</button><small>Manuelle Eingaben gelten nur in diesem Browser, nicht für andere Besucher.</small></div><p id="notice" class="notice"></p><div class="mobile-downloads no-print" role="group" aria-label="Vollständige Teilnehmertabelle herunterladen"><span>Teilnehmertabelle herunterladen</span><button id="mobile-png" type="button">PNG herunterladen</button><button id="mobile-csv" type="button">CSV herunterladen</button></div></section>
 <section class="panel"><div class="actions table-actions"><h2 style="margin-right:auto">Teilnehmerwertung</h2><button class="no-print" id="csv">CSV</button><button class="no-print" id="png">PNG Tabelle</button><button class="no-print" id="print">Drucken</button></div><p id="count" class="muted"></p><div class="rank-legend" aria-label="Legende"><span class="legend-up">↑ 3 Plätze besser</span><span class="legend-down">↓ 2 Plätze schlechter</span><span>→ unverändert</span><span class="legend-hit">Volltreffer · 100 Punkte</span><span>Vergleich mit dem letzten gewerteten Spieltag; * vorläufig.</span></div><div class="tablewrap"><table><thead id="head"></thead><tbody id="body"></tbody></table></div></section>
-<section class="panel" id="history"><h2>Ranglistenverlauf &amp; Gesamtpunkte</h2><p class="muted">Entwicklung nach jedem gewerteten Spieltag. Platz 1 steht oben.</p>
+<section class="panel" id="history"><h2>Ranglistenverlauf &amp; Gesamtpunkte</h2><p class="muted">Entwicklung nach jedem gewerteten Spieltag. Platz 1 steht oben. Isobarenlotse: hypothetischer Vergleichsplatz außer Konkurrenz.</p>
 <div class="controls no-print"><label>Teilnehmer für die Diagramme suchen<input id="history-search" type="search" placeholder="Name eingeben"></label><button id="history-top" type="button">Top 10</button><button id="history-all" type="button">Alle einblenden</button><button id="history-none" type="button">Alle ausblenden</button></div>
 <p id="history-status" class="history-note" role="status">Noch keine Wertung geladen.</p><div id="history-players" class="history-players no-print"></div>
 <div class="history-grid"><div><h2>Gesamtplatzierung</h2><div class="history-downloads no-print" role="group" aria-label="Gesamtplatzierung herunterladen"><button id="rank-png" type="button" disabled>PNG herunterladen</button><button id="rank-svg" type="button" disabled>SVG herunterladen</button></div><div class="history-scroll"><svg id="rank-chart" role="img" aria-label="Gesamtplatzierung nach Spieltag"></svg></div></div><div><h2>Aufsummierte Punkte</h2><div class="history-downloads no-print" role="group" aria-label="Aufsummierte Punkte herunterladen"><button id="points-png" type="button" disabled>PNG herunterladen</button><button id="points-svg" type="button" disabled>SVG herunterladen</button></div><div class="history-scroll"><svg id="points-chart" role="img" aria-label="Gesamtpunkte nach Spieltag"></svg></div></div></div>
@@ -45,7 +46,7 @@ td.exact-hit{background:var(--hit-bg);color:var(--hit-ink);font-weight:750;box-s
 <p class="history-note">* Vorläufige Daten aus lokalen Eingaben. Fehlende Tipps zählen nicht als Nullpunkte; nachträgliche Gesamtstandkorrekturen werden nicht als Tagesleistung verbucht. Trefferzahlen beziehen sich auf die dokumentierten, auswertbaren Tipps. Die Tippgenauigkeit ist die mittlere absolute Abweichung je Einheit.</p>
 <p id="history-export-status" class="history-note no-print" role="status" aria-live="polite"></p>
 <p class="history-note">Gestrichelte Verbindungen und hohle Marker kennzeichnen vorläufige Gesamtstände (*). Noch nicht gewertete Tage bleiben ohne neuen Datenpunkt. Lokale Messwerte verändern nur den Verlauf im eigenen Browser. Fehlende frühere Punktestände werden nicht erfunden.</p></section>
-<p class="foot">Unabhängige Darstellung der WZ-Teilnehmertabelle. Keine Tippabgabe. <a id="forum" href="https://www.wzforum.de/forum2/read.php?33,4459348" rel="noopener noreferrer">Wetterzentrale-Forum</a>. Die veröffentlichte Tabelle und lokal simulierte Wertungen sind getrennt. Isobarenlotse ist ein automatisierter zusätzlicher Teilnehmer der Dashboard-Wertung; keine Teilnahme im WZ-Forum. Die Gesamtplätze berücksichtigen alle auswertbaren Teilnehmer einschließlich Isobarenlotse. Veröffentlichte WZ-Punkte und Originalplätze bleiben Grundlage der Wertung; ausdrücklich gekennzeichnete Korrekturen können davon abweichen. Seine Gesamtpunkte erscheinen erst, wenn alle bisherigen Tipps vollständig auswertbar sind. Unbestätigte Punktregeln dienen ausschließlich einer Orientierung.</p></main>
+<p class="foot">Unabhängige Darstellung der WZ-Teilnehmertabelle. Keine Tippabgabe. <a id="forum" href="https://www.wzforum.de/forum2/read.php?33,4459348" rel="noopener noreferrer">Wetterzentrale-Forum</a>. Die veröffentlichte Tabelle und lokal simulierte Wertungen sind getrennt. Isobarenlotse ist ein automatisierter zusätzlicher Teilnehmer der Dashboard-Wertung; keine Teilnahme im WZ-Forum. Isobarenlotse wird außer Konkurrenz mit einem hypothetischen Vergleichsplatz angezeigt und verändert die regulären Gesamtplätze nicht. Veröffentlichte WZ-Punkte und Originalplätze bleiben Grundlage der Wertung; ausdrücklich gekennzeichnete Korrekturen können davon abweichen. Seine Gesamtpunkte erscheinen erst, wenn alle bisherigen Tipps vollständig auswertbar sind. Unbestätigte Punktregeln dienen ausschließlich einer Orientierung.</p></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -53,7 +54,7 @@ const el=(tag,v)=>{const a=document.createElement(tag);if(v!=null)a.textContent=
 const key=n=>n.trim().toLocaleLowerCase('de');
 const comparisonKey='isobarenlotse';
 const comparison=n=>key(n)===comparisonKey;
-const displayName=n=>n;
+const displayName=n=>comparison(n)?n+' (ChatGPT · außer Konkurrenz)':n;
 const fmt=(n,d=1)=>n==null?'–':Number(n).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const pts=n=>n==null?'–':Number(n).toLocaleString('de-DE',{maximumFractionDigits:4});
 const normalizedNumber=s=>String(s).trim().replace(/\u2212/g,'-').replace(',','.');
@@ -65,6 +66,12 @@ function saved(){try{return JSON.parse(localStorage.getItem('wz-public-2026-obse
 function persist(){try{localStorage.setItem('wz-public-2026-observations-v1',JSON.stringify(overrides))}catch{}}
 function observations(e,local){return e.columns.map((c,i)=>c.status==='offiziell'?c.observation:(local[e.id]&&Object.hasOwn(local[e.id],i)?local[e.id][i]:c.observation))}
 function rank(rows,property,out){const a=rows.filter(r=>Number.isFinite(r[property])).sort((x,y)=>y[property]-x[property]||x.name.localeCompare(y.name,'de'));let prev=null,p=0;a.forEach((r,i)=>{if(i===0||r[property]!==prev)p=i+1;r[out]=p;prev=r[property]});}
+function comparisonRanks(totals){
+ const regular=[...totals].filter(([name])=>name!==comparisonKey).map(([name,total])=>({name,total,rank:null}));rank(regular,'total','rank');
+ const extra=totals.get(comparisonKey);
+ if(Number.isFinite(extra))regular.push({name:comparisonKey,total:extra,rank:1+regular.filter(r=>r.total>extra).length});
+ return regular;
+}
 function score(e,values,base){
  const has=values.some(v=>Number.isFinite(v)),rule=e.rule||{},factor=10**(rule.precision??1),checkpoint=Array.isArray(e.published)&&e.published.length>0;
  const prior=new Map(base),roster=new Map(e.rows.map(r=>[key(r.name),r]));
@@ -90,10 +97,10 @@ function score(e,values,base){
  const totals=checkpoint?new Map(e.published.map(r=>[key(r.name),r.points])):new Map(prior);
  if(!checkpoint)for(const r of regular)if(r.total!=null)totals.set(key(r.name),r.total);
  if(extra){if(extra.total!=null)totals.set(comparisonKey,extra.total);else totals.delete(comparisonKey)}
- const ranked=[...totals].map(([name,total])=>({name,total,rank:null}));rank(ranked,'total','rank');
+ const ranked=comparisonRanks(totals);
  const positions=new Map(ranked.map(r=>[r.name,r.rank]));
  for(const r of rows)r.rank=positions.get(key(r.name))??null;
- rank(rows,'daily','dailyRank');
+ rank(regular,'daily','dailyRank');if(extra&&Number.isFinite(extra.daily))extra.dailyRank=1+regular.filter(r=>Number.isFinite(r.daily)&&r.daily>extra.daily).length;
 
  return {rows,totals,checkpoint,has,known:values.filter(Number.isFinite).length,provisional:!checkpoint&&has&&(!rule.confirmed||e.columns.some(c=>c.status!=='offiziell')||values.some(v=>v==null))};
 }
@@ -114,7 +121,7 @@ function resultFor(events,id,local){
    return res;
   }
   if(scored){
-   const ranked=[...totals].map(([name,total])=>({name,total,rank:null}));rank(ranked,'total','rank');
+   const ranked=comparisonRanks(totals);
    lastScored={positions:new Map(ranked.map(r=>[r.name,r.rank])),provisional:res.provisional};
   }
  }
@@ -133,12 +140,10 @@ function buildHistory(events,local){
   const extra=res.rows.find(r=>r.comparison);if(extra&&extra.daily!=null)comparisonUncertain||=extra.comparisonProvisional;
   const scored=res.checkpoint||res.rows.some(r=>r.daily!=null&&r.total!=null);
   const day={id:e.id,date:e.date,scored,provisional:inherited||(extra?.total!=null&&comparisonUncertain),checkpoint:res.checkpoint};days.push(day);
-  // Use one combined dashboard ranking, including previously scored players.
-  // Original published WZ ranks remain stored separately.
+  // Preserve regular ranks; the comparison entry has a hypothetical rank.
   const current=new Map(res.rows.map(r=>[key(r.name),r]));
-  const ranked=[...totals].map(([k,total])=>({name:players.get(k)?.name||k,total,rank:null}));
-  rank(ranked,'total','rank');
-  const lookup=new Map(ranked.map(r=>[key(r.name),r]));
+  const ranked=comparisonRanks(totals);
+  const lookup=new Map(ranked.map(r=>[r.name,r]));
   for(const p of players.values()){
    const r=lookup.get(p.key);
    p.history.push({rank:scored?r?.rank??null:null,total:scored?r?.total??null:null,provisional:day.provisional,daily:current.get(p.key)?.daily??null});
@@ -355,7 +360,7 @@ function chosenRows(){
  if(!lastResult)return [];
  const q=$('search').value.toLocaleLowerCase('de'),sort=$('sort').value;
  const rows=lastResult.rows.filter(r=>key(r.name).includes(q));
- return rows.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'de'):sort==='daily'?(b.daily??-Infinity)-(a.daily??-Infinity)||a.name.localeCompare(b.name,'de'):(a.rank??Infinity)-(b.rank??Infinity)||a.name.localeCompare(b.name,'de'));
+ return rows.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'de'):sort==='daily'?(b.daily??-Infinity)-(a.daily??-Infinity)||a.name.localeCompare(b.name,'de'):(a.rank??Infinity)-(b.rank??Infinity)||(b.total??-Infinity)-(a.total??-Infinity)||Number(a.comparison)-Number(b.comparison)||a.name.localeCompare(b.name,'de'));
 }
 function trendLabel(r){
  const n=r.rankChange;
@@ -368,15 +373,15 @@ function tableModel(e,rows){
  return {headers,rows:rows.map(r=>{
   const hits=[];
   r.metrics.forEach((m,i)=>{if(m.dev===0&&m.p!=null&&m.p===e.rule.max_points){const j=3+(hasPublished?1:0)+i*3;hits.push(j,j+1,j+2)}});
-  return {name:r.name,rankChange:r.rankChange,previousRank:r.previousRank,trendProvisional:r.trendProvisional,hits,cells:[displayName(r.name),r.rank??'–',trendLabel(r),...(hasPublished?[r.originalRank??'–']:[]),...r.tips.flatMap((v,i)=>[fmt(v,e.rule.precision)+' '+(v==null?'':e.columns[i].unit),fmt(r.metrics[i].dev,e.rule.precision),pts(r.metrics[i].p)]),pts(r.daily)+(r.comparisonProvisional&&r.daily!=null?'*':''),pts(r.total)+(r.comparisonProvisional&&r.total!=null?'*':'')]};
+  return {name:r.name,rankChange:r.rankChange,previousRank:r.previousRank,trendProvisional:r.trendProvisional,hits,cells:[displayName(r.name),r.rank==null?'–':r.comparison?r.rank+' (a.K.)':r.rank,trendLabel(r),...(hasPublished?[r.originalRank??'–']:[]),...r.tips.flatMap((v,i)=>[fmt(v,e.rule.precision)+' '+(v==null?'':e.columns[i].unit),fmt(r.metrics[i].dev,e.rule.precision),pts(r.metrics[i].p)]),pts(r.daily)+(r.comparisonProvisional&&r.daily!=null?'*':''),pts(r.total)+(r.comparisonProvisional&&r.total!=null?'*':'')]};
  })};
 }
 function renderTable(){
  const e=current();if(!e)return;lastResult=resultFor(data.events,e.id,overrides);
  const d=lastResult,rows=chosenRows(),m=tableModel(e,rows),head=el('tr');m.headers.forEach(h=>head.append(el('th',h)));$('head').replaceChildren(head);
- $('body').replaceChildren(...m.rows.map(r=>{const tr=el('tr');if(key(r.name)==='marcel herber')tr.className='own';r.cells.forEach((v,i)=>{const td=el('td',v);if(i===r.cells.length-1)td.className='total';if(i===2){const n=r.rankChange;td.classList.add('rank-trend',n==null?'trend-none':n>0?'trend-up':n<0?'trend-down':'trend-flat');td.title=n==null?'Kein vergleichbarer gewerteter Spieltag':('Vorher Platz '+r.previousRank+' · '+(n>0?n+' Plätze verbessert':n<0?Math.abs(n)+' Plätze verloren':'Unverändert')+(r.trendProvisional?' (vorläufig)':''));td.setAttribute('aria-label',td.title)}if(r.hits.includes(i)){td.classList.add('exact-hit');td.title='Volltreffer: exakter Tipp, maximale Punktzahl'}tr.append(td)});return tr}));
+ $('body').replaceChildren(...m.rows.map(r=>{const tr=el('tr');if(key(r.name)==='marcel herber')tr.className='own';else if(comparison(r.name))tr.className='comparison';r.cells.forEach((v,i)=>{const td=el('td',v);if(i===r.cells.length-1)td.className='total';if(i===2){const n=r.rankChange;td.classList.add('rank-trend',n==null?'trend-none':n>0?'trend-up':n<0?'trend-down':'trend-flat');td.title=n==null?'Kein vergleichbarer gewerteter Spieltag':('Vorher Platz '+r.previousRank+' · '+(n>0?n+' Plätze verbessert':n<0?Math.abs(n)+' Plätze verloren':'Unverändert')+(r.trendProvisional?' (vorläufig)':''));td.setAttribute('aria-label',td.title)}if(r.hits.includes(i)){td.classList.add('exact-hit');td.title='Volltreffer: exakter Tipp, maximale Punktzahl'}tr.append(td)});return tr}));
  $('count').textContent=rows.length+' von '+d.rows.length+' Teilnehmern · '+(d.checkpoint?(e.source?.startsWith('Korrigierte Dashboard-Wertung')?'Korrigierte Dashboard-Gesamtwertung (10,4 K)':'Dashboard-Gesamtwertung auf Basis der veröffentlichten WZ-Punkte'):d.provisional?'Vorläufige Gesamtwertung':d.has?'Berechnung aus hinterlegten Werten':'Bisherige Gesamtpunkte; noch keine Tageswerte');
- $('notice').textContent=d.checkpoint?(e.source?.startsWith('Korrigierte Dashboard-Wertung')?'Korrigierte Wertung nach Nutzerangabe (Elzach 10,4 K statt 10,3 K in der WZ-Originaltabelle). Die offiziellen Ausgangspunkte sind um die jeweilige Punktdifferenz angepasst; dies ist keine neue offizielle WZ-Auswertung.':'Veröffentlichte WZ-Punkte bleiben unverändert; die Gesamtplätze des Dashboards schließen Isobarenlotse ein, sobald seine Messwerte vorliegen. Der WZ-Originalplatz steht separat. Fehlende Einzelwerte können lokal ergänzt werden.'):d.provisional?'Vorläufige Wertung · '+d.known+'/'+e.columns.length+' Messwerte. Die hinterlegte Punkteregel ist '+(e.rule.confirmed?'bestätigt.':'noch nicht unabhängig bestätigt.')+' Lokale Eingaben sind keine offiziellen Ergebnisse.':d.has?'Wertung aus hinterlegten Messwerten.':'Noch keine Messwerte für diesen Tag. Die Punkte der bisherigen Spieltage bleiben sichtbar.';
+ $('notice').textContent=d.checkpoint?(e.source?.startsWith('Korrigierte Dashboard-Wertung')?'Korrigierte Wertung nach Nutzerangabe (Elzach 10,4 K statt 10,3 K in der WZ-Originaltabelle). Die offiziellen Ausgangspunkte sind um die jeweilige Punktdifferenz angepasst; dies ist keine neue offizielle WZ-Auswertung.':'Veröffentlichte WZ-Punkte und reguläre Plätze bleiben unverändert; Isobarenlotse steht außer Konkurrenz mit hypothetischem Vergleichsplatz. Der WZ-Originalplatz steht separat. Fehlende Einzelwerte können lokal ergänzt werden.'):d.provisional?'Vorläufige Wertung · '+d.known+'/'+e.columns.length+' Messwerte. Die hinterlegte Punkteregel ist '+(e.rule.confirmed?'bestätigt.':'noch nicht unabhängig bestätigt.')+' Lokale Eingaben sind keine offiziellen Ergebnisse.':d.has?'Wertung aus hinterlegten Messwerten.':'Noch keine Messwerte für diesen Tag. Die Punkte der bisherigen Spieltage bleiben sichtbar.';
  const missing=data.events.filter(p=>p.date<e.date&&!(Array.isArray(p.published)&&p.published.length)&&observations(p,overrides).some(v=>!Number.isFinite(v)));
  if(missing.length){const warning='ACHTUNG: Unvollständige Gesamtwertung – fehlende Ergebnisse für '+missing.map(p=>p.date).join(', ')+'. Punkte dieser Spieltage fehlen ganz oder teilweise.';$('notice').textContent=warning+' '+$('notice').textContent;$('count').textContent+=' · Gesamtwertung unvollständig';}
  renderHistory();
@@ -450,7 +455,7 @@ function makeHistoryExport(prefix){
   svg.append(hs('circle',{cx:x+11.5,cy:y-5,r:3,fill:c}));
   svg.append(hs('text',{x:x+30,y,fill:color('--text'),'font-size':14},displayName(p.name)));
  });
- svg.append(hs('text',{x:padding,y:height-13,fill:color('--muted'),'font-size':12},'Gestrichelt / hohle Marker: vorläufige Werte · Dashboard-Wertung inkl. Isobarenlotse'));
+ svg.append(hs('text',{x:padding,y:height-13,fill:color('--muted'),'font-size':12},'Gestrichelt / hohle Marker: vorläufige Werte · Isobarenlotse außer Konkurrenz'));
  return {svg:new XMLSerializer().serializeToString(svg),width,height,name:'WZ-'+(prefix==='rank'?'Ranglistenverlauf':'Gesamtpunkte')+'-'+(d.days[d.last]?.date||data.updated||'2026')};
 }
 async function downloadHistory(prefix,format){
@@ -475,7 +480,7 @@ for(const prefix of ['rank','points'])for(const format of ['png','svg'])$(prefix
 function fullModel(){const e=current();return e&&lastResult?tableModel(e,[...lastResult.rows].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity)||a.name.localeCompare(b.name,'de'))):null}
 $('csv').onclick=()=>{const m=fullModel();if(!m)return;const q=v=>'"'+String(v??'').replaceAll('"','""')+'"';download(new Blob(['\ufeff'+[m.headers,...m.rows.map(r=>r.cells)].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'WZ-Tipps-'+selected+'.csv')};
 $('png').onclick=()=>{
- const m=fullModel();if(!m)return;const c=document.createElement('canvas'),ctx=c.getContext('2d');ctx.font='bold 14px Arial';const widths=m.headers.map((h,i)=>Math.max(i===0?260:90,Math.ceil(ctx.measureText(h).width)+24));ctx.font='14px Arial';for(const r of m.rows)r.cells.forEach((v,i)=>widths[i]=Math.max(widths[i],Math.ceil(ctx.measureText(String(v)).width)+24));const w=widths.reduce((a,b)=>a+b,0)+32,h=104+32*m.rows.length,mobile=matchMedia('(max-width:600px)').matches,scale=Math.min(2,16380/w,16380/h,Math.sqrt((mobile?12000000:30000000)/(w*h)));if(scale<(mobile?.5:1)){$('notice').textContent='PNG zu groß; bitte CSV nutzen.';return}c.width=Math.ceil(w*scale);c.height=Math.ceil(h*scale);ctx.scale(scale,scale);ctx.fillStyle='#142333';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e9f1fb';ctx.font='bold 20px Arial';ctx.fillText('WZ-Adventstippspiel · '+selected,16,30);ctx.font='13px Arial';ctx.fillText($('count').textContent+(lastResult.provisional?' · lokale Eingaben':''),16,50);let y=65;[m.headers,...m.rows.map(r=>r.cells)].forEach((row,i)=>{ctx.fillStyle=i===0?'#294156':key(String(row[0]))==='marcel herber'?'#225047':i%2?'#172536':'#1e3042';ctx.fillRect(16,y,w-32,32);ctx.font=(i===0?'bold ':'')+'14px Arial';ctx.fillStyle='#e9f1fb';let x=16;row.forEach((v,j)=>{const meta=i>0?m.rows[i-1]:null;ctx.fillStyle='#e9f1fb';ctx.font=(i===0?'bold ':'')+'14px Arial';if(meta?.hits.includes(j)){ctx.fillStyle='#24543b';ctx.fillRect(x,y,widths[j],32);ctx.fillStyle='#c2fbd2';ctx.font='bold 14px Arial'}else if(meta&&j===2){ctx.fillStyle=meta.rankChange==null||meta.rankChange===0?'#b3c5d6':meta.rankChange>0?'#85e6a8':'#ff9da5';ctx.font='bold 14px Arial'}ctx.textAlign=j===0?'left':j===2?'center':'right';ctx.fillText(String(v),j===0?x+12:j===2?x+widths[j]/2:x+widths[j]-12,y+21);x+=widths[j]});y+=32});c.toBlob(b=>{if(b)download(b,'WZ-Tipps-'+selected+'.png');else $('notice').textContent='PNG konnte nicht erstellt werden; bitte CSV nutzen.'},'image/png');
+ const m=fullModel();if(!m)return;const c=document.createElement('canvas'),ctx=c.getContext('2d');ctx.font='bold 14px Arial';const widths=m.headers.map((h,i)=>Math.max(i===0?260:90,Math.ceil(ctx.measureText(h).width)+24));ctx.font='14px Arial';for(const r of m.rows)r.cells.forEach((v,i)=>widths[i]=Math.max(widths[i],Math.ceil(ctx.measureText(String(v)).width)+24));const w=widths.reduce((a,b)=>a+b,0)+32,h=104+32*m.rows.length,mobile=matchMedia('(max-width:600px)').matches,scale=Math.min(2,16380/w,16380/h,Math.sqrt((mobile?12000000:30000000)/(w*h)));if(scale<(mobile?.5:1)){$('notice').textContent='PNG zu groß; bitte CSV nutzen.';return}c.width=Math.ceil(w*scale);c.height=Math.ceil(h*scale);ctx.scale(scale,scale);ctx.fillStyle='#142333';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e9f1fb';ctx.font='bold 20px Arial';ctx.fillText('WZ-Adventstippspiel · '+selected,16,30);ctx.font='13px Arial';ctx.fillText($('count').textContent+(lastResult.provisional?' · lokale Eingaben':''),16,50);let y=65;[m.headers,...m.rows.map(r=>r.cells)].forEach((row,i)=>{ctx.fillStyle=i===0?'#294156':key(String(row[0]))==='marcel herber'?'#225047':i>0&&comparison(m.rows[i-1].name)?'#392951':i%2?'#172536':'#1e3042';ctx.fillRect(16,y,w-32,32);ctx.font=(i===0?'bold ':'')+'14px Arial';ctx.fillStyle='#e9f1fb';let x=16;row.forEach((v,j)=>{const meta=i>0?m.rows[i-1]:null;ctx.fillStyle='#e9f1fb';ctx.font=(i===0?'bold ':'')+'14px Arial';if(meta?.hits.includes(j)){ctx.fillStyle='#24543b';ctx.fillRect(x,y,widths[j],32);ctx.fillStyle='#c2fbd2';ctx.font='bold 14px Arial'}else if(meta&&j===2){ctx.fillStyle=meta.rankChange==null||meta.rankChange===0?'#b3c5d6':meta.rankChange>0?'#85e6a8':'#ff9da5';ctx.font='bold 14px Arial'}ctx.textAlign=j===0?'left':j===2?'center':'right';ctx.fillText(String(v),j===0?x+12:j===2?x+widths[j]/2:x+widths[j]-12,y+21);x+=widths[j]});y+=32});c.toBlob(b=>{if(b)download(b,'WZ-Tipps-'+selected+'.png');else $('notice').textContent='PNG konnte nicht erstellt werden; bitte CSV nutzen.'},'image/png');
 };
 $('mobile-png').onclick=$('png').onclick;$('mobile-csv').onclick=$('csv').onclick;
 $('day').onchange=()=>{selected=$('day').value;renderDay()};$('search').oninput=renderTable;$('sort').onchange=renderTable;$('refresh').onclick=()=>load();$('reset').onclick=()=>{delete overrides[selected];persist();renderDay()};$('print').onclick=()=>window.print();$('history-search').oninput=renderHistory;for(const [id,mode] of [['history-top','top'],['history-all','all'],['history-none','none']])$(id).onclick=()=>{historySelection=mode;renderHistory()};initStats();overrides=saved();load(true);
