@@ -266,7 +266,20 @@ if changed:
     print("WZ: KI-Tipp aus öffentlichem Artefakt entfernt; Original unverändert.")
 assert set(d)=={"version","season","updated","source","events"} and d["version"]==1
 for e in d["events"]:
-    assert set(e)=={"id","date","title","columns","rows","published","source","rule"}
+    required_event_keys={"id","date","title","columns","rows","published","source","rule"}
+    assert required_event_keys <= set(e) <= required_event_keys | {"openingAdjustments"}, (e["id"], "invalid event fields", sorted(e))
+    if "openingAdjustments" in e:
+        adjustments=e["openingAdjustments"]
+        assert isinstance(adjustments,list), (e["id"], "invalid opening adjustments")
+        roster={r["name"].strip().casefold() for r in e["rows"]}
+        seen=set()
+        for a in adjustments:
+            assert isinstance(a,dict) and set(a)=={"name","points"}, (e["id"], "invalid adjustment fields")
+            assert isinstance(a["name"],str), (e["id"], "invalid adjustment name")
+            name=a["name"].strip().casefold()
+            assert name in roster and name not in seen and name not in {"isobarenlotse","chatgpt (ki-tipp)"}, (e["id"], "invalid adjustment participant", name)
+            assert type(a["points"]) in (int,float) and 0 <= a["points"] < float("inf"), (e["id"], "invalid adjustment points")
+            seen.add(name)
     for c in e["columns"]:
         required_column_keys={"label","unit","window","observation","status"}
         assert required_column_keys <= set(c) <= required_column_keys | {"rule"}, (e["id"], "invalid column fields", sorted(c))
