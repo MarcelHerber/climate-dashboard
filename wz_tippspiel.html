@@ -75,6 +75,8 @@ function comparisonRanks(totals){
 function score(e,values,base){
  const has=values.some(v=>Number.isFinite(v)),rule=e.rule||{},factor=10**(rule.precision??1),checkpoint=Array.isArray(e.published)&&e.published.length>0;
  const prior=new Map(base),roster=new Map(e.rows.map(r=>[key(r.name),r]));
+ // Published opening balances can correct a previous checkpoint without inventing daily tips.
+ for(const a of e.openingAdjustments||[])if(!comparison(a.name)&&Number.isFinite(a.points))prior.set(key(a.name),a.points);
  if(checkpoint)for(const r of e.published)if(!roster.has(key(r.name)))roster.set(key(r.name),{name:r.name,tips:e.columns.map(()=>null)});
  const official=new Map((e.published||[]).map(r=>[key(r.name),r]));
  const rows=[...roster.values()].map(r=>{
