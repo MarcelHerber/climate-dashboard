@@ -507,10 +507,14 @@ def check_synop(rep: Report, site: Origin, repo: Repo) -> None:
         rep.add("sy.mapping", A, "Zuordnung zu GHCN", grade(share, SYNOP_UNMAPPED),
                 f"{mapped:,} von {observed:,} gemeldeten Stationen zugeordnet ({(1 - share) * 100:.0f} %)".replace(",", "."),
                 f"{cov.get('unmapped', 0)} ohne GHCN-Station, {cov.get('ambiguous', 0)} mehrdeutig")
-        gap = int(cov.get("no_history") or 0) / mapped if mapped else 1.0
+        # Nur Stationen, deren Reihe noch im Cache fehlt; GHCN-Reihen ohne Werte 1951-2020 sind keine Cache-Lücke
+        no_hist = int(cov.get("no_history") or 0)
+        pending = int(cov.get("history_pending", no_hist) or 0)
+        gap = pending / mapped if mapped else 1.0
         rep.add("sy.baseline", A, "Klimacache", grade(gap, SYNOP_NO_HISTORY),
                 f"{cov.get('with_history', 0):,} von {mapped:,} zugeordneten Stationen mit Klimareihe".replace(",", "."),
-                f"{cov.get('with_1991_2020', 0):,} mit Basis 1991–2020".replace(",", "."))
+                (f"{pending} warten auf den Cache, {no_hist - pending} ohne GHCN-Werte 1951–2020 · " if "history_pending" in cov else "")
+                + f"{cov.get('with_1991_2020', 0):,} mit Basis 1991–2020".replace(",", "."))
     elif int(idx.get("stations") or 0):
         stations, gap = int(idx["stations"]), int(idx.get("missing_baseline_or_mapping") or 0)
         share = gap / stations
@@ -690,6 +694,10 @@ def self_test() -> None:
         assert sum(1 for c in rep.checks if c.key == "sy.baseline") == 1
         _edit(root, "synop_preliminary/index.json", coverage=dict(cov, no_history=900, with_history=2204))
         assert level_of(root, "sy.baseline") == "red"                                  # Klimacache verloren
+        _edit(root, "synop_preliminary/index.json", coverage=dict(cov, no_history=900, history_pending=10, with_history=2204))
+        assert level_of(root, "sy.baseline") == "green"                                # strukturell, kein Cache-Verlust
+        _edit(root, "synop_preliminary/index.json", coverage=dict(cov, no_history=900, history_pending=700, with_history=2204))
+        assert level_of(root, "sy.baseline") == "red"
         _edit(root, "synop_preliminary/index.json", coverage=dict(cov, mapped=300, no_history=0))
         assert level_of(root, "sy.mapping") == "red"                                   # Zuordnung ausgefallen
         _edit(root, "era5_land_europe/running/index.json", data_through="2026-12-01")

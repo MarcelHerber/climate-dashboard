@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 from synop_anomalies import Config, Monitor
 from synop_anomalies.http import RequestsClient
-from update_synop_preliminary import resolve_station, station_history
+from update_synop_preliminary import OVERRIDES, resolve_station, station_history
 
 BOOT = Path(".cache/synop-bootstrap")
 LIVE = Path(".cache/synop-preliminary")
@@ -44,7 +44,7 @@ def main():
     with sqlite3.connect(db.resolve().as_uri()+"?mode=ro",uri=True) as conn:
         wmos=[row[0] for row in conn.execute("SELECT DISTINCT station FROM reports WHERE temp IS NOT NULL OR tmax IS NOT NULL OR tmin IS NOT NULL")]
     # Use the same station mapping as the live exporter, but an independent cache.
-    monitor=Monitor(Config(data_dir=BOOT,http_timeout_s=20,http_retries=1))
+    monitor=Monitor(Config(data_dir=BOOT,http_timeout_s=20,http_retries=1,station_overrides_csv=OVERRIDES if OVERRIDES.is_file() else None))
     try:
         gids=eligible_ids(monitor.stations,wmos)
     finally:

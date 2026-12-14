@@ -1,0 +1,97 @@
+name: SYNOP-Stationen räumlich mit GHCN abgleichen
+
+# Ordnet SYNOP-Stationen, die GHCN nicht unter ihrer WMO-Kennung führt, über die Lage aus NOAAs ISD-Stationsliste
+# derselben Station unter anderer GHCN-ID zu (scripts/match_synop_ghcn_spatial.py; Nachbarstationen zählen nicht).
+# Ohne "apply": nur Bericht in der Zusammenfassung und Dateien als Artefakt.
+# Mit "apply": data/synop_ghcn_overrides.csv (sichere Treffer, vom SYNOP-Export gelesen) und
+# data/synop_ghcn_review.csv (zu prüfen) werden auf main committet. Bestätigte Prüffälle mit source=manuell in die
+# Override-Datei eintragen; sie bleiben bei jedem neuen Abgleich erhalten.
+# Probelauf 14.12.2026 (Browser, echte NOAA-Daten): 47 sicher, 27 zu prüfen von 1.441 nicht zugeordneten Stationen.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Sichere Treffer auf main übernehmen"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: match-synop-ghcn
+  cancel-in-progress: false
+
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Tests
+        run: |
+          python -m pip install './vendor/synop-anomalies[test]'
+          python -m pytest -q tests/test_synop_preliminary.py
+
+      - name: NOAA-Stationsverzeichnisse laden
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/noaa"
+          for f in noaa/isd-history.csv ghcn/daily/ghcnd-stations.txt ghcn/daily/ghcnd-inventory.txt; do
+            curl -fsS --retry 4 --retry-delay 15 --max-time 300 -o "$RUNNER_TEMP/noaa/$(basename "$f")" \
+              "https://www.ncei.noaa.gov/pub/data/$f"
+          done
+          ls -l "$RUNNER_TEMP/noaa"
+
+      - name: Abgleich
+        run: |
+          python scripts/match_synop_ghcn_spatial.py \
+            --isd "$RUNNER_TEMP/noaa/isd-history.csv" \
+            --stations "$RUNNER_TEMP/noaa/ghcnd-stations.txt" \
+            --inventory "$RUNNER_TEMP/noaa/ghcnd-inventory.txt" \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synop-ghcn-abgleich
+          path: |
+            data/synop_ghcn_overrides.csv
+            data/synop_ghcn_review.csv
+
+      - name: Auf main übernehmen
+        if: inputs.apply
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          cp data/synop_ghcn_overrides.csv data/synop_ghcn_review.csv "$tmp/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4; do
+            git fetch origin main
+            git reset --hard origin/main
+            mkdir -p data
+            cp "$tmp/synop_ghcn_overrides.csv" "$tmp/synop_ghcn_review.csv" data/
+            git add -- data/synop_ghcn_overrides.csv data/synop_ghcn_review.csv
+            if git diff --cached --quiet; then
+              echo "Keine Änderung an den Zuordnungen."
+              exit 0
+            fi
+            git commit -m 'Update SYNOP-GHCN station overrides (spatial match)'
+            if git push origin HEAD:main; then
+              echo "Zuordnungen übernommen; der nächste SYNOP-Export nutzt sie." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Push nach vier Versuchen gescheitert."
+          exit 1

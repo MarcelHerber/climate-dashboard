@@ -22,6 +22,8 @@ from synop_anomalies.http import NotFound
 from synop_anomalies.stations import StationInfo
 
 REFERENCES = [(1951, 1980), (1961, 1990), (1971, 2000), (1981, 2010), (1991, 2020)]
+OVERRIDES = Path(__file__).resolve().parent.parent / 'data' / 'synop_ghcn_overrides.csv'   # geprüfte Zuordnungen
+STRUCTURAL = ('no_data_1951_2020', 'not_found')   # keine Klimareihe vorhanden; alles andere wartet auf den Cache
 METHOD = 'Vorläufig: SYNOP-Meldungen nach angenäherter lokaler Sonnenzeit; gemeldete Tx/Tn und aus Terminwerten abgeleitete Extreme getrennt. Keine amtlichen Tageswerte, Rekorde oder Kenntage.'
 
 
@@ -59,13 +61,24 @@ def temperature_years(index, gid, first=1991, last=2020):
 def resolve_station(index, wmo):
     """WMO-Station -> (StationInfo oder None, Status).
 
-    mapped: eindeutige GHCN-Zuordnung (alle Kandidaten höchstens 0,25° auseinander, wie bisher).
+    override: geprüfte Zuordnung aus data/synop_ghcn_overrides.csv (räumlicher Abgleich, match_synop_ghcn_spatial.py).
+    mapped: eindeutige GHCN-Zuordnung (alle Kandidaten mit Temperaturinventar höchstens 0,25° auseinander).
     wmo_network_id: Kandidaten liegen weiter auseinander, aber GHCN führt genau eine Station, deren ID aus dieser
         WMO-Kennung gebildet ist (Netzwerkcode M, letzte fünf Zeichen = WMO-Kennung), mit Temperaturinventar.
     unmapped: keine GHCN-Station mit dieser WMO-Kennung. ambiguous: mehrdeutig und ohne eigene WMO-ID-Station.
     """
     info = index.get(wmo)
+    if wmo in getattr(index, 'overrides', {}):
+        return (info, 'override') if info.ghcnd_id and _valid_position(info.lat, info.lon) else (None, 'unmapped')
     candidates = index.candidates.get(wmo, [])
+    # Kandidaten ohne Temperaturinventar machen nichts mehrdeutig, solange es einen mit Temperatur gibt. Ausnahme:
+    # GHCNs eigene WMO-Station (Netzwerkcode M) trägt die maßgebliche Lage und bleibt immer im Vergleich.
+    # Geprüft an 68920 und 71125 (14.12.2026): der Kandidat mit Temperatur lag 0,0 bzw. 1,0 km von der ISD-Lage,
+    # der temperaturlose 33 bzw. 31 km daneben.
+    with_temp = [s for s in candidates if (s.id, 'TMAX') in index.inventory or (s.id, 'TMIN') in index.inventory
+                 or (s.id[2] == 'M' and s.id[-5:] == str(wmo))]
+    if any((s.id, 'TMAX') in index.inventory or (s.id, 'TMIN') in index.inventory for s in with_temp):
+        candidates = with_temp
     if not info.ghcnd_id or not _valid_position(info.lat, info.lon):
         return None, 'unmapped'
     if not any(abs(s.lat-info.lat) > 0.25 or abs(s.lon-info.lon) > 0.25 for s in candidates):
@@ -151,8 +164,8 @@ def export(monitor, out, budget, now=None):
     attempts = 0
     deadline = time.monotonic()+360
     # Zuordnung und Klimabasis getrennt zählen (bisher zusammen in missing_baseline_or_mapping, bezogen auf "stations")
-    coverage = {'observed': 0, 'mapped': 0, 'mapped_via_wmo_network_id': 0, 'unmapped': 0, 'ambiguous': 0,
-                'no_history': 0, 'with_history': 0, 'with_1991_2020': 0}
+    coverage = {'observed': 0, 'mapped': 0, 'mapped_via_wmo_network_id': 0, 'mapped_via_override': 0, 'unmapped': 0,
+                'ambiguous': 0, 'no_history': 0, 'history_pending': 0, 'with_history': 0, 'with_1991_2020': 0}
     mapping = {'unmapped': [], 'ambiguous': [], 'no_history': []}
     for wmo, group in daily.groupby('station',sort=True):
         coverage['observed'] += 1
@@ -169,6 +182,7 @@ def export(monitor, out, budget, now=None):
             continue
         coverage['mapped'] += 1
         coverage['mapped_via_wmo_network_id'] += status == 'wmo_network_id'
+        coverage['mapped_via_override'] += status == 'override'
         hist = None
         allowed = attempts<budget and time.monotonic()<deadline
         error = None
@@ -182,8 +196,10 @@ def export(monitor, out, budget, now=None):
         if hist is None or hist.empty:
             missing += 1
             coverage['no_history'] += 1
-            reason = (error or ('not_found' if history_marker(monitor, info.ghcnd_id).exists() else
-                                'deferred' if not allowed else 'empty'))
+            reason = (error or ('no_data_1951_2020' if hist is not None else       # Reihe ohne Werte 1951-2020
+                                'not_found' if history_marker(monitor, info.ghcnd_id).exists() else
+                                'deferred' if not allowed else 'unavailable'))
+            coverage['history_pending'] += reason not in STRUCTURAL
             mapping['no_history'].append({'wmo': str(wmo), 'ghcnd_id': info.ghcnd_id, 'reason': reason})
         else:
             coverage['with_history'] += 1
@@ -240,7 +256,8 @@ def main():
     if a.budget<0 or a.budget>100:
         p.error('budget 0..100')
     logging.basicConfig(level=logging.INFO)
-    m=Monitor(Config(data_dir=a.cache,baseline_min_years=24,lookback_days=3,keep_reports_days=7,http_timeout_s=20,http_retries=1))
+    m=Monitor(Config(data_dir=a.cache,baseline_min_years=24,lookback_days=3,keep_reports_days=7,http_timeout_s=20,http_retries=1,
+                     station_overrides_csv=OVERRIDES if OVERRIDES.is_file() else None))
     try:
         if a.mode=='smoke': smoke(m)
         elif a.mode=='ingest': ingest(m)
