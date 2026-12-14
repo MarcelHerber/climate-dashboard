@@ -7,7 +7,6 @@ Grid is geographic Germany at 0.025 deg, distinct from native model resolution.
 from __future__ import annotations
 
 import argparse
-import bz2
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPException, RemoteDisconnected
@@ -22,7 +21,7 @@ from urllib.request import Request, urlopen
 import eccodes
 import numpy as np
 from PIL import Image
-from netCDF4 import Dataset
+import dwd_icon_v1 as dwd
 from build_icon_d2_cloud_film import (build_mapping, sample, WIDTH, HEIGHT,
                                        WEST, EAST, NORTH, SOUTH, STEP)
 
@@ -30,7 +29,6 @@ LOG=logging.getLogger("mixer-ruc")
 LAYERS={"CLCL":"clcl","CLCM":"clcm","CLCH":"clch","CLCT":"clct"}
 HOURS=tuple(range(25))
 ROOT="https://opendata.dwd.de/weather/nwp/v1/m/icon-d2-ruc/p"
-GRID_URL="https://opendata.dwd.de/weather/lib/cdo/icon_grid_0047_R19B07_L.nc.bz2"
 
 
 def url_for(run, parameter, hour):
@@ -59,27 +57,15 @@ def request(url, retries=5):
     raise AssertionError("unreachable")
 
 
-def external_coordinates():
-    """DWD ICON-D2 native grid #47; GRIB2 has no lat/lon coordinates of its own."""
-    from tempfile import TemporaryDirectory
-    with TemporaryDirectory() as directory:
-        path=Path(directory)/"dwd_grid_0047.nc"
-        with urlopen(Request(GRID_URL,headers={"User-Agent":"Climate-Dashboard-RUC-Grid/1.0"}),
-                     timeout=180) as stream, path.open("wb") as destination:
-            decoder=bz2.BZ2Decompressor()
-            while True:
-                block=stream.read(1024*1024)
-                if not block:break
-                destination.write(decoder.decompress(block))
-        with Dataset(path,"r") as nc:
-            if "clat" not in nc.variables or "clon" not in nc.variables:
-                raise RuntimeError("DWD ICON grid missing clat/clon")
-            lat=np.asarray(nc.variables["clat"][:],dtype=np.float32).ravel()
-            lon=np.asarray(nc.variables["clon"][:],dtype=np.float32).ravel()
-        if lat.size!=542040 or lon.size!=lat.size:
-            raise RuntimeError(f"Unexpected DWD ICON-D2-RUC grid cell count: {lat.size}")
-        # ICON grid coordinates are in radians, unlike the display grid.
-        return np.rad2deg(lat),np.rad2deg(lon)
+def external_coordinates(run):
+    """DWD ICON-D2-RUC native grid #47: official CLAT/CLON of the run (degrees).
+
+    DWD no longer publishes the former NetCDF grid description (December 2026).
+    """
+    lat,lon=dwd.coordinates("icon-d2-ruc",run,fetch=lambda url:request(url))
+    if lat.size!=542040 or lon.size!=lat.size:
+        raise RuntimeError(f"Unexpected DWD ICON-D2-RUC grid cell count: {lat.size}")
+    return lat.astype(np.float32),lon.astype(np.float32)
 
 
 def field(raw,coordinates):
@@ -95,7 +81,7 @@ def field(raw,coordinates):
             if grid_no!=47:
                 raise RuntimeError("RUC grid mismatch; expected grid 47, got "+str(grid_no))
             lat,lon=coordinates
-            v=np.asarray(eccodes.codes_get_values(grib),dtype=np.float32)
+            v=dwd.values(grib,np.float32)
             unit=str(eccodes.codes_get(grib,"units"))
             if not (len(lat)==len(lon)==len(v)) or len(v)<100000:
                 raise RuntimeError("Invalid ICON-D2-RUC grid")
@@ -157,7 +143,7 @@ def build(out,workers):
                     LOG.info("RUC run already complete: %s",run);return
         except (OSError,ValueError,KeyError):
             pass
-    geometry=external_coordinates()
+    geometry=external_coordinates(run)
     first=field(request(url_for(run,"CLCL",0)),geometry)
     mapping=build_mapping(first[0],first[1])
     tasks=[(run,kind,hour,out,mapping,first[:2]) for hour in HOURS for kind in LAYERS]

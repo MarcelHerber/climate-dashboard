@@ -7,6 +7,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/dwd_icon_v1.py"
       - "scripts/build_icon_d2_ruc_cloud_mixer.py"
       - "scripts/build_gfs_cloud_mixer.py"
       - "scripts/build_ecmwf_cloud_mixer.py"

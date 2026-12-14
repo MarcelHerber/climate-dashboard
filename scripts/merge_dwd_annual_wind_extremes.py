@@ -116,6 +116,16 @@ def main() -> int:
             value = float(entry[0])
             assert lo <= value <= hi, (year, metric, value)
 
+    # Never replace a newer published file with older inputs (e.g. a stale stage-1 or wind archive):
+    # a failed or incomplete upstream run must leave the last valid state untouched.
+    if MAIN_PATH.is_file():
+        previous = json.loads(MAIN_PATH.read_text(encoding="utf-8"))
+        for key in ("data_through", "wind_data_through"):
+            old, new = previous.get(key), main_data.get(key)
+            if old and (not new or str(new) < str(old)):
+                raise SystemExit(f"{key}: neue Eingangsdaten ({new}) älter als veröffentlichter Stand ({old}); "
+                                 "Hauptdatei bleibt unverändert")
+
     MAIN_PATH.write_text(
         json.dumps(
             main_data,

@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
     paths:
+      - scripts/dwd_icon_v1.py
       - scripts/build_germany_temperature_lab.py
       - tests/test_germany_temperature_lab.py
       - .github/workflows/update-germany-temperature-lab.yml

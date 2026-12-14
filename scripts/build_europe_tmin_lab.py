@@ -10,7 +10,6 @@ Both layers refer to the SAME overnight 18-06 UTC period:
 """
 from __future__ import annotations
 import argparse
-import bz2
 from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from http.client import RemoteDisconnected, IncompleteRead, HTTPException
@@ -30,10 +29,17 @@ import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
 
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import dwd_icon_v1 as dwd  # noqa: E402
+
 LOG=logging.getLogger("europe-tmax-lab")
 MOS_URL="https://opendata.dwd.de/weather/local_forecasts/mos/MOSMIX_L/all_stations/kml/MOSMIX_L_LATEST.kmz"
-ICON_ROOT="https://opendata.dwd.de/weather/nwp/icon-eu/grib"
-ICON_PREFIX="icon-eu_europe_regular-lat-lon_single-level"
+ICON_MODEL="icon-eu"
+ICON_PARAM="TMIN_2M"
+ICON_ROOT=dwd.ROOT+"/"+ICON_MODEL
+# DWD v1: TMIN_2M restarts every six hours; these endpoints carry exact six-hour minima.
+ICON_HOURS=[day*24+h for day in range(5) for h in (12,18)]
 LON_MIN,LON_MAX,LAT_MIN,LAT_MAX=-29.0,62.0,27.0,73.0
 STEP=.125
 WIDTH=round((LON_MAX-LON_MIN)/STEP)+1
@@ -89,9 +95,16 @@ def request_bytes(url,retries=5):
     raise AssertionError("unreachable")
 
 
+def listing_bytes(url):
+    """Directory listing of a DWD v1 run; None while the run is not (yet) published."""
+    try:
+        return request_bytes(url,retries=1)
+    except RuntimeError:
+        return None
+
+
 def icon_url(cycle,hour):
-    basename=f"{ICON_PREFIX}_{cycle:%Y%m%d%H}_{hour:03d}_TMIN_2M.grib2.bz2"
-    return f"{ICON_ROOT}/{cycle.hour:02d}/tmin_2m/{basename}"
+    return dwd.url_for(ICON_MODEL,ICON_PARAM,cycle,hour)
 
 
 def first_night_pending(cycle, now):
@@ -112,13 +125,12 @@ def choose_cycle(now):
     # Never probe an uninitialised future run, or choose a past morning
     # for which the latest MOSMIX-L no longer has the identical TN window.
     for candidate in eligible_cycles(now):
-        try:
-            raw=request_bytes(icon_url(candidate,114),retries=1)
-            if not raw.startswith(b"BZh"):continue
+        # Every required six-hour endpoint must be published, not only the last one.
+        gaps=dwd.missing_steps(ICON_MODEL,candidate,{ICON_PARAM:ICON_HOURS},fetch=listing_bytes)
+        if not gaps:
             LOG.info("ICON-EU run candidate: %s",candidate)
             return candidate
-        except RuntimeError as ex:
-            LOG.info("ICON-EU run not yet ready (%s): %s",candidate,ex)
+        LOG.info("ICON-EU run not yet complete (%s): fehlend %s",candidate,gaps[ICON_PARAM][:6])
     raise RuntimeError("Kein geeigneter ICON-EU-Hauptlauf mit Nachttemperaturminimum bis +114 h")
 
 
@@ -159,22 +171,22 @@ def validate_pending_manifest(out):
 
 def parse_icon(payload,expected_end):
     with tempfile.TemporaryFile() as handle:
-        handle.write(bz2.decompress(payload))
+        handle.write(dwd.payload(payload))
         handle.seek(0)
         grib=eccodes.codes_grib_new_from_file(handle)
         if grib is None:raise RuntimeError("ICON-EU GRIB2 fehlt")
         try:
             # These fields represent preceding six-hour MINIMA, not instant T2m.
-            start=int(eccodes.codes_get(grib,"startStep"))
-            end=int(eccodes.codes_get(grib,"endStep"))
+            begin,finish=dwd.normalize_steps(grib)  # v1 encodes minutes
+            start,end=int(round(begin)),int(round(finish))
             stat=str(eccodes.codes_get(grib,"stepType"))
             units=str(eccodes.codes_get(grib,"units"))
             if (start,end,stat)!=(expected_end-6,expected_end,"min"):
                 raise RuntimeError(f"ICON-EU +{expected_end}: unerwartetes Intervall {start}-{end}, {stat}")
             if units!="K":raise RuntimeError(f"ICON-EU TMIN nicht in Kelvin: {units}")
-            lat=np.asarray(eccodes.codes_get_array(grib,"latitudes"),dtype=np.float32)
-            lon=np.asarray(eccodes.codes_get_array(grib,"longitudes"),dtype=np.float32)
-            temp=np.asarray(eccodes.codes_get_values(grib),dtype=np.float32)
+            # Native ICON-EU grid: official CLAT/CLON of the same run.
+            lat,lon=dwd.coordinates_for(grib,ICON_MODEL,fetch=lambda url:request_bytes(url,retries=3),dtype=np.float32)
+            temp=dwd.values(grib,np.float32)
             if len(temp)<100000 or not(len(lat)==len(lon)==len(temp)):
                 raise RuntimeError("ICON-EU-Gitter unvollständig")
             if not np.any((temp>220)&(temp<335)):
@@ -404,7 +416,7 @@ def build(out,workers):
         "raster_note":"0.125 degree display grid only; no assertion of native ICON-EU resolution.",
         "raw_raster_encoding":"R*256+G = round((Tmin_C+100)*10); A=255 valid, A=0 missing",
         "sources":{"mos":"DWD Open Data MOSMIX-L all_stations KMZ",
-                   "icon":"DWD Open Data ICON-EU Europe regular-lat-lon GRIB2"},
+                   "icon":"DWD Open Data v1 ICON-EU, natives Gitter (CLAT/CLON)"},
         "days":days
     }
     # Publish manifest last, after all images are valid on disk.

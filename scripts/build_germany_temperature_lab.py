@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
-"""Protected Germany temperature maps: exact MOSMIX TX/TN windows, ICON-D2 GRIB."""
-import argparse,bz2,json,logging,tempfile
+"""Protected Germany temperature maps: exact MOSMIX TX/TN windows, ICON-D2 GRIB.
+
+ICON-D2 from DWD Open Data v1 (native grid, CLAT/CLON of the run; dwd_icon_v1.py). The 12-h windows
+are assembled from the exact GRIB statistical intervals; any gap or overlap beyond the window fails."""
+import argparse,json,logging,sys,tempfile
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
 import numpy as np
 import eccodes
 from PIL import Image
 from scipy.spatial import cKDTree
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 import build_europe_tmax_lab as tx
 import build_europe_tmin_lab as tn
+import dwd_icon_v1 as dwd
+MODEL="icon-d2"
 
 WEST,EAST,SOUTH,NORTH,STEP=5.0,16.5,47.0,56.0,.025
 WIDTH,HEIGHT=461,361
@@ -40,23 +46,23 @@ def windows(cycle,now,kind):
     return result
 
 def url(cycle,h,kind):
-    var=kind+"_2m"
-    return f"https://opendata.dwd.de/weather/nwp/icon-d2/grib/{cycle.hour:02d}/{var}/icon-d2_germany_regular-lat-lon_single-level_{cycle:%Y%m%d%H}_{h:03d}_2d_{var}.grib2.bz2"
+    return dwd.url_for(MODEL,kind.upper()+"_2M",cycle,h)
 
 def read_field(cycle,h,kind):
     with tempfile.TemporaryFile() as f:
-        f.write(bz2.decompress(tx.request_bytes(url(cycle,h,kind),retries=2)));f.seek(0)
+        f.write(dwd.payload(tx.request_bytes(url(cycle,h,kind),retries=2)));f.seek(0)
         g=eccodes.codes_grib_new_from_file(f)
         if g is None:raise RuntimeError("GRIB fehlt")
         try:
-            start=int(eccodes.codes_get(g,"startStep"));end=int(eccodes.codes_get(g,"endStep"))
+            begin,finish=dwd.normalize_steps(g)  # v1 encodes minutes
+            start,end=int(round(begin)),int(round(finish))
             stat=str(eccodes.codes_get(g,"stepType"))
             if end!=h or start>=end or stat!=("max" if kind=="tmax" else "min") or eccodes.codes_get(g,"units")!="K":
                 raise RuntimeError(f"Ungültiges GRIB-Intervall {start}-{end} {stat}")
             if int(eccodes.codes_get(g,"dataDate"))!=int(cycle.strftime("%Y%m%d")) or int(eccodes.codes_get(g,"dataTime"))!=cycle.hour*100:
                 raise RuntimeError("Falscher Modelllauf")
-            lat=np.asarray(eccodes.codes_get_array(g,"latitudes"));lon=np.asarray(eccodes.codes_get_array(g,"longitudes"))
-            v=np.asarray(eccodes.codes_get_values(g),dtype=np.float32)-273.15
+            lat,lon=dwd.coordinates_for(g,MODEL,fetch=lambda u:tx.request_bytes(u,retries=3))
+            v=dwd.values(g,np.float32)-273.15
             v[(v<-80)|(v>65)]=np.nan
             return start,lat,lon,v
         finally:eccodes.codes_release(g)

@@ -12,6 +12,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/dwd_icon_v1.py"
       - "scripts/build_europe_tmin_lab.py"
       - "tests/test_europe_tmin_lab.py"
       - ".github/workflows/update-europe-tmin-lab.yml"

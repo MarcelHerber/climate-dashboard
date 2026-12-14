@@ -45,10 +45,14 @@ def synthetic_kmz(station_count=110):
     return buffer.getvalue()
 
 
+# DWD Open Data v1 directory listing of a complete run (all hourly/3-hourly steps through +120 h).
+LISTING="".join(f'<a href="PT{h:03d}H00M.grib2">PT{h:03d}H00M.grib2</a>\n' for h in range(121)).encode()
+
+
 class EuropeTminTests(unittest.TestCase):
     def test_choose_cycle_never_queries_future_or_elapsed_runs(self):
         now=datetime(2026,10,24,10,tzinfo=timezone.utc)
-        with patch.object(app,"request_bytes",return_value=b"BZhready") as fetch:
+        with patch.object(app,"request_bytes",return_value=LISTING) as fetch:
             with self.assertRaises(RuntimeError):
                 app.choose_cycle(now)
             fetch.assert_not_called()
@@ -56,7 +60,7 @@ class EuropeTminTests(unittest.TestCase):
     def test_wait_for_cycle_retries_transient_missing_final_forecast(self):
         now=datetime(2026,10,24,16,tzinfo=timezone.utc)
         with patch.object(app,"datetime",wraps=datetime) as clock, \
-                patch.object(app,"request_bytes",side_effect=[RuntimeError("HTTP 404"),b"BZhready"]) as fetch, \
+                patch.object(app,"request_bytes",side_effect=[RuntimeError("HTTP 404"),LISTING]) as fetch, \
                 patch.object(app.time,"sleep") as sleep:
             clock.now.return_value=now
             self.assertEqual(app.wait_for_cycle(),datetime(2026,10,24,12,tzinfo=timezone.utc))
@@ -66,7 +70,7 @@ class EuropeTminTests(unittest.TestCase):
     def test_wait_for_cycle_tolerates_dwd_full_run_appearing_after_40_minutes(self):
         now=datetime(2026,11,15,14,54,tzinfo=timezone.utc)
         with patch.object(app,"datetime",wraps=datetime) as clock, \
-                patch.object(app,"request_bytes",side_effect=[RuntimeError("HTTP 404")]*5+[b"BZhready"]), \
+                patch.object(app,"request_bytes",side_effect=[RuntimeError("HTTP 404")]*5+[LISTING]), \
                 patch.object(app.time,"sleep") as sleep:
             clock.now.return_value=now
             self.assertEqual(app.wait_for_cycle(),datetime(2026,11,15,12,tzinfo=timezone.utc))
@@ -146,7 +150,7 @@ class EuropeTminTests(unittest.TestCase):
     def test_icon_main_cycle_five_days(self):
         run=datetime(2026,10,23,12,tzinfo=timezone.utc)
         self.assertTrue(app.icon_url(run,114).endswith(
-            "_2026102312_114_TMIN_2M.grib2.bz2"))
+            "/v1/m/icon-eu/p/TMIN_2M/r/2026-10-23T12:00/s/PT114H00M.grib2"))
         self.assertEqual([i*24+18 for i in range(5)],[18,42,66,90,114])
         self.assertEqual((run.isoformat()),"2026-10-23T12:00:00+00:00")
 
