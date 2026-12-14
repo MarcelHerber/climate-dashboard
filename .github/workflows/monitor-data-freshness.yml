@@ -9,10 +9,17 @@ name: Datenaktualität überwachen
 # Sind alle roten Prüfungen behoben, schließt der nächste Lauf das Issue mit einem Hinweis. Wird es innerhalb von 24 h
 # erneut rot, öffnet er dasselbe Issue wieder (kein Issue-Flattern). Gelb erscheint nur als Warnung im Lauf.
 # Andere Website-Adresse (eigene Domain): Repository-Variable DASHBOARD_SITE_URL setzen.
+#
+# Auslöser: GitHub startet zeitgesteuerte Läufe in diesem Repository nur zu rund 10 % (13.12.2026: 158 von ca. 1.600).
+# Zusätzlich läuft die Prüfung deshalb nach jeder Pages-Bereitstellung (workflow_run, zuverlässig ca. 40-mal täglich);
+# der Zeitplan bleibt als zweiter Weg. Wiederholte Läufe sind unschädlich: das Issue ändert sich nur bei neuem Befund.
 
 on:
   schedule:
     - cron: "47 */3 * * *"          # nach Europa-Lauf (:17 alle 6 h) und Pages-Bereitstellung (:13 stündlich)
+  workflow_run:
+    workflows: ['GitHub Pages schnell veröffentlichen']
+    types: [completed]
   workflow_dispatch:
   pull_request:
     paths:
@@ -37,7 +44,7 @@ jobs:
         run: python3 scripts/monitor_public_freshness.py --self-test
 
   monitor:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

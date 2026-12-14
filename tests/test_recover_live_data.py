@@ -129,6 +129,28 @@ class RecoveryTests(unittest.TestCase):
         self.assertFalse(needs_recovery('wind_reference', {'schema_version':1,'reference_1991_2020':ref}, self.now))
         self.assertFalse(needs_recovery('wind_reference', {'reference_1991_2020':{}}, self.now))
 
+    def test_synop_and_europe_anomaly_recover_dropped_schedules(self):
+        self.assertIn(('synop_preliminary', 'main/synop_preliminary/index.json', 'update-synop-preliminary.yml', 50), SOURCES)
+        self.assertIn(('europe_anomaly', 'main/europe_anomaly/index.json', 'update-europe-anomaly-map.yml', 330), SOURCES)
+        synop = {'provisional': True, 'records': [{}], 'generated_at': '2026-11-15T16:30:00+00:00'}
+        self.assertFalse(needs_recovery('synop_preliminary', synop, self.now))                  # 60 min
+        self.assertTrue(needs_recovery('synop_preliminary', dict(synop, generated_at='2026-11-15T16:00:00+00:00'), self.now))
+        self.assertFalse(needs_recovery('synop_preliminary', dict(synop, generated_at='2026-11-15T16:00:00+00:00', records=[]), self.now))
+        self.assertFalse(needs_recovery('synop_preliminary', dict(synop, generated_at='2026-11-15T16:00:00+00:00', provisional=False), self.now))
+        europe = {'ready': True, 'synthetic': False, 'station_count': 6072, 'generated_at': '2026-11-15T12:00:00+00:00'}
+        self.assertFalse(needs_recovery('europe_anomaly', europe, self.now))                    # 5,5 h
+        self.assertTrue(needs_recovery('europe_anomaly', dict(europe, generated_at='2026-11-15T10:30:00+00:00'), self.now))
+        self.assertFalse(needs_recovery('europe_anomaly', dict(europe, generated_at='2026-11-15T10:30:00+00:00', synthetic=True), self.now))
+        self.assertFalse(needs_recovery('europe_anomaly', dict(europe, generated_at='2026-11-15T10:30:00+00:00', station_count=0), self.now))
+        self.assertFalse(needs_recovery('europe_anomaly', dict(europe, generated_at='2026-11-16T10:30:00+00:00'), self.now))  # Zukunft
+        # Ein laufender Europa-Lauf (bis 6 h) wird nie doppelt gestartet; ein gescheiterter erst nach 5,5 h wieder
+        self.assertFalse(can_dispatch([{'status': 'in_progress', 'createdAt': '2026-11-15T13:00:00Z'}], self.now, 330))
+        # gestartet vor 5 h 40 min, gescheitert vor 5 h: Wartezeit nach dem Fehlschlag läuft noch
+        failed = {'status': 'completed', 'createdAt': '2026-11-15T11:50:00Z', 'updatedAt': '2026-11-15T12:30:00Z', 'conclusion': 'failure'}
+        self.assertFalse(can_dispatch([failed], self.now, 330))
+        self.assertTrue(can_dispatch([dict(failed, conclusion='success')], self.now, 330))
+        self.assertTrue(can_dispatch([dict(failed, updatedAt='2026-11-15T11:55:00Z')], self.now, 330))
+
     def test_per_source_cooldown_and_failed_run_backoff(self):
         completed = {'status':'completed','createdAt':'2026-11-15T17:00:00Z','updatedAt':'2026-11-15T17:10:00Z','conclusion':'success'}
         self.assertTrue(can_dispatch([completed], self.now, cooldown_minutes=25))

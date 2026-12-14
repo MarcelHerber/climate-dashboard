@@ -14,7 +14,10 @@ SOURCES = (
     ('fast_live', 'fast-live/fast_state.json', 'update-fast-live.yml', 25),
     ('opera', 'opera-radar-data/data/opera/current.json', 'update-opera-europe-radar.yml', 25),
     ('satellite_mtg', 'main/data/satellite_wms_times.json', 'check-satellite-wms.yml', 45),
+    # GitHub startet die geplanten Läufe dieser beiden kaum (Dez. 2026: SYNOP ca. 2 von 96, Europa ca. 1,5 von 4 je Tag).
+    ('synop_preliminary', 'main/synop_preliminary/index.json', 'update-synop-preliminary.yml', 50),
     ('icon_hazards', 'icon-hazards-data/data/icon-hazards/current.json', 'update-icon-eu-hazards.yml', 180),
+    ('europe_anomaly', 'main/europe_anomaly/index.json', 'update-europe-anomaly-map.yml', 330),
     ('mosmix', 'mosmix-data/data/mosmix/manifest.json', 'update-mosmix.yml', 180),
     ('europe_tmax', 'europe-tmax-lab-data/data/europe-tmax-lab/current.json', 'update-europe-tmax-lab.yml', 180),
     ('monthly_precip', 'state-monthly-precip/state_monthly_precip.json', 'update-state-monthly-precip.yml', 180),
@@ -78,6 +81,16 @@ def needs_recovery(kind, manifest, now):
         if not all(isinstance(p, dict) and p.get('map_ok') is True and timestamp(p.get('latest_verified_time'), now) for p in core):
             return False
         return any(stale(p['latest_verified_time'], 2) for p in core)
+    if kind == 'synop_preliminary':
+        # Planned hourly; the workflow itself exports once the last export is at least 55 minutes old.
+        records = manifest.get('records')
+        return (manifest.get('provisional') is True and isinstance(records, list) and bool(records)
+                and stale(manifest.get('generated_at'), 1.25))
+    if kind == 'europe_anomaly':
+        # Planned every 6 h. A default dispatch equals a scheduled run (FULL_PUBLISH, all sources).
+        count = manifest.get('station_count')
+        return (manifest.get('ready') is True and not manifest.get('synthetic') and type(count) is int and count > 0
+                and stale(manifest.get('generated_at'), 6.5))
     if kind == 'icon_hazards':
         return bool(manifest.get('periods')) and stale(manifest.get('run_utc'), 12)
     if kind == 'mosmix':
