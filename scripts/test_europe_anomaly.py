@@ -2818,6 +2818,114 @@ def test_chmi_month_rollover_cache() -> None:
 TESTS.append(test_chmi_month_rollover_cache)
 
 
+def test_hold_last_valid_on_fetch_failure() -> None:
+    """Ausfall eines Landes (wie ARSO HTTP 503): Die Karte wird für alle anderen veröffentlicht, das ausgefallene Land
+    erscheint mit seinem letzten gültigen Stand (gekennzeichnet), nie mit Werten einer anderen Quelle."""
+    import shutil
+    year = 2026
+    fixture, _fx = build_export_fixture(year)
+    good = fixture[0]                                               # echte Engines, Klimamittel und Rekorde
+    s_hist = synth(1981, 2025, 301, gap=0.01)
+    s_cur = synth(year, year, 302, gap=0.0, half_missing=0.0)
+    si1, si2 = "SI:1", "SI:2"
+    si_meta = {si1: fake_meta(si1, "SI", 46.05, 14.5), si2: fake_meta(si2, "SI", 46.2, 14.8)}
+    si_current = {si1: current_from_series(s_cur, year, date(year, 11, 20)),
+                  si2: current_from_series(s_cur, year, date(year, 11, 18))}
+    calls = {"si": 0}
+
+    def run_good(ctx, res):
+        res.stations, res.engines, res.current = dict(good.stations), dict(good.engines), dict(good.current)
+        return src._finish(res, ctx, res.engines, res.stations, res.current, ["Hinweis A"])
+
+    def run_si(ctx, res):
+        calls["si"] += 1
+        if mode["si_down"]:
+            raise RuntimeError("HTTPError: HTTP Error 503: Service Unavailable")
+        return src._finish(res, ctx, {si1: src_finalize(s_hist)}, dict(si_meta),
+                           {k: {el: dict(v) for el, v in c.items()} for k, c in si_current.items()},
+                           ["73 von 74 Stationen (Testhinweis)."])
+
+    def run_cold(ctx, res):
+        raise RuntimeError("HTTP Error 500")                       # Engine-Cache vorhanden, aber nie ein erfolgreicher Abruf
+
+    mode = {"si_down": False}
+    fake = (src.Spec("test_a", "Test A", "A", ("AT", "DE"), run_good), src.Spec("test_si", "Test SI", "B2.3", ("SI",), run_si),
+            src.Spec("test_cold", "Test Cold", "B2.3", ("HR",), run_cold))
+    real = src.SPECS
+    src.SPECS = fake
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = src.Ctx(year=year, cache_dir=Path(tmp) / "cache", log=lambda m: None)
+            # Engine-Caches bis zum Vorjahr; test_si wie DWD/GHCN ohne Metadaten im Engine-Cache
+            src.save_engine_cache(ctx, "test_a", dict(good.engines), dict(good.stations), [])
+            src.save_engine_cache(ctx, "test_si", {si1: src_finalize(s_hist)}, {}, [])
+            src.save_engine_cache(ctx, "test_cold", {"HR:1": src_finalize(s_hist)}, {"HR:1": fake_meta("HR:1", "HR")}, [])
+
+            first = {r.key: r for r in src.run_sources(ctx, list(fake))}
+            assert [first[k].status for k in ("test_a", "test_si", "test_cold")] == ["ok", "ok", "failed"]
+            assert first["test_si"].stale is None and first["test_cold"].stale is None and not first["test_cold"].current
+            store = src.load_year_store(ctx, "test_si", year)
+            assert store["fetches"] == 1 and set(store["meta"]) == {si1, si2} and store["notes"] == ["73 von 74 Stationen (Testhinweis)."]
+
+            mode["si_down"] = True
+            second = {r.key: r for r in src.run_sources(ctx, list(fake))}
+            held = second["test_si"]
+            assert held.status == "ok" and held.stale and "503" in held.stale["reason"], held.message
+            assert held.stale["latest_date"] == f"{year}-11-20" and held.stale["last_success_at"] == store["updated_at"]
+            assert held.current == first["test_si"].current, "Ersatzstand weicht vom letzten gültigen Abruf ab"
+            assert set(held.stations) == {si1, si2} and set(held.engines) == {si1}
+            assert held.notes[0].startswith(src.STALE_NOTE_PREFIX) and "73 von 74 Stationen (Testhinweis)." in held.notes
+            assert "Aktueller Abruf fehlgeschlagen" in held.message and "503" in held.message
+            assert src.load_year_store(ctx, "test_si", year)["fetches"] == 1, "Ersatzstand darf den Jahresvorrat nicht fortschreiben"
+            assert second["test_cold"].status == "failed" and not second["test_cold"].stations, "ohne Jahresvorrat kein Ersatz"
+            assert second["test_a"].stale is None
+
+            # Kein Ersatz im Baseline-Lauf (dort zählt nur ein echter Abruf)
+            base = {r.key: r for r in src.run_sources(replace_ctx(ctx, baseline_only=True), [fake[1]])}
+            assert base["test_si"].status == "failed" and base["test_si"].stale is None
+
+            # Export: übrige Länder normal, ausgefallenes Land mit identischen Tageswerten, ausdrücklich gekennzeichnet
+            out1, out2 = Path(tmp) / "run1", Path(tmp) / "run2"
+            idx1 = emap.write_map(out1, list(first.values()), year, generated_at="2026-12-08T19:00:00+00:00", log=lambda m: None)
+            idx2 = emap.write_map(out2, list(second.values()), year, generated_at="2026-12-13T15:00:00+00:00", log=lambda m: None)
+            emap.validate_output(out1)
+            emap.validate_output(out2)
+            assert idx1["stale"] == [] and idx1["complete"] is False                       # test_cold fehlt in beiden Läufen
+            assert [s["source"] for s in idx2["stale"]] == ["test_si"] and idx2["complete"] is False
+            row2 = next(s for s in idx2["sources"] if s["key"] == "test_si")
+            row1 = next(s for s in idx1["sources"] if s["key"] == "test_si")
+            assert row2["stale"]["reason"].endswith("Service Unavailable") and "stale" not in row1
+            assert (row2["status"], row2["stations"], row2["latest_date"]) == (row1["status"], row1["stations"], row1["latest_date"])
+            assert idx2["stations_id"] == idx1["stations_id"] and idx2["station_count"] == idx1["station_count"]
+            for day in sorted((out1 / "calendar").glob("*.json.gz")):
+                assert read_gz_json(day) == read_gz_json(out2 / "calendar" / day.name), day.name
+            # Prüfung des Workflows: keine bisherige Quelle fehlt oder fällt zurück
+            old_ok = {s["key"]: s for s in idx1["sources"] if s["status"] == "ok" and s["stations"] > 0}
+            new_ok = {s["key"]: s for s in idx2["sources"] if s["status"] == "ok" and s["stations"] > 0}
+            assert all(k in new_ok and new_ok[k]["latest_date"] >= v["latest_date"] for k, v in old_ok.items())
+            # Ein Index, der einen Ersatzstand als vollständig ausgibt, wird abgelehnt
+            broken = json.loads((out2 / "index.json").read_text(encoding="utf-8"))
+            broken["complete"] = True
+            (out2 / "index.json").write_text(json.dumps(broken), encoding="utf-8")
+            try:
+                emap.validate_output(out2)
+                raise AssertionError("complete = true trotz Ersatzstand akzeptiert")
+            except RuntimeError:
+                pass
+            shutil.rmtree(out2)
+    finally:
+        src.SPECS = real
+    passed("Quellenausfall: letzter gültiger Stand derselben Quelle, gekennzeichnet; übrige Länder werden veröffentlicht")
+
+
+def replace_ctx(ctx, **changes):
+    from dataclasses import replace
+    return replace(ctx, **changes)
+
+
+TESTS.append(test_hold_last_valid_on_fetch_failure)
+
+
 def run_all(only: str = "") -> None:
     setup_paths()
     stubbed = stub_missing_modules()

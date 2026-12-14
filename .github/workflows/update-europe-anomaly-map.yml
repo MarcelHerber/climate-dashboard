@@ -331,10 +331,14 @@ jobs:
               status = ("fehlend" if age is None or row.get("status") != "ok" else
                         "aktuell" if 0 <= age <= 2 else "verspätet" if 3 <= age <= 7 else "stark verspätet/ungültig")
               line = f"{row.get('label')}: {stamp or 'kein Messtag'} | Alter {age if age is not None else '–'} Tage | {status} | {row.get('stations', 0)} Stationen"
+              if row.get("stale"):
+                  line += f" | Abruf fehlgeschlagen, letzter gültiger Stand übernommen ({row['stale'].get('reason')})"
               print(line)
-              if status != "aktuell":
+              if status != "aktuell" or row.get("stale"):
                   print("::warning::" + line)
           print("::endgroup::")
+          for row in new.get("stale", []):
+              print(f"::warning::{row['label']}: nur letzter gültiger Stand bis {row.get('latest_date')} veröffentlicht; übrige Länder aktualisiert.")
           print(f"Jüngster Messtag: {new.get('latest_date_any')} | ausreichend vollständiger Messtag: {new.get('default_date')}")
           import gzip
           info = new.get("kenntage") or {}
@@ -371,6 +375,8 @@ jobs:
               # Jahreswechsel: Quellen dürfen anfangs noch ohne Werte des neuen Jahres sein (z. B. Monatsdateien);
               # sie erscheinen als fehlend statt die ganze Karte im alten Jahr festzuhalten.
               year_change = new["year"] == old["year"] + 1
+              # Eine Quelle mit ausgefallenem Abruf erscheint mit ihrem letzten gültigen Stand (Index "stale") und besteht
+              # diese Prüfung; gestoppt wird nur noch, wenn ein Land wirklich verschwände oder zurückfiele.
               old_sources = {s["key"]: s for s in old["sources"] if s["status"] == "ok" and s["stations"] > 0}
               new_sources = {s["key"]: s for s in new["sources"] if s["status"] == "ok" and s["stations"] > 0}
               for key, prev in old_sources.items():

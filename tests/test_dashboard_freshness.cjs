@@ -10,6 +10,12 @@ assert.equal(F.assess(null, "rr", d, "planned").label, "geplant"); assert.equal(
 // Erfolgreicher Abruf mit altem Datenstand bleibt rot
 const t = F.temperatureEntries({ sources: [{ key: "imgw_pl", label: "IMGW", status: "ok", latest_date: "2026-09-30", countries: ["PL"] }] }, d);
 assert.equal(t[0].level, "red"); assert.equal(t[0].lag, 63);
+// Abruf ausgefallen, letzter gültiger Stand übernommen (Status bleibt "ok", Kennzeichnung über stale)
+const held = F.temperatureEntries({ sources: [{ key: "arso_si", label: "ARSO", status: "ok", latest_date: "2026-11-30", countries: ["SI"],
+  message: "Aktueller Abruf fehlgeschlagen …", stale: { reason: "HTTPError: HTTP Error 503: Service Unavailable", last_success_at: "2026-12-08T19:00:00+00:00" } }] }, d)[0];
+assert.equal(held.fetch, "stale"); assert.equal(held.level, "green"); assert.equal(held.lag, 2);
+assert.ok(held.notes[0].includes("letzte erfolgreiche") && held.notes[1].includes("503"), "Ersatzstand und Ausfallgrund sichtbar");
+assert.equal(t[0].fetch, "ok"); assert.equal(t[0].notes.length, 0);
 const frostMsg = 'Frost HTTP 403: { "error" : { "code" : 403, "reason" : "The estimated number of observations (361479) exceeds the maximum number allowed (100000)" } }';
 const p = F.precipEntries({ sources: [
   { key: "frost", label: "Frost", status: "failed", countries: ["NO"], stations_rr: 0, stations_sd: 0, message: frostMsg },

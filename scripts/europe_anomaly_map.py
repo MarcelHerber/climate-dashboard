@@ -283,6 +283,7 @@ def write_map(output_dir: Path, results: List[Any], year: int, *, generated_at: 
     # ---- Index
     sources_info = []
     missing = []
+    stale = []
     for res in results:
         info = {
             "key": res.key, "label": res.label, "stage": res.stage, "countries": list(res.countries),
@@ -293,11 +294,18 @@ def write_map(output_dir: Path, results: List[Any], year: int, *, generated_at: 
             "latest_date": latest_by_source.get(res.key),
             "on_default_date": by_source_default.get(res.key, {"stations": 0, "with_anomaly": 0, "by_ref": {k: 0 for k in E.REF_KEYS}}),
         }
+        held = getattr(res, "stale", None)
+        if held and res.status == "ok":
+            # Abruf heute fehlgeschlagen, gezeigt wird der letzte gültige Stand derselben Quelle (ausdrücklich gekennzeichnet).
+            info["stale"] = {"reason": held.get("reason"), "last_success_at": held.get("last_success_at")}
+            stale.append({"source": res.key, "label": res.label, "countries": list(res.countries), "stage": res.stage,
+                          "latest_date": info["latest_date"], "last_success_at": held.get("last_success_at"),
+                          "reason": held.get("reason")})
         sources_info.append(info)
         if res.status != "ok":
             missing.append({"source": res.key, "label": res.label, "countries": list(res.countries), "stage": res.stage,
                             "status": res.status, "message": res.message})
-    complete = not missing
+    complete = not missing and not stale
     default_iso = f"{year}-{default_mmdd}"
     index = {
         "version": MAP_VERSION, "ready": True, "year": year,
@@ -328,6 +336,7 @@ def write_map(output_dir: Path, results: List[Any], year: int, *, generated_at: 
         "fields": DAY_FIELDS, "ref_fields": REF_FIELDS, "station_fields": STATION_FIELDS,
         "sources": sources_info,
         "missing": missing,
+        "stale": stale,
         "by_country_default_date": {cc: by_country_default[cc] for cc in sorted(by_country_default)},
         "sizes_bytes": {"stations": size_stations, "calendar": size_days, "calendar_ref": size_refs},
     }
@@ -398,6 +407,13 @@ def validate_output(output_dir: Path) -> dict:
     for src in index["sources"]:
         if src["status"] != "ok" and src["key"] not in listed:
             raise RuntimeError(f"Quelle {src['key']} fehlt im Index unter 'missing'.")
+    held = {s["source"] for s in index.get("stale", [])}
+    flagged = {s["key"] for s in index["sources"] if s.get("stale")}
+    if held != flagged or any(s["status"] != "ok" for s in index["sources"] if s["key"] in held):
+        raise RuntimeError("Übernommene Quellenstände ('stale') sind im Index nicht eindeutig gekennzeichnet.")
+    if held and index.get("complete") is not False:
+        raise RuntimeError("Index meldet complete = true, obwohl Quellen nur mit ihrem letzten Stand enthalten sind.")
     print(f"Europa-Anomaliekarte OK: {index['station_count']} Stationen | {index['default_date']} | "
-          f"{len(index['missing'])} fehlende/unvollständige Quelle(n) ausgewiesen")
+          f"{len(index['missing'])} fehlende/unvollständige Quelle(n) ausgewiesen"
+          + (f" | {len(held)} mit letztem gültigem Stand: {', '.join(sorted(held))}" if held else ""))
     return index

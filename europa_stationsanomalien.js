@@ -289,15 +289,20 @@ function showBanners() {
     banner.hidden = true;
   }
   const missing = idx.missing || [];
+  const held = idx.stale || [];                                       // Abruf ausgefallen: letzter gültiger Stand derselben Quelle
   const box = $("eaIncomplete");
-  box.hidden = !missing.length && idx.complete !== false;
+  box.hidden = !missing.length && !held.length && idx.complete !== false;
   if (box.hidden) return;
-  $("eaIncompleteText").textContent = missing.length
-    ? "Es fehlen: " + missing.map(sourceCountries).join(", ") + ". Diese Länder erscheinen ohne Stationen; es wurde keine andere Quelle eingesetzt."
-    : "Der Export meldet sich als unvollständig.";
+  const parts = [];
+  if (missing.length) parts.push("Es fehlen: " + missing.map(sourceCountries).join(", ") + ". Diese Länder erscheinen ohne Stationen; es wurde keine andere Quelle eingesetzt.");
+  if (held.length) parts.push("Nur mit letztem gültigem Stand: " + held.map(h => sourceCountries(h) + " (bis " + dateText(h.latest_date) + ")").join(", ") +
+    ". Der heutige Abruf dieser Quellen ist fehlgeschlagen; es wurde keine andere Quelle eingesetzt.");
+  $("eaIncompleteText").textContent = parts.join(" ") || "Der Export meldet sich als unvollständig.";
   $("eaIncompleteList").innerHTML = missing.map(m =>
     "<li><b>" + esc(sourceCountries(m)) + "</b> · " + esc(m.label) + ": " + esc(STATUS_LABEL[m.status] || m.status) +
-    (m.message ? " · " + esc(m.message) : "") + "</li>").join("");
+    (m.message ? " · " + esc(m.message) : "") + "</li>").join("") +
+    held.map(h => "<li><b>" + esc(sourceCountries(h)) + "</b> · " + esc(h.label) + ": letzter gültiger Stand bis " + esc(dateText(h.latest_date)) +
+    (h.reason ? " · Abruf fehlgeschlagen: " + esc(h.reason) : "") + "</li>").join("");
 }
 
 function sourceCountries(src) {
@@ -796,7 +801,7 @@ function freshness() {
   sources.sort((a,b)=>order[a.state]-order[b.state] || (b.age ?? -1)-(a.age ?? -1) || a.src.label.localeCompare(b.src.label,"de"));
   const delayed = sources.filter(x=>x.state!=="aktuell").length;
   $("eaSourceFreshSummary").textContent = "Aktualität der Länderquellen: " + (sources.length-delayed) + " von " + sources.length + " aktuell" + (delayed ? " · " + delayed + " auffällig" : "");
-  $("eaSourceFreshList").innerHTML = sources.map(({src,age,state})=>"<li><strong>"+esc(src.label)+"</strong> · "+esc(dateText(src.latest_date))+" · "+esc(age===null?"kein Datum":age+" Tage")+" · <span class='badge "+(state==="aktuell"?"ok":"failed")+"'>"+esc(state)+"</span></li>").join("");
+  $("eaSourceFreshList").innerHTML = sources.map(({src,age,state})=>"<li><strong>"+esc(src.label)+"</strong> · "+esc(dateText(src.latest_date))+" · "+esc(age===null?"kein Datum":age+" Tage")+" · <span class='badge "+(state==="aktuell"?"ok":"failed")+"'>"+esc(state)+"</span>"+(src.stale?" · Abruf fehlgeschlagen, letzter gültiger Stand":"")+"</li>").join("");
 }
 // Matrix Temperatur | Niederschlag | Schneehöhe je Land (Niederschlag/Schnee aus europe_precip_snow/index.json)
 async function allFreshness(idx) {

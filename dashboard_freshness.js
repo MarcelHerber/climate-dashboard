@@ -63,8 +63,11 @@ function assess(latest, param, today, fetch = "ok", extra = {}) {
 
 // Einträge je Quelle und Parameter aus den beiden Exporten
 function temperatureEntries(idx, today) {
-  return ((idx && idx.sources) || []).map(s => assess(s.latest_date, "t", today, s.status === "ok" ? "ok" : s.status === "missing" || s.status === "failed" ? "failed" : s.status,
-    { key: s.key, source: s.label, countries: s.countries || [], message: s.status !== "ok" ? s.message || "" : "" }));
+  // s.stale: Abruf heute ausgefallen, der Export zeigt den letzten gültigen Stand derselben Quelle (Status bleibt "ok").
+  return ((idx && idx.sources) || []).map(s => assess(s.latest_date, "t", today,
+    s.status === "ok" ? (s.stale ? "stale" : "ok") : s.status === "missing" || s.status === "failed" ? "failed" : s.status,
+    { key: s.key, source: s.label, countries: s.countries || [],
+      message: s.status !== "ok" ? s.message || "" : s.stale ? s.stale.reason || "" : "" }));
 }
 function precipEntries(idx, today) {
   const out = [];
