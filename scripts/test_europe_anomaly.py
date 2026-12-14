@@ -21,6 +21,7 @@ import gzip
 import importlib
 import importlib.util
 import io
+import copy
 import json
 from collections import Counter
 import math
@@ -2220,15 +2221,19 @@ def test_year_change_simulation() -> None:
     specs = [src.Spec("knmi_nl", "KNMI Test", "B2.1", ("NL",), runner_for("KNMI")),
              src.Spec("tq_bad", "Kaputt", "A", ("XX",), runner_for("BAD", fail=True)),
              src.Spec("aemet_es", "AEMET Test", "B2.1", ("ES",), runner_for("AEMET")),
-             src.Spec("tq_new", "Neu", "B2.3", ("YY",), runner_for("NEU"))]
+             src.Spec("tq_new", "Neu", "B2.3", ("YY",), runner_for("NEU")),
+             src.Spec("tq_kt", "Ohne Kenntage", "B2.3", ("ZZ",), runner_for("KT"))]
     p = Patched()
     p.set(src, "_today", lambda: date(2027, 1, 5))
     try:
         with tempfile.TemporaryDirectory() as tmp:
             ctx = src.Ctx(year=2027, cache_dir=Path(tmp), log=lambda m: None)
             fin = src_finalize(upto(s, 2025))
-            for key, prefix in (("knmi_nl", "KNMI"), ("tq_bad", "BAD")):
+            for key, prefix in (("knmi_nl", "KNMI"), ("tq_bad", "BAD"), ("tq_kt", "KT")):
                 src.save_engine_cache(src.Ctx(year=2026, cache_dir=Path(tmp)), key, {f"{prefix}:06180": fin}, {}, [])
+            kt = importlib.import_module("europe_kenntage_history")
+            kt.atomic_pickle(kt.cache_path(ctx, "knmi_nl", 2025), {"cutoff": 2025, "indicators": kt.INDICATORS,
+                             "stations": {"KNMI:06180": {}}, "provisional": []})      # tq_kt: keine Kenntage-Historie
             _write_gz_pickle(Path(knmi.baseline_path(ctx.adapters_dir, 2025)), _minimal_adapter_baseline(knmi, 2025))
             aemet = importlib.import_module("update_aemet_spain_station_cache")
             aemet.progress_path(ctx.adapters_dir, 2025).write_text("{}", encoding="utf-8")      # Spanien-Aufbau läuft
@@ -2241,15 +2246,49 @@ def test_year_change_simulation() -> None:
             assert by["tq_bad"]["verdict"] == "problem" and "HTTP 500" in by["tq_bad"]["close"]["detail"]
             assert by["aemet_es"]["verdict"] == "info" and "fortgesetzt" in by["aemet_es"]["close"]["detail"]
             assert by["tq_new"]["verdict"] == "info" and "noch nicht aufgebaut" in by["tq_new"]["close"]["detail"]
-            assert report["problems"] == ["tq_bad"] and builds == []
+            assert k["engine"]["status"] == "ok" and k["engine"]["stations_with_year"] == 1 and k["engine"]["records_changed"] > 0
+            assert k["kenntage"] == {"status": "ok", "stations": 1, "stations_with_year": 1, "provisional": True}, k["kenntage"]
+            q = by["tq_kt"]
+            assert q["verdict"] == "problem" and q["engine"]["status"] == "ok" and "Kenntage-Historie bis 2026 fehlt" in q["kenntage"]["detail"]
+            assert report["problems"] == ["tq_bad", "tq_kt"] and builds == []
             report["sim_date"] = "2027-01-05"
             md = sim.markdown(report)
-            assert "KNMI Test | vorläufig | 2026-12-27" in md and "Baseline bis 2025 (Fallback), 100%" in md and "Handlungsbedarf bei tq_bad" in md
+            assert "KNMI Test | vorläufig | 2026-12-27" in md and "Baseline bis 2025 (Fallback), 100%" in md
+            assert "| 1 von 1 Stationen | ✅ |" in md and "Handlungsbedarf bei tq_bad, tq_kt" in md
+
+            # Invarianten am Engine-Stand: echte Anhänge bestehen, jede Verletzung wird gemeldet
+            closed = src.read_engine_cache(ctx, "knmi_nl", 2026)["engines"]
+            good = sim.check_engine_rollover({"KNMI:06180": fin}, closed, 2026)
+            assert good["status"] == "ok" and good["records_changed"] > 0, good
+            def mutated(fn):
+                e = copy.deepcopy(closed)
+                fn(e["KNMI:06180"])
+                return sim.check_engine_rollover({"KNMI:06180": fin}, e, 2026)
+            def shift_normal(e): e["TMAX"]["nrm"][E.DEFAULT_REF_INDEX][100] += 1
+            def old_year_record(e): e["TMIN"]["lo"][1][5] = 20140106; e["TMIN"]["lo"][0][5] -= 50; e["TMIN"]["lo"][2][5] = 1
+            def weaker_record(e): e["TMAX"]["hi"][0][7] = fin["TMAX"]["hi"][0][7] - 10
+            def two_years(e): e["TMEAN"]["n"][3] += 2
+            for fn, word in ((shift_normal, "Referenzwerte verändert"), (old_year_record, "Rekord"),
+                             (weaker_record, "Rekord"), (two_years, "Messjahre")):
+                r = mutated(fn)
+                assert r["status"] == "problem" and word in r["detail"], (fn.__name__, r)
+            assert "1 Stationen verloren" in sim.check_engine_rollover({"KNMI:06180": fin, "KNMI:1": fin}, closed, 2026)["detail"]
+
+            # Standardauswahl: genau die veröffentlichten Quellen, inklusive freigegebener Stufe C
+            pub = [x.key for x in sim.resolve_specs(["published"])]
+            assert {"anm_ro", "vedur_is"} <= set(pub) and "meteolux_lu" not in pub and "metoffice_uk" not in pub, pub
+            assert set(pub) >= {x.key for x in src.select_specs(["A", "B1", "B2.1", "B2.2", "B2.3"])}
+            idx = Path(tmp) / "index.json"
+            idx.write_text(json.dumps({"sources": [{"key": "anm_ro", "status": "ok", "stations": 160},
+                                                   {"key": "gibt_es_nicht", "status": "ok", "stations": 3},
+                                                   {"key": "geplant", "status": "planned", "stations": 0}]}), encoding="utf-8")
+            assert sim.unsimulated_published(sim.resolve_specs(["published"]), idx) == ["gibt_es_nicht"]
+            assert sim.unsimulated_published(src.select_specs(["A"]), idx) == ["anm_ro", "gibt_es_nicht"]
             assert sim.default_sim_date(date(2026, 12, 3)) == date(2027, 1, 5)
     finally:
         p.restore()
         src.uninstall_hooks()
-    passed("Probe-Jahreswechsel: vorläufiger Abschluss, Historien-Fallback, laufender Aufbau erkannt, Fehler -> Exit-Code 1")
+    passed("Probe-Jahreswechsel: vorläufiger Abschluss, Historien-Fallback, Referenzwerte/Rekorde, Kenntage, alle veröffentlichten Quellen")
 
 
 # =========================================================================== Stufe C: Luxemburg, Vereinigtes Königreich

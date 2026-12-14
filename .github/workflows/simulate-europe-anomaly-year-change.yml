@@ -2,6 +2,8 @@ name: Simulate Europe anomaly year change
 
 # Probe-Jahreswechsel im Dezember: der erste Lauf des neuen Jahres mit echten Quellen und einer Kopie des Caches.
 # Nur lesen: kein Cache wird gesichert, nichts wird committet oder veröffentlicht.
+# Abnahme: alle veröffentlichten Quellen bestehen Abschluss, Adapter-Historie, Referenzwerte/Rekorde und Kenntage;
+# eine veröffentlichte, aber nicht simulierte Quelle gilt als Problem (Abgleich mit europe_anomaly/index.json).
 on:
   push:
     branches: [anomaly-year-rollover-review]
@@ -12,9 +14,9 @@ on:
   workflow_dispatch:
     inputs:
       sources:
-        description: "Stufen oder Quellenschlüssel (Standard: alle aufgebauten Stufen)"
+        description: "published = alle veröffentlichten Quellen inkl. freigegebener Stufe C; sonst Stufen oder Quellenschlüssel"
         required: true
-        default: "A,B1,B2.1,B2.2,B2.3"
+        default: "published"
         type: string
       sim_date:
         description: "Simuliertes Datum des ersten Laufs im neuen Jahr (leer = 5. Januar)"
@@ -66,7 +68,7 @@ jobs:
         env:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
           FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
-          SOURCES: ${{ inputs.sources || 'A,B1,B2.1,B2.2,B2.3' }}
+          SOURCES: ${{ inputs.sources || 'published' }}
           SIM_DATE: ${{ inputs.sim_date || '' }}
         run: |
           set -euo pipefail
