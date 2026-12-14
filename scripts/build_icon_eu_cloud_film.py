@@ -3,16 +3,17 @@
 
 Only genuine DWD CLCT, CLCL, CLCM, CLCH GRIB2 products are published.
 An invalid/incomplete model run NEVER replaces current.json.
+Source: DWD Open Data v1, native ICON-EU grid with the run's CLAT/CLON (dwd_icon_v1.py).
 No AI clouds or made-up weather fields.
 """
 from __future__ import annotations
 import argparse
-import bz2
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import datetime as dt
 import json
 import logging
 from pathlib import Path
+import sys
 import tempfile
 import time
 import urllib.error
@@ -22,8 +23,11 @@ import eccodes
 import numpy as np
 from PIL import Image
 
-ROOT="https://opendata.dwd.de/weather/nwp/icon-eu/grib"
-PREFIX="icon-eu_europe_regular-lat-lon_single-level"
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import dwd_icon_v1 as dwd  # noqa: E402
+
+MODEL="icon-eu"
+ROOT=dwd.ROOT+"/"+MODEL
 PARAMS=("CLCL","CLCM","CLCH","CLCT")
 HOURS=tuple(range(0,37,3))
 WEST,EAST,SOUTH,NORTH,STEP=-25.0,45.0,32.0,73.0,.25
@@ -33,8 +37,7 @@ USER_AGENT="Climate-Dashboard-ICON-Wolkenlabor/1.0"
 LOG=logging.getLogger("icon-cloud-lab")
 
 def url_for(cycle,kind,hour):
-    fn=f"{PREFIX}_{cycle:%Y%m%d%H}_{hour:03d}_{kind}.grib2.bz2"
-    return f"{ROOT}/{cycle.hour:02d}/{kind.lower()}/{fn}"
+    return dwd.url_for(MODEL,kind,cycle,hour)
 
 def request_data(url,retries=3):
     for attempt in range(retries):
@@ -42,8 +45,8 @@ def request_data(url,retries=3):
             req=urllib.request.Request(url,headers={"User-Agent":USER_AGENT})
             with urllib.request.urlopen(req,timeout=55) as resp:
                 raw=resp.read()
-            if len(raw)<10000:
-                raise RuntimeError("GRIB-Datei zu klein")
+            if len(raw)<10000 or not dwd.is_complete_grib(raw):
+                raise RuntimeError("GRIB-Datei zu klein oder abgeschnitten")
             return raw
         except (urllib.error.HTTPError,urllib.error.URLError,TimeoutError,RuntimeError) as exc:
             if attempt>=retries-1 or isinstance(exc,urllib.error.HTTPError) and exc.code==404:
@@ -57,29 +60,27 @@ def find_cycle(now):
     # Prefer a complete cycle rather than a newly started incomplete forecast.
     for lag in range(1,8):
         cycle=start-dt.timedelta(hours=6*lag)
-        try:
-            for kind in PARAMS:
-                request_data(url_for(cycle,kind,HOURS[-1]),retries=1)
+        # All frames of all four layers must be published, not only the last hour.
+        gaps=dwd.missing_steps(MODEL,cycle,{kind:HOURS for kind in PARAMS})
+        if not gaps:
             LOG.info("Vollständigen ICON-EU-Lauf gefunden: %s",cycle.isoformat())
             return cycle
-        except RuntimeError:
-            continue
+        LOG.info("ICON-EU %s unvollständig: %s",cycle.isoformat(),{k:v[:4] for k,v in gaps.items()})
     raise RuntimeError("Kein vollständiger ICON-EU-CLCL/CLCM/CLCH/CLCT-Lauf bei +36h")
 
 def decode_grib(raw):
     with tempfile.TemporaryFile() as file:
-        file.write(bz2.decompress(raw))
+        file.write(dwd.payload(raw))
         file.seek(0)
         handle=eccodes.codes_grib_new_from_file(file)
         if handle is None:
             raise RuntimeError("GRIB2 enthält keine Nachricht")
         try:
-            lat=np.asarray(eccodes.codes_get_array(handle,"latitudes"),dtype=np.float32)
-            lon=np.asarray(eccodes.codes_get_array(handle,"longitudes"),dtype=np.float32)
-            val=np.asarray(eccodes.codes_get_values(handle),dtype=np.float32)
+            _,end=dwd.normalize_steps(handle)
+            lat,lon=dwd.coordinates_for(handle,MODEL,fetch=lambda url:request_data(url),dtype=np.float32)
+            val=dwd.values(handle,np.float32)
             name=str(eccodes.codes_get(handle,"shortName"))
             unit=str(eccodes.codes_get(handle,"units"))
-            end=eccodes.codes_get(handle,"endStep")
             if val.size!=lat.size or val.size!=lon.size or val.size<10000:
                 raise RuntimeError("GRIB-Gitter ungültig")
             return lat,lon,val,name,unit,end

@@ -1,0 +1,58 @@
+name: DWD ICON Open Data v1 · Skripte prüfen
+# Prüft die gemeinsame v1-Anbindung (natives Gitter, CLAT/CLON, Minutenschritte, Bitmap) und alle Skripte,
+# die ICON-EU, ICON-D2 oder ICON-D2-RUC vom DWD laden. Läuft nur bei Änderungen an diesen Dateien.
+on:
+  pull_request:
+    paths:
+      - "scripts/dwd_icon_v1.py"
+      - "scripts/update_icon_eu_hazards.py"
+      - "scripts/build_europe_tmax_lab.py"
+      - "scripts/build_europe_tmin_lab.py"
+      - "scripts/build_icon_eu_cloud_film.py"
+      - "scripts/build_icon_d2_cloud_film.py"
+      - "scripts/build_icon_d2_precip_film.py"
+      - "scripts/build_icon_d2_ruc_cloud_mixer.py"
+      - "scripts/build_germany_temperature_lab.py"
+      - "tests/test_dwd_icon_v1.py"
+      - ".github/workflows/test-dwd-icon-v1.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install "numpy>=2,<3" "pillow>=11,<13" "scipy>=1.13,<2" "eccodes>=2,<3" pytest
+      - name: Syntax aller umgestellten Skripte
+        run: |
+          python -m py_compile scripts/dwd_icon_v1.py scripts/update_icon_eu_hazards.py \
+            scripts/build_europe_tmax_lab.py scripts/build_europe_tmin_lab.py scripts/build_icon_eu_cloud_film.py \
+            scripts/build_icon_d2_cloud_film.py scripts/build_icon_d2_precip_film.py \
+            scripts/build_icon_d2_ruc_cloud_mixer.py scripts/build_germany_temperature_lab.py
+      - name: Tests
+        run: |
+          python -m pytest -q tests/test_dwd_icon_v1.py tests/test_europe_tmax_lab.py tests/test_europe_tmin_lab.py \
+            tests/test_germany_temperature_lab.py tests/test_icon_d2_precip_retries.py
+      - name: Echte DWD-v1-Verzeichnisse und Koordinaten (nur lesend)
+        run: |
+          python - <<'PY'
+          import sys, datetime as dt
+          sys.path.insert(0, "scripts")
+          import dwd_icon_v1 as dwd
+          now = dt.datetime.now(dt.timezone.utc)
+          for model, every, params in (("icon-eu", 6, ("VMAX_10M", "TOT_PREC", "TMAX_2M", "CLCT")),
+                                       ("icon-d2", 3, ("CLCT", "RAIN_GSP", "TMAX_2M"))):
+              for cycle in dwd.main_cycles(now, every, 4):
+                  steps = {p: dwd.list_steps(model, p, cycle) for p in params}
+                  if all(steps.values()):
+                      lat, lon = dwd.coordinates(model, cycle)
+                      print(model, cycle, {p: (len(s), s[-1]) for p, s in steps.items()}, len(lat), "Gitterzellen")
+                      break
+              else:
+                  sys.exit(f"{model}: kein Lauf in v1 gefunden")
+          PY

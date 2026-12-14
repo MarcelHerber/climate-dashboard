@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 """ICON-D2 Germany Wolkenfilm: real DWD GRIB2 cloud fractions, geographically regridded.
 
-DWD's "regular-lat-lon" ICON-D2 product is in ROTATED coordinates. ecCodes
-latitudes/longitudes are true geodetic positions; a single nearest-neighbour
-lookup for the whole run is calculated against those true coordinates.
-Avoid pretending the native 0.02-degree rotated grid is geographic.
+Since December 2026 DWD publishes ICON-D2 only in Open Data v1 on the native
+triangular grid (#47) without per-point coordinates. The run's official cell
+centres CLAT/CLON (degrees) give true geodetic positions; a single nearest-
+neighbour lookup for the whole run is calculated against them (dwd_icon_v1.py).
+Older regular/rotated products are still accepted with their own coordinates.
 """
 from __future__ import annotations
 import argparse
-import bz2
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 import json
 import logging
 from pathlib import Path
+import sys
 import tempfile
 import time
 from urllib.request import urlopen, Request
@@ -24,9 +25,13 @@ import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
 
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import dwd_icon_v1 as dwd  # noqa: E402
+
 LOG=logging.getLogger("icon-d2-germany-clouds")
-ROOT="https://opendata.dwd.de/weather/nwp/icon-d2/grib"
-PREFIX="icon-d2_germany_regular-lat-lon_single-level"
+MODEL="icon-d2"
+ROOT=dwd.ROOT+"/"+MODEL
+SOURCE_GRIDS=("unstructured_grid","rotated_ll","regular_ll")
 PARAMS=("CLCL","CLCM","CLCH","CLCT")
 HOURS=tuple(range(0,37))
 # Germany with a small geographic margin. 0.025° in ordinary coordinates;
@@ -38,15 +43,14 @@ HEIGHT=round((NORTH-SOUTH)/STEP)+1
 HEADERS={"User-Agent":"ClimateDashboardPrivatesWolkenlabor-ICON-D2/1.0"}
 
 def url_for(run,kind,hour):
-    basename=f"{PREFIX}_{run:%Y%m%d%H}_{hour:03d}_2d_{kind.lower()}.grib2.bz2"
-    return f"{ROOT}/{run.hour:02d}/{kind.lower()}/{basename}"
+    return dwd.url_for(MODEL,kind,run,hour)
 
 def retrieve(url,retries=3):
     for attempt in range(retries):
         try:
             with urlopen(Request(url,headers=HEADERS),timeout=75) as response:
                 data=response.read()
-            if len(data)<9000:
+            if len(data)<9000 or not dwd.is_complete_grib(data):
                 raise ValueError(f"Keine vollständige DWD GRIB2-Datei ({len(data)} bytes)")
             return data
         except (HTTPError,URLError,TimeoutError,ValueError) as exc:
@@ -60,25 +64,24 @@ def choose_cycle(now):
     aligned-=timedelta(hours=aligned.hour%3)
     for lag in range(1,9):
         run=aligned-timedelta(hours=lag*3)
-        try:
-            for kind in PARAMS:
-                retrieve(url_for(run,kind,HOURS[-1]),retries=1)
+        # Every hourly frame of all four layers must be published.
+        gaps=dwd.missing_steps(MODEL,run,{kind:HOURS for kind in PARAMS})
+        if not gaps:
             LOG.info("Vollständiger ICON-D2-Lauf %s",run.isoformat())
             return run
-        except RuntimeError:
-            pass
+        LOG.info("ICON-D2 %s unvollständig: %s",run.isoformat(),{k:v[:4] for k,v in gaps.items()})
     raise RuntimeError("Kein vollständiger ICON-D2-Lauf bis +36 h gefunden")
 
 def decode(payload):
     with tempfile.TemporaryFile() as file:
-        file.write(bz2.decompress(payload));file.seek(0)
+        file.write(dwd.payload(payload));file.seek(0)
         grib=eccodes.codes_grib_new_from_file(file)
         if grib is None:
             raise ValueError("GRIB2-Datei enthält kein auswertbares Feld")
         try:
-            lat=np.asarray(eccodes.codes_get_array(grib,"latitudes"),dtype=np.float32)
-            lon=np.asarray(eccodes.codes_get_array(grib,"longitudes"),dtype=np.float32)
-            values=np.asarray(eccodes.codes_get_values(grib),dtype=np.float32)
+            dwd.normalize_steps(grib)
+            lat,lon=dwd.coordinates_for(grib,MODEL,fetch=lambda url:retrieve(url),dtype=np.float32)
+            values=dwd.values(grib,np.float32)
             units=str(eccodes.codes_get(grib,"units"))
             grid=str(eccodes.codes_get(grib,"gridType"))
             if values.size<100000 or not (values.size==lat.size==lon.size):
@@ -151,11 +154,11 @@ def main():
                 return
         except (OSError,ValueError):
             pass
-    # Decode first genuine DWD field to establish the actual rotated-grid mapping.
+    # Decode first genuine DWD field to establish the actual grid mapping.
     start_kind=PARAMS[0]
     raw=retrieve(url_for(run,start_kind,HOURS[0]))
     lat,lon,values,grid=decode(raw)
-    if grid not in ("rotated_ll","regular_ll"):
+    if grid not in SOURCE_GRIDS:
         raise ValueError(f"Unbekanntes ICON-D2-Gitter: {grid}")
     mapping=build_mapping(lat,lon)
     reference=(lat,lon)
@@ -186,12 +189,14 @@ def main():
         "built_utc":datetime.now(timezone.utc).isoformat().replace("+00:00","Z"),
         "grid":{"west":WEST,"east":EAST,"south":SOUTH,"north":NORTH,"step":STEP,
                 "width":WIDTH,"height":HEIGHT,"source_projection":grid,
-                "source_mesh":"ICON-D2 0.02° rotated (~2.1km); regridded geographically at 0.025°"},
+                "source_mesh":("ICON-D2 native triangular grid #47 (~2.1km, CLAT/CLON); regridded geographically at 0.025°"
+                               if grid=="unstructured_grid" else "ICON-D2 0.02° rotated (~2.1km); regridded geographically at 0.025°")},
         "unit":"cloud_cover_percent",
         "encoding":"PNG greyscale 0-254 = 0-100 percent; 255 = missing",
         "hours":list(HOURS),
         "layers":{"clcl":"Tiefe Wolken","clcm":"Mittelhohe Wolken","clch":"Hohe Wolken","clct":"Gesamtbewölkung"},
-        "frames":frames,"source":"DWD Open Data ICON-D2 regular-lat-lon (rotated) GRIB2"
+        "frames":frames,"source":"DWD Open Data v1 ICON-D2 GRIB2 (natives Gitter)" if grid=="unstructured_grid"
+                  else "DWD Open Data ICON-D2 regular-lat-lon (rotated) GRIB2"
     }
     tmp=out/"current.json.tmp"
     tmp.write_text(json.dumps(manifest,separators=(",",":"),ensure_ascii=False),encoding="utf-8")

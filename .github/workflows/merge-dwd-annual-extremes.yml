@@ -19,14 +19,16 @@ jobs:
   merge:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # The full-history checkout used to exceed 5 minutes and cancelled every run since 5 Dec 2026.
+    # Only the current main is needed; 20 minutes leave room for a slow checkout and push retries.
+    timeout-minutes: 20
 
     steps:
       - name: Repository laden
         uses: actions/checkout@v6
         with:
           ref: main
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Wind in Hauptliste zusammenführen
         run: |
@@ -101,7 +103,11 @@ jobs:
           fi
 
           git commit -m "Wind in jährliche Extremwerte zusammenführen [skip ci]"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          # Other data bots push to main constantly: rebase onto the newest main and retry.
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main && git push origin HEAD:main && break
+            if [ "$attempt" = 5 ]; then echo "Push nach 5 Versuchen fehlgeschlagen"; exit 1; fi
+            sleep $((attempt * 10))
+          done
 
           echo "Jährliche Extremwerte inklusive Wind veröffentlicht."

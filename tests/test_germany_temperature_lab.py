@@ -18,5 +18,6 @@ class TestGermany(unittest.TestCase):
         self.assertEqual(windows(c,n,"tmin"),[("2026-11-26",30,42)])
     def test_url(self):
         c=datetime(2026,11,24,12,tzinfo=timezone.utc)
-        self.assertTrue(url(c,18,"tmin").endswith("2026112412_018_2d_tmin_2m.grib2.bz2"))
+        self.assertEqual(url(c,18,"tmin"),
+            "https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p/TMIN_2M/r/2026-11-24T12:00/s/PT018H00M.grib2")
 if __name__=="__main__":unittest.main()

@@ -9,7 +9,6 @@ GRIB is required. The first full-hour forecast is +1h.
 """
 from __future__ import annotations
 import argparse
-import bz2
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 import json
@@ -26,9 +25,10 @@ from PIL import Image
 import eccodes
 
 from build_icon_d2_cloud_film import (
-    ROOT, PREFIX, HOURS, WIDTH, HEIGHT, STEP, WEST, EAST, SOUTH, NORTH,
+    MODEL, HOURS, WIDTH, HEIGHT, STEP, WEST, EAST, SOUTH, NORTH, SOURCE_GRIDS,
     build_mapping,
 )
+import dwd_icon_v1 as dwd
 
 LOG = logging.getLogger("icon-d2-precip")
 COMPONENTS = ("RAIN_GSP", "RAIN_CON", "SNOW_GSP", "SNOW_CON")
@@ -36,8 +36,7 @@ MAX_MM_H = 30.0
 
 
 def url_for(run, kind, hour):
-    basename = f"{PREFIX}_{run:%Y%m%d%H}_{hour:03d}_2d_{kind.lower()}.grib2.bz2"
-    return f"{ROOT}/{run.hour:02d}/{kind.lower()}/{basename}"
+    return dwd.url_for(MODEL, kind, run, hour)
 
 
 def retrieve(url, retries=6):
@@ -51,8 +50,8 @@ def retrieve(url, retries=6):
             })
             with urlopen(request, timeout=60) as response:
                 raw=response.read()
-            if len(raw)<80 or not raw.startswith(b"BZh"):
-                raise ValueError(f"Keine vollständige BZip2-GRIB-Datei ({len(raw)} Bytes)")
+            if len(raw)<80 or not dwd.is_complete_grib(raw):
+                raise ValueError(f"Keine vollständige GRIB2-Datei ({len(raw)} Bytes)")
             return raw
         except HTTPError as exc:
             if exc.code in (400, 403, 404):
@@ -71,19 +70,19 @@ def retrieve(url, retries=6):
 
 def decode_precip(raw):
     with tempfile.TemporaryFile() as file:
-        file.write(bz2.decompress(raw))
+        file.write(dwd.payload(raw))
         file.seek(0)
         handle = eccodes.codes_grib_new_from_file(file)
         if handle is None:
             raise ValueError("GRIB2 enthält kein Niederschlagsfeld")
         try:
-            lat = np.asarray(eccodes.codes_get_array(handle, "latitudes"), dtype=np.float32)
-            lon = np.asarray(eccodes.codes_get_array(handle, "longitudes"), dtype=np.float32)
-            val = np.asarray(eccodes.codes_get_values(handle), dtype=np.float32)
+            begin, _ = dwd.normalize_steps(handle)  # v1 encodes minutes
+            lat, lon = dwd.coordinates_for(handle, MODEL, fetch=lambda url: retrieve(url), dtype=np.float32)
+            val = dwd.values(handle, np.float32)
             unit = str(eccodes.codes_get(handle, "units"))
             step_type = str(eccodes.codes_get(handle, "stepType"))
             grid = str(eccodes.codes_get(handle, "gridType"))
-            start_step = int(eccodes.codes_get(handle, "startStep"))
+            start_step = int(round(begin))
             if lat.size < 100000 or lat.size != lon.size or lat.size != val.size:
                 raise ValueError("ICON-D2-Niederschlagsgitter ungültig")
             normalized = unit.replace(" ", "").lower()
@@ -102,7 +101,7 @@ def decode_precip(raw):
                     f"Niederschlagsmenge nicht seit Modellstart kumuliert: "
                     f"units={unit}, stepType={step_type}, startStep={start_step}"
                 )
-            if grid not in ("rotated_ll", "regular_ll"):
+            if grid not in SOURCE_GRIDS:
                 raise ValueError(f"Unerwartete Projektion: {grid}")
             return lat, lon, val, grid
         finally:

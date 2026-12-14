@@ -4,16 +4,22 @@
 All severities are model-based indicators, NOT official weather warnings.
 The script refuses stale/incomplete cycles and never invents missing fields.
 Requires numpy and eccodes (ecCodes Python bindings).
+
+Quelle: DWD Open Data v1 (natives ICON-EU-Gitter, Koordinaten aus CLAT/CLON, siehe dwd_icon_v1.py).
+Jedes 6/12/24-h-Fenster muss lückenlos abgedeckt sein (Böen, Tmax, Tmin über die Intervalle der
+GRIB-Statistik, Regen und Schnee über die Akkumulationsendpunkte). Sonst bricht der Lauf ab und die
+zuletzt veröffentlichte Karte bleibt stehen. Die Sichtweite (VIS) bietet der DWD in v1 nicht mehr an;
+die Nebelebene bleibt dann leer und wird als nicht verfügbar gekennzeichnet.
 """
 from __future__ import annotations
 import argparse
 import base64
-import bz2
 import datetime as dt
 import json
 import logging
 import math
 import pathlib
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -22,9 +28,14 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
 import eccodes
 
-ROOT = "https://opendata.dwd.de/weather/nwp/icon-eu/grib"
-PREFIX = "icon-eu_europe_regular-lat-lon_single-level"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import dwd_icon_v1 as dwd  # noqa: E402
+
+MODEL = "icon-eu"
+ROOT = dwd.ROOT
 PARAMETERS = ("VMAX_10M", "TOT_PREC", "SNOW_GSP", "SNOW_CON", "TMAX_2M", "TMIN_2M", "VIS")
+REQUIRED = ("VMAX_10M", "TOT_PREC", "SNOW_GSP", "SNOW_CON", "TMAX_2M", "TMIN_2M")
+OPTIONAL_REASON = {"fog": "Sichtweite (VIS) stellt der DWD in der Open-Data-Struktur v1 nicht mehr bereit"}
 # 0.125° is the aggregation grid, not the native ICON-EU model resolution.
 # It divides the older 0.25° cells into four independently classified areas.
 LAT_MIN, LON_MIN, STEP, ROWS, COLS = 27.0, -26.0, 0.125, 368, 688
@@ -58,7 +69,10 @@ def request_bytes(url, retries=3):
     for attempt in range(retries):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=HTTP_HEADERS), timeout=50) as resp:
-                return resp.read()
+                raw = resp.read()
+            if dwd.is_complete_grib(raw):
+                return raw
+            raise urllib.error.URLError("abgeschnittene GRIB2-Datei")
         except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as exc:
             if isinstance(exc, urllib.error.HTTPError) and exc.code in (403, 404):
                 return None
@@ -70,21 +84,20 @@ def request_bytes(url, retries=3):
 
 
 def url_for(cycle, parameter, hour):
-    run = cycle.strftime("%Y%m%d%H")
-    filename = "%s_%s_%03d_%s.grib2.bz2" % (PREFIX, run, hour, parameter)
-    return "%s/%02d/%s/%s" % (ROOT, cycle.hour, parameter.lower(), filename)
+    return dwd.url_for(MODEL, parameter, cycle, hour)
 
 
 def choose_cycle(now):
-    # Complete 120-h forecasts are required for all five 24-hour windows.
-    start = now.replace(minute=0, second=0, microsecond=0)
-    start -= dt.timedelta(hours=start.hour % 6)
-    for i in range(1, 5):
-        candidate = start - dt.timedelta(hours=i * 6)
-        targets = (url_for(candidate, "VMAX_10M", 120),
-                   url_for(candidate, "TOT_PREC", 120))
-        if all(request_bytes(u, retries=1) for u in targets):
+    # Complete 120-h forecasts are required for all five 24-hour windows: every
+    # window endpoint of the accumulations and the final hour of every parameter.
+    endpoints = sorted({h for window in WINDOWS for h in window})
+    for candidate in dwd.main_cycles(now, every=6, back=4):
+        required = {"TOT_PREC": endpoints, "SNOW_GSP": endpoints, "SNOW_CON": endpoints,
+                    "VMAX_10M": [120], "TMAX_2M": [120], "TMIN_2M": [120]}
+        gaps = dwd.missing_steps(MODEL, candidate, required)
+        if not gaps:
             return candidate
+        log.info("ICON-EU %s unvollständig: %s", candidate, {k: v[:5] for k, v in gaps.items()})
     raise RuntimeError("Kein vollständiger ICON-EU-Hauptlauf mit +120 h verfügbar")
 
 
@@ -93,7 +106,7 @@ def decode(raw):
         return None
     handle = None
     try:
-        data = bz2.decompress(raw)
+        data = dwd.payload(raw)
         import tempfile
         # ecCodes requires a real fileno() -- BytesIO is not supported.
         with tempfile.TemporaryFile() as source:
@@ -102,21 +115,9 @@ def decode(raw):
             handle = eccodes.codes_grib_new_from_file(source)
             if handle is None:
                 return None
-            values = np.asarray(eccodes.codes_get_values(handle), dtype=np.float32)
-            # ecCodes may return "0m" for GRIB files at +0 h.
-            def to_hours(value):
-                if isinstance(value, (int, float)):
-                    return float(value)
-                value = str(value).strip().lower()
-                if value.endswith("m"):
-                    return float(value[:-1]) / 60
-                if value.endswith("s"):
-                    return float(value[:-1]) / 3600
-                if value.endswith("h"):
-                    return float(value[:-1])
-                return float(value)
-            start_step = to_hours(eccodes.codes_get(handle, "startStep"))
-            end_step = to_hours(eccodes.codes_get(handle, "endStep"))
+            values = dwd.values(handle, np.float32)
+            # DWD v1 encodes steps in minutes ("360m"); normalised to hours here.
+            start_step, end_step = dwd.normalize_steps(handle)
             layout = (
                 int(eccodes.codes_get(handle, "numberOfPoints")),
                 str(eccodes.codes_get(handle, "gridType")),
@@ -133,9 +134,8 @@ def decode(raw):
 
 
 def grid_index(handle):
-    lat = np.asarray(eccodes.codes_get_array(handle, "latitudes"), dtype=np.float32)
-    lon = np.asarray(eccodes.codes_get_array(handle, "longitudes"), dtype=np.float32)
-    lon = np.where(lon > 180, lon - 360, lon)
+    # Native ICON grid: official cell centres CLAT/CLON of the same run (no lat/lon in the GRIB).
+    lat, lon = dwd.coordinates_for(handle, MODEL, fetch=request_bytes, dtype=np.float32)
     r = np.floor((lat - LAT_MIN) / STEP).astype(np.int32)
     c = np.floor((lon - LON_MIN) / STEP).astype(np.int32)
     valid = (r >= 0) & (r < ROWS) & (c >= 0) & (c < COLS)
@@ -156,6 +156,8 @@ class Aggregator:
                      for key in HAZARDS}
         self.metrics = {key: [None for _ in WINDOWS] for key in HAZARDS}
         self.coverage = {key: [0 for _ in WINDOWS] for key in HAZARDS}
+        # Statistical intervals (begin, end) actually used per window, for the completeness check.
+        self.intervals = {key: [[] for _ in WINDOWS] for key in HAZARDS}
 
     def ingest(self, raw):
         decoded = decode(raw)
@@ -212,22 +214,24 @@ class Aggregator:
         self.coverage[key][window] += 1
 
 
-def hours_for(param):
+def hours_for(param, available=None):
     if param in ("SNOW_GSP", "SNOW_CON"):
         # Six-hour endpoints permit genuine non-overlapping 6/12/24-h sums.
         return list(range(0, 121, 6))
-    if param in ("TMAX_2M", "TMIN_2M"):
-        # ICON-EU extrema: hourly through +51 h, later six-hour products.
-        return list(range(1, 52)) + list(range(54, 121, 6))
-    # Regular-grid ICON-EU main cycles: hourly through +78 h,
-    # 3-hourly thereafter (never infer one-hour rain peaks from 3-h data).
-    # Missing files are explicitly skipped and coverage is reported.
+    if available is not None:
+        # DWD v1: every published step up to +120 h (gusts are hourly maxima through +120 h;
+        # extremes restart every six hours). Completeness is checked per window afterwards.
+        return [h for h in sorted(available) if 0 <= h <= 120]
+    if param == "VMAX_10M":
+        return list(range(0, 121))
+    # ICON-EU main cycles: hourly through +78 h, 3-hourly thereafter
+    # (never infer one-hour rain peaks from 3-h data).
     return list(range(0, 79)) + list(range(81, 121, 3))
 
 
-def download_parameter(cycle, name):
+def download_parameter(cycle, name, available=None):
     result = {}
-    hours = hours_for(name)
+    hours = hours_for(name, available)
     # Four concurrent requests at most to be considerate of the public server.
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = {pool.submit(request_bytes, url_for(cycle, name, hour)): hour for hour in hours}
@@ -283,6 +287,7 @@ def add_wind(agg, raws):
         for wi, (a, b) in enumerate(WINDOWS):
             if begin >= a and end <= b:
                 agg.add("wind", wi, coarse)
+                agg.intervals["wind"][wi].append((begin, end))
 
 
 def add_accum_rain(agg, totals):
@@ -305,11 +310,11 @@ def add_accum_rain(agg, totals):
 def add_snow(agg, snow_gsp, snow_con):
     for wi, (start, stop) in enumerate(WINDOWS):
         if not all(h in arr for h in (start, stop) for arr in (snow_gsp, snow_con)):
-            continue
+            raise RuntimeError("ICON-EU Schnee +%d..+%d: benötigte Akkumulation fehlt" % (start, stop))
         a = difference(snow_gsp[stop], snow_gsp[start])
         b = difference(snow_con[stop], snow_con[start])
         if a is None or b is None:
-            continue
+            raise RuntimeError("ICON-EU Schnee +%d..+%d: Akkumulation unplausibel" % (start, stop))
         agg.add("snow", wi, agg.aggregate(a + b), duration=stop - start)
 
 
@@ -325,6 +330,18 @@ def add_extreme(agg, raws, key):
         for wi, (a, b) in enumerate(WINDOWS):
             if a < end <= b and (key == "fog" or begin >= a):
                 agg.add(key, wi, coarse)
+                agg.intervals[key][wi].append((begin, end))
+
+
+def check_complete(agg, keys=("wind", "heat", "cold")):
+    """Every window must be covered without gaps by the statistical intervals actually used."""
+    gaps = []
+    for key in keys:
+        for wi, (a, b) in enumerate(WINDOWS):
+            if not dwd.covered(agg.intervals[key][wi], a, b):
+                gaps.append("%s +%d..+%d" % (key, a, b))
+    if gaps:
+        raise RuntimeError("ICON-EU-Zeitfenster unvollständig: " + ", ".join(gaps[:12]))
 
 
 def pack_levels(arr):
@@ -360,18 +377,29 @@ def encode_rle_levels(arr):
 
 def build(cycle, output):
     agg = Aggregator()
-    wind = download_parameter(cycle, "VMAX_10M")
+    steps = {name: dwd.list_steps(MODEL, name, cycle) for name in PARAMETERS}
+    missing = [name for name in REQUIRED if not steps.get(name)]
+    if missing:
+        raise RuntimeError("ICON-EU %s: Parameter fehlen: %s" % (cycle, ", ".join(missing)))
+    wind = download_parameter(cycle, "VMAX_10M", steps["VMAX_10M"])
     add_wind(agg, wind)
-    rain = cumulative_fields(download_parameter(cycle, "TOT_PREC"), agg, "TOT_PREC")
+    rain = cumulative_fields(download_parameter(cycle, "TOT_PREC", steps["TOT_PREC"]), agg, "TOT_PREC")
     add_accum_rain(agg, rain)
     gs = cumulative_fields(download_parameter(cycle, "SNOW_GSP"), agg, "SNOW_GSP")
     cs = cumulative_fields(download_parameter(cycle, "SNOW_CON"), agg, "SNOW_CON")
     add_snow(agg, gs, cs)
-    for parameter, key in (("TMAX_2M", "heat"), ("TMIN_2M", "cold"), ("VIS", "fog")):
-        add_extreme(agg, download_parameter(cycle, parameter), key)
+    for parameter, key in (("TMAX_2M", "heat"), ("TMIN_2M", "cold")):
+        add_extreme(agg, download_parameter(cycle, parameter, steps[parameter]), key)
+    unavailable = {}
+    if steps.get("VIS"):
+        add_extreme(agg, download_parameter(cycle, "VIS", steps["VIS"]), "fog")
+    else:
+        unavailable["fog"] = OPTIONAL_REASON["fog"]
+        log.warning("Nebel: %s", unavailable["fog"])
     for wi, (start, stop) in enumerate(WINDOWS):
         if not agg.coverage["wind"][wi] or not agg.coverage["rain"][wi]:
             raise RuntimeError("Wind/Regen im Zeitfenster %s–%s h nicht verfügbar" % (start, stop))
+    check_complete(agg)
     # Bounding rectangle of VALID meteorological model points, not the
     # raster envelope and never the extent of non-zero warning colours.
     if not agg.domain_initialized:
@@ -398,6 +426,10 @@ def build(cycle, output):
                      "rows": ROWS, "cols": COLS, "encoding": "rle-u8-base64",
                      "coverage_bounds": coverage_bounds},
             "thresholds": {**LIMITS, "snow_by_duration": SNOW_LIMITS},
+            "source": {"layout": "DWD Open Data v1, natives ICON-EU-Gitter",
+                       "root": ROOT + "/" + MODEL,
+                       "steps": {name: len(steps[name] or []) for name in PARAMETERS}},
+            "unavailable": unavailable,
             "periods": [],
             "notes": {
                 "wind": "Maximale 10-m-Böen über verfügbare Modell-Ausgabeintervalle",
@@ -405,7 +437,7 @@ def build(cycle, output):
                 "snow": "SNOW_GSP + SNOW_CON, echtes Schneewasseräquivalent über gewählte Fensterlänge, keine Neuschneehöhe",
                 "heat": "ICON-EU TMAX_2M, Maximum der verfügbaren Ausgabeintervalle",
                 "cold": "ICON-EU TMIN_2M, Minimum der verfügbaren Ausgabeintervalle",
-                "fog": "ICON-EU Sichtweite, Gelb bei < 500 m (maximal Stufe 1), nur solange VIS bereitgestellt wird",
+                "fog": unavailable.get("fog") or "ICON-EU Sichtweite, Gelb bei < 500 m (maximal Stufe 1), nur solange VIS bereitgestellt wird",
                 "convective": "Gewitter- und Hagelwarnungen werden nicht aus CAPE allein abgeleitet",
             },
         }

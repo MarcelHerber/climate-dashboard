@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/dwd_icon_v1.py"
       - ".github/workflows/update-icon-eu-hazards.yml"
       - "scripts/update_icon_eu_hazards.py"
 permissions:

@@ -7,6 +7,7 @@ on:
   push:
     branches: [main, feature/private-icon-cloud-film-lab-20261020]
     paths:
+      - "scripts/dwd_icon_v1.py"
       - "scripts/build_icon_eu_cloud_film.py"
       - ".github/workflows/update-icon-eu-cloud-film.yml"
 

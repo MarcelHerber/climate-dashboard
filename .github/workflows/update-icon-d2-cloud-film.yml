@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/dwd_icon_v1.py"
       - "scripts/build_icon_d2_cloud_film.py"
       - ".github/workflows/update-icon-d2-cloud-film.yml"
 permissions:
@@ -51,7 +52,7 @@ jobs:
           root=Path("/tmp/icon-d2-cloud-film-data/data/icon-d2-cloud-film")
           m=json.loads((root/"current.json").read_text(encoding="utf-8"))
           assert m["schema"]==1 and m["model"]=="DWD ICON-D2"
-          assert m["grid"]["source_projection"] in ("rotated_ll","regular_ll")
+          assert m["grid"]["source_projection"] in ("unstructured_grid","rotated_ll","regular_ll")
           assert m["grid"]["step"]==0.025
           assert len(m["frames"])==37
           assert [f["hour"] for f in m["frames"]]==list(range(37))

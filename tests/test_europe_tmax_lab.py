@@ -57,7 +57,7 @@ class EuropeTmaxTests(unittest.TestCase):
     def test_icon_main_cycle_five_days(self):
         run=datetime(2026,10,23,0,tzinfo=timezone.utc)
         self.assertTrue(app.icon_url(run,114).endswith(
-            "_2026102300_114_TMAX_2M.grib2.bz2"))
+            "/v1/m/icon-eu/p/TMAX_2M/r/2026-10-23T00:00/s/PT114H00M.grib2"))
         self.assertEqual([i*24+18 for i in range(5)],[18,42,66,90,114])
         self.assertEqual((run.isoformat()),"2026-10-23T00:00:00+00:00")
 

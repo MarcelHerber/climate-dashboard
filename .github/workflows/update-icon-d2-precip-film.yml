@@ -9,6 +9,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/dwd_icon_v1.py"
       - "scripts/build_icon_d2_precip_film.py"
       - "tests/test_icon_d2_precip_retries.py"
       - ".github/workflows/update-icon-d2-precip-film.yml"
