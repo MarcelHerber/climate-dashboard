@@ -50,8 +50,8 @@ def test_parse_access_lines_real_format():
         '"USW00013782","2026-12-07","32.775","-79.9239","3.0","DOWNTOWN CHARLESTON, SC US",,,,,"  180",",,2","   60",",,1",,',
         '"USW00013782","2026-11-01","32.775","-79.9239","3.0","DOWNTOWN CHARLESTON, SC US",,,,,"  200",",,W,2400",,,,']
     out, earliest = d.parse_access_lines(header, lines, date(2026, 12, 1))
-    assert out == {"tmax": {"2026-12-04": (15.6, "W")},                   # S und 2 (GSOD, SSOD) und QC-Kennzeichen fehlen
-                   "tmin": {"2026-12-04": (4.4, "W"), "2026-12-06": (5.0, "W"), "2026-12-07": (6.0, "1")}}
+    assert out == {"tmax": {"2026-12-04": (15.6, "W"), "2026-12-07": (18.0, "2")},   # GSOD und QC-Kennzeichen fehlen,
+                   "tmin": {"2026-12-04": (4.4, "W"), "2026-12-06": (5.0, "W"), "2026-12-07": (6.0, "1")}}  # SSOD markiert
     assert earliest == "2026-11-01"
 
 
@@ -71,17 +71,23 @@ def test_ghcn_tail_grows_until_window_is_covered(monkeypatch):
     assert out["tmax"]["2026-06-01"] == ((100 + 151) / 10, "E") and len(calls) == 3   # Kopf, 2000 zu kurz, 8000 reicht
 
 
-def _truth(base, lon_offset_h, hours):
-    """Stündlicher Verlauf: Maximum 15 Uhr, Minimum 3 Uhr Ortszeit; Tagesniveau je Ortstag."""
+def _truth(base, lon_offset_h, hours, smooth=False):
+    """Stündlicher Verlauf: Maximum 15 Uhr, Minimum 3 Uhr Ortszeit; Tagesniveau je Ortstag (stetig: zwischen den
+    Mittagen linear verbunden, ohne Sprung um Mitternacht)."""
     out = {}
     for t in hours:
         local = t + timedelta(hours=lon_offset_h)
         h = local.hour + local.minute / 60
-        out[t] = base[local.date()] + 8 * np.sin(2 * np.pi * (h - 9) / 24)
+        level = base[local.date()]
+        if smooth:
+            other = local.date() + timedelta(days=1 if h >= 12 else -1)
+            w = abs(h - 12) / 24
+            level = (1 - w) * level + w * base.get(other, level)
+        out[t] = level + 8 * np.sin(2 * np.pi * (h - 9) / 24)
     return out
 
 
-def _station_reports(wmo, lon, days, tmax_rules, tmin_rules, seed):
+def _station_reports(wmo, lon, days, tmax_rules, tmin_rules, seed, smooth=False):
     """SYNOP-Meldungen alle 3 h; Extremwertgruppen nach Regeln {UTC-Stunde: Zeitraum in Stunden}."""
     rng = np.random.default_rng(seed)
     off = d.utc_offset_h(lon)
@@ -90,7 +96,7 @@ def _station_reports(wmo, lon, days, tmax_rules, tmin_rules, seed):
     base = dict(zip(local_days, np.cumsum(rng.normal(0, 3.5, len(local_days))) + 10))
     t0 = datetime.combine(first, datetime.min.time(), timezone.utc)
     hours = [t0 + timedelta(hours=i) for i in range((len(days) + 4) * 24)]
-    temp = _truth(base, off, hours)
+    temp = _truth(base, off, hours, smooth)
     rows = []
     for t in hours:
         if t.hour % 3:
@@ -111,8 +117,10 @@ def _station_reports(wmo, lon, days, tmax_rules, tmin_rules, seed):
 
 
 class FakeGhcn:
-    def __init__(self, values):
-        self.values = {g: {el: {day: (v, "E") for day, v in days.items()} for el, days in els.items()} for g, els in values.items()}
+    def __init__(self, values, sources=None):
+        sources = sources or {}
+        self.values = {g: {el: {day: (v, sources.get(g, "E")) for day, v in days.items()} for el, days in els.items()}
+                       for g, els in values.items()}
 
     def fetch(self, gids, first):
         return {g: v for g, v in self.values.items() if g in set(gids)}
@@ -146,7 +154,7 @@ def test_end_to_end_detects_previous_day_attribution_and_keeps_europe(tmp_path):
     days = [date(2026, 6, 1) + timedelta(days=i) for i in range(140)]
     us, us_truth = _station_reports("72001", -90.0, days, {0: 12, 12: 24}, {12: 12, 0: 24}, 7)     # Morgenmeldung: 24-h-Max
     eu, eu_truth = _station_reports("10001", 10.0, days, {18: 12}, {6: 12}, 11)                   # Europa: 12-h-Extreme
-    asia, _ = _station_reports("48001", 100.0, days, {12: 12, 0: 24}, {0: 12}, 13)                 # ohne GHCN-Referenz
+    asia, asia_truth = _station_reports("48001", 100.0, days, {12: 12, 0: 24}, {0: 12}, 13)        # nur SSOD
     db = tmp_path / "synop.sqlite"
     _db(db, us + eu + asia)
     before = (db.stat().st_mtime_ns, db.stat().st_size)
@@ -162,7 +170,8 @@ def test_end_to_end_detects_previous_day_attribution_and_keeps_europe(tmp_path):
                          {"wmo": "48001", "ghcnd_id": "TH000048001", "lon": 100.0}]}
     index["records"] += [{"wmo": "72001", "ghcnd_id": "USW00000001", "lon": -90.0, "date": "2026-10-01", "element": "tmax", "value": None}]
     res = d.evaluate(archive, index, days[-1] + timedelta(days=3),
-                     FakeGhcn({"USW00000001": us_truth, "GME00000001": eu_truth}), log=lambda m: None)
+                     FakeGhcn({"USW00000001": us_truth, "GME00000001": eu_truth, "TH000048001": asia_truth},
+                              {"TH000048001": "2"}), log=lambda m: None)
     na = res["produktion_kontinent"]["tmax | Nord- und Mittelamerika"]
     assert na["n"] >= 100 and na["within"] < 0.9 and na["vortag"] > 0.2 and na["mean"] > 0.2 and na["status"] == "nicht erfüllt", na
     eu_s = res["produktion_kontinent"]["tmax | Europa"]
@@ -173,8 +182,8 @@ def test_end_to_end_detects_previous_day_attribution_and_keeps_europe(tmp_path):
     m00 = res["meldungen_utc"]["tmax | Nord- und Mittelamerika | 00 UTC"]
     assert m12["vortag"] > 0.6 and m00["within"] > 0.9, (m12, m00)
     assert any(k.startswith("tmax | Nord- und Mittelamerika | vereinbar mit 24 h") for k in res["meldungen_zeitraum"])
-    # Beide Simulationen beheben den Fehler, ohne Europa oder die Tiefstwerte zu verschlechtern
-    for m in ("sim_morgen", "sim_typisch"):
+    # Alle Simulationen beheben den Fehler, ohne Europa oder die Tiefstwerte zu verschlechtern
+    for m in ("sim_morgen", "sim_typisch", "sim_zeitraum"):
         sim = res["simulationen"][m]["tmax | Nord- und Mittelamerika"]
         assert sim["within"] >= 0.95 and abs(sim["mean"]) <= 0.2, (m, sim)
         assert res["simulationen"][m]["tmax | Europa"]["within"] >= 0.95, m
@@ -185,17 +194,26 @@ def test_end_to_end_detects_previous_day_attribution_and_keeps_europe(tmp_path):
     assert intern["tmax | Nord- und Mittelamerika | produktion"]["vortag"] > 0.25, intern
     assert intern["tmax | Europa | produktion"]["vortag"] < 0.03, intern
     assert intern["tmax | Nord- und Mittelamerika | sim_morgen"]["vortag"] < 0.03, intern
-    assert list(intern)[3:6] == ["tmax | Europa | produktion", "tmax | Europa | sim_typisch", "tmax | Europa | sim_morgen"]
+    assert list(intern)[4:8] == ["tmax | Europa | produktion", "tmax | Europa | sim_typisch", "tmax | Europa | sim_morgen",
+                                 "tmax | Europa | sim_zeitraum"]
     assert (archive / "intern" / "2026-07-01.csv.gz").is_file()
     asia_rows = intern["tmax | Asien | produktion"]                    # nur die jüngsten Tage, ohne GHCN-Paare
-    assert 1 <= asia_rows["n"] <= d.INTERNAL_RECENT_DAYS, asia_rows
+    assert 1 <= asia_rows["n"] <= d.RECENT_DAYS, asia_rows
     assert "48001" not in set(d.read_archive(archive / "pairs")["wmo"])
-    assert res["ghcn_abdeckung"]["Asien"] == {"stationen": 1, "mit_nationalen_werten": 0, "quellen": {}, "median_letzter_tag": None}
+    assert res["ghcn_abdeckung"]["Asien"] == {"stationen": 1, "mit_nationalen_werten": 0, "mit_ssod": 1, "quellen": {"2": 1},
+                                              "median_letzter_tag": None}
+    # SSOD nur getrennt: nie in der Abnahme, eigener Abschnitt; Morgenmeldung 00 UTC (06:40 Ortszeit) mit 24-h-Maximum
+    assert "tmax | Asien" not in res["produktion_kontinent"]
+    ssod = res["ssod"]["kontinent"]
+    assert ssod["tmax | Asien | produktion"]["vortag"] > 0.25 and ssod["tmax | Asien | sim_zeitraum"]["within"] > 0.9, ssod
+    assert ssod["tmax | Asien | produktion"]["n"] <= d.RECENT_DAYS
     # Archiv: Ergebnisse je Ortstag, Zusammenfassung lesbar
     assert (archive / "pairs" / "2026-07-01.csv.gz").is_file() and (archive / "meldungen" / "2026-07-01.csv.gz").is_file()
     md = d.markdown(res)
-    assert "### Produktion nach Kontinent" in md and "| tmax | Nord- und Mittelamerika |" in md and "nicht erfüllt" in md
-    assert "### Ohne Referenz" in md and "| tmax | Nord- und Mittelamerika | produktion |" in md
+    assert "### Überblick" in md and "| tmax | Nord- und Mittelamerika | Produktion | 142 |" in md and "nicht erfüllt" in md
+    assert "### Ohne Referenz" in md and "| tmax | Nord- und Mittelamerika | Produktion |" in md
+    assert "### Plausibilität mit SSOD" in md and "| tmax | Asien | Produktion |" in md
+    assert "| tmax | Nord- und Mittelamerika | gelernter Zeitraum je Meldestunde |" in md
     # Zweiter Lauf: Ergebnisse älterer Tage bleiben eingefroren und zählen weiter mit
     res2 = d.evaluate(archive, index, days[-1] + timedelta(days=3), FakeGhcn({}), log=lambda m: None)
     assert res2["produktion_kontinent"]["tmax | Nord- und Mittelamerika"]["n"] == na["n"]
@@ -266,3 +284,23 @@ def test_snapshot_reproduces_production_store(tmp_path):
     pd.testing.assert_frame_equal(got[d.REPORT_COLS].astype({"station": object}), exp.astype({"station": object}),
                                   check_dtype=False)
     assert got.loc[got["station"] == "15420", ["tmax", "tmin"]].iloc[0].tolist() == [-4.3, -10.3]   # 11043 = −4,3 °C
+
+
+def test_period_profile_learns_window_per_station_hour_without_reference():
+    """24-h-Gruppe am Ende des Ortstags (wie Kanada um 06 UTC) wird erkannt und allein dem Tag zugeordnet."""
+    days = [date(2026, 11, 1) + timedelta(days=i) for i in range(30)]
+    rows, truth = _station_reports("71001", -90.0, days, {6: 24, 12: 24, 18: 12}, {6: 24, 18: 24}, 21, smooth=True)
+    reports = pd.DataFrame(rows)
+    reports["obs_time"] = pd.to_datetime(reports["obs_time"], utc=True)
+    reports[["temp", "tmax", "tmin"]] = reports[["temp", "tmax", "tmin"]].astype(float)
+    prof = d.period_profile(reports)
+    assert prof[("tmax", "71001", 6)] == 24 and prof[("tmin", "71001", 6)] == 24
+    assert prof[("tmax", "71001", 18)] in (12, 18)
+    sim = d.daily_methods(reports, {"71001": -90.0}, d.report_details(reports), prof)["sim_zeitraum"].set_index("date")
+    prod = d.compute_daily(reports, {"71001": -90.0}, **d.PROD).set_index("date")
+    for el in ("tmax", "tmin"):
+        diff = np.array([sim.loc[x, el] - truth[el][x.isoformat()] for x in days[2:-2]])
+        before = np.array([prod.loc[x, el] - truth[el][x.isoformat()] for x in days[2:-2]])
+        # Fenster (00, 24] statt [00, 24) wie bei echten Klimatagen: einzelne Tage an der Grenze weichen ab
+        assert np.mean(np.abs(diff) <= 0.5) >= 0.9, (el, diff)
+        assert np.mean(np.abs(before) <= 0.5) < np.mean(np.abs(diff) <= 0.5) - 0.1, (el, before)   # Produktion verfehlt den Tag
