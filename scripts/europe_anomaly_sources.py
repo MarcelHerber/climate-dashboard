@@ -75,6 +75,10 @@ class SourceResult:
     engines: Dict[str, dict] = field(default_factory=dict)      # sid -> finaler Engine-Stand
     current: Dict[str, dict] = field(default_factory=dict)      # sid -> {"TMAX": {mmdd: (wert, datum)}, "TMIN": {...}}
     notes: List[str] = field(default_factory=list)
+    # Nur bei einem Abrufausfall gesetzt: Die Quelle zeigt ihren letzten gültigen Stand (hold_last_valid), Status bleibt "ok".
+    # {"reason": Fehlermeldung des heutigen Abrufs, "last_success_at": Zeitpunkt des letzten erfolgreichen Abrufs,
+    #  "latest_date": jüngster Messtag des übernommenen Stands}
+    stale: Optional[dict] = None
 
 
 @dataclass
@@ -1605,9 +1609,22 @@ def save_year_store(ctx: Ctx, store: dict) -> None:
     _atomic_pickle(year_store_path(ctx, store["key"], store["year"]), store)
 
 
-def update_year_store(ctx: Ctx, key: str, year: int, current: Dict[str, dict]) -> Tuple[int, int]:
+def update_year_store(ctx: Ctx, key: str, year: int, current: Dict[str, dict],
+                      stations: Optional[Dict[str, Any]] = None, notes: Optional[List[str]] = None) -> Tuple[int, int]:
+    """stations/notes: Metadaten und Hinweise des erfolgreichen Abrufs, damit hold_last_valid den Stand bei einem
+    späteren Ausfall auch für Quellen ohne Metadaten im Engine-Cache (DWD, GHCN) vollständig zeigen kann."""
     store = load_year_store(ctx, key, year)
     counts = merge_year_store(store, current)
+    if stations is not None:
+        fresh = {sid: stations[sid] for sid in current if sid in stations}
+        try:
+            pickle.dumps(fresh)                         # Metadaten sind Zusatz: nie den Vorrat der Tageswerte gefährden
+        except Exception as exc:
+            ctx.log(f"{key}: Metadaten nicht im Jahresvorrat gespeichert ({type(exc).__name__}).")
+        else:
+            store.setdefault("meta", {}).update(fresh)
+    if notes is not None:
+        store["notes"] = [n for n in notes if not n.startswith(STALE_NOTE_PREFIX)]
     save_year_store(ctx, store)
     return counts
 
@@ -1632,6 +1649,50 @@ def store_days(store: dict, sids: Iterable[str]) -> Tuple[Dict[str, List[tuple]]
         if rows:
             out[sid] = rows
     return out, latest
+
+
+STALE_NOTE_PREFIX = "Letzter gültiger Stand:"
+
+
+def hold_last_valid(ctx: Ctx, spec: "Spec", reason: str) -> Optional[SourceResult]:
+    """Vorübergehender Ausfall einer Quelle: ihr letzter gültiger Stand statt eines Abbruchs der ganzen Europa-Karte.
+
+    Werte stammen ausschließlich aus dem Jahresvorrat DIESER Quelle (alle in diesem Jahr erfolgreich abgerufenen
+    Tageswerte), Klimamittel und Rekorde aus ihrem Engine-Cache bis ctx.cutoff, Metadaten aus beiden. Nichts kommt aus
+    einer anderen Quelle. Fehlt eines davon, gibt es keinen Ersatz (None): Die Quelle bleibt 'failed', und die
+    Veröffentlichungsprüfung hält wie bisher den alten Export fest. Der Status bleibt "ok", damit Stationsverzeichnis,
+    Tagesdateien und Kenntage denselben Stand zeigen; ``stale`` kennzeichnet den Ersatz im Index und auf der Seite."""
+    cached = load_engine_cache(ctx, spec.key)
+    if not cached or not year_store_path(ctx, spec.key, ctx.year).is_file():
+        return None
+    store = load_year_store(ctx, spec.key, ctx.year)
+    meta = dict(cached.get("stations") or {})
+    meta.update(store.get("meta") or {})
+    days, latest = store_days(store, [sid for sid in store["stations"] if sid in meta])
+    if not days:
+        return None
+    current: Dict[str, dict] = {}
+    for sid, rows in days.items():
+        cur = current[sid] = {"TMAX": {}, "TMIN": {}}
+        for month, day, tx, tn in rows:
+            mmdd, stamp = f"{month:02d}-{day:02d}", ctx.year * 10000 + month * 100 + day
+            if tx is not None:
+                cur["TMAX"][mmdd] = (tx, stamp)
+            if tn is not None:
+                cur["TMIN"][mmdd] = (tn, stamp)
+    latest_iso = _stamp_iso(latest)
+    since = str(store.get("updated_at") or "")
+    res = SourceResult(spec.key, spec.label, spec.stage, spec.countries, status="ok")
+    res.stations = meta
+    res.engines = {sid: e for sid, e in cached["engines"].items() if sid in meta}
+    res.current = current
+    res.stale = {"reason": reason, "last_success_at": since or None, "latest_date": latest_iso}
+    res.message = (f"Aktueller Abruf fehlgeschlagen ({reason}). Gezeigt wird der letzte gültige Stand dieser Quelle "
+                   f"bis {latest_iso}" + (f" (erfolgreicher Abruf {since[:16].replace('T', ' ')} UTC)" if since else "") +
+                   f"; {len(current)} Stationen.")
+    res.notes = [f"{STALE_NOTE_PREFIX} Abruf fehlgeschlagen, Werte bis {latest_iso} aus früheren Abrufen derselben Quelle; "
+                 "keine andere Quelle eingesetzt."] + list(store.get("notes") or [])
+    return res
 
 
 def restore_chmi_missing_months(ctx: Ctx, current: dict, stations: dict) -> Tuple[int, int]:
@@ -2001,17 +2062,32 @@ def run_sources(ctx: Ctx, specs: List[Spec]) -> List[SourceResult]:
                     res.message += " Nächster Lauf versucht es erneut; Neuaufbau nur mit --force-baseline."
                 res.stations, res.engines, res.current = {}, {}, {}
                 ctx.log(f"{spec.label}: {res.status.upper()} – {res.message}")
+                # Reiner Abrufausfall im laufenden Betrieb: letzter gültiger Stand derselben Quelle, gekennzeichnet.
+                # Nicht bei Baseline-Aufbau, Jahresabschluss oder Stufe-C-Prüfmodus (dort zählt nur der echte Abruf).
+                may_hold = (res.status == "failed" and not ctx.baseline_only and not shadow
+                            and not isinstance(exc, YearCloseFailed))
+            else:
+                may_hold = False
             finally:
                 uninstall_hooks()
+            if may_hold:
+                try:
+                    held = hold_last_valid(ctx, spec, res.message)
+                except Exception as hold_exc:                         # Ersatz ist Vorsorge; ohne ihn bleibt 'failed'
+                    held = None
+                    ctx.log(f"{spec.label}: letzter gültiger Stand nicht lesbar ({type(hold_exc).__name__}: {hold_exc}).")
+                if held is not None:
+                    res = held
+                    ctx.log(f"{spec.label}: STALE – {res.message}")
             if res.status == "ok" and ctx.baseline_only:
                 try:
                     import europe_kenntage_history as kenntage
                     kenntage.load_history(ctx, spec.key, ctx.cutoff)
                 except Exception as exc:
                     ctx.log(f"{spec.label}: Kenntage-Historie nicht berechnet ({exc}).")
-            if res.status == "ok" and res.current and not ctx.baseline_only:
+            if res.status == "ok" and res.current and not ctx.baseline_only and res.stale is None:
                 try:                                                  # Jahresvorrat für den nächsten Jahreswechsel
-                    update_year_store(ctx, spec.key, ctx.year, res.current)
+                    update_year_store(ctx, spec.key, ctx.year, res.current, res.stations, res.notes)
                 except Exception as exc:                              # der Vorrat ist Vorsorge, kein Grund für einen Abbruch
                     ctx.log(f"{spec.label}: Jahresvorrat {ctx.year} nicht gespeichert ({type(exc).__name__}: {exc}).")
             if res.status == "building":                              # Merker: am Jahreswechsel diesen Aufbau fortsetzen

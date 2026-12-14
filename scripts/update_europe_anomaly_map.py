@@ -16,7 +16,9 @@ Stufe-C-Quellen nur im Prüfmodus; der Prüfbericht liegt unter <cache-dir>/stag
 Die bestehenden Dateien (europe_stations/*.json, dwd_daily_map/) werden weder gelesen noch verändert.
 Ausgabe standardmäßig nach europe_anomaly, Cache nach .cache/europe-anomaly.
 Quellen, die ausfallen oder noch im Aufbau sind, erscheinen im Index mit Status und Meldung. Ihre Stationen
-werden nicht durch eine andere Quelle ersetzt.
+werden nicht durch eine andere Quelle ersetzt. Fällt nur der laufende Abruf einer fertig aufgebauten Quelle aus,
+zeigt der Export ihren letzten gültigen Stand (Jahresvorrat derselben Quelle) und kennzeichnet ihn im Index unter
+``stale`` (``complete`` ist dann false); die übrigen Länder werden normal aktualisiert.
 """
 from __future__ import annotations
 
@@ -121,7 +123,8 @@ def main(argv=None) -> int:
     ok = [r for r in chosen_results if r.status == "ok"]
     print("\n=== QUELLENSTATUS ===")
     for r in results:
-        print(f"{r.status.upper():9} {r.stage:5} {r.label:28} {r.message}")
+        state = "STALE" if r.status == "ok" and r.stale else r.status.upper()   # Abruf ausgefallen, letzter gültiger Stand
+        print(f"{state:9} {r.stage:5} {r.label:28} {r.message}")
     print_stage_c(ctx)
     shadow_bad = any(r.status != "ok" for r in ctx.shadow)
     if args.baseline_only:

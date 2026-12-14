@@ -57,7 +57,10 @@ def assess(latest: Optional[str], param: str, today: date, fetch: str = "ok") ->
 def temperature_entries(idx: Optional[dict], today: date) -> List[dict]:
     out = []
     for s in (idx or {}).get("sources") or []:
-        e = assess(s.get("latest_date"), "t", today, s.get("status") or "ok")
+        fetch = s.get("status") or "ok"
+        if fetch == "ok" and s.get("stale"):            # Abruf ausgefallen, letzter gültiger Stand derselben Quelle
+            fetch = "stale"
+        e = assess(s.get("latest_date"), "t", today, fetch)
         e.update(key=s.get("key"), source=s.get("label"), countries=s.get("countries") or [])
         out.append(e)
     return out
@@ -144,6 +147,9 @@ def self_test() -> None:
     # Ein erfolgreicher Abruf mit altem Datenstand bleibt rot
     t = temperature_entries({"sources": [{"key": "imgw_pl", "label": "IMGW", "status": "ok", "latest_date": "2026-09-30", "countries": ["PL"]}]}, d)
     assert t[0]["level"] == "red" and t[0]["lag"] == 63
+    held = temperature_entries({"sources": [{"key": "arso_si", "label": "ARSO", "status": "ok", "latest_date": "2026-11-30",
+                                             "countries": ["SI"], "stale": {"reason": "HTTP Error 503"}}]}, d)
+    assert held[0]["fetch"] == "stale" and t[0]["fetch"] == "ok"
     p = precip_entries({"sources": [{"key": "frost", "label": "Frost", "status": "failed", "countries": ["NO"], "stations_rr": 0, "stations_sd": 0},
                                     {"key": "mch", "label": "MCH", "status": "ok", "countries": ["CH"], "stations_rr": 5, "latest_rr": "2026-11-30",
                                      "stations_sd": 5, "latest_sd": "2026-12-01"}]}, d)
