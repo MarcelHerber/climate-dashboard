@@ -6,12 +6,13 @@ SYNOP-Speicher nur lesend, schreibt ausschließlich in ein eigenes Archiv und ve
 
 schnappschuss: sichert die Rohmeldungen (Terminwert, gemeldetes Maximum und Minimum) je UTC-Tag dauerhaft. Der
     produktive Speicher hält Meldungen nur 7 Tage; erst die Sicherung macht 30 und mehr Tage auswertbar.
-auswertung: vergleicht mit nationalen GHCN-Daily-Werten desselben
-    Ortstags, des Vortags und des Folgetags. Ausgeschlossen sind Werte mit QC-Kennzeichen und die aus SYNOP abgeleiteten
-    Quellen "S" (GSOD) und "2" (SSOD, Nachfolger von GSOD), weil sie keine unabhängige Referenz sind. Die GHCN-Werte
-    werden bei jedem Lauf für die letzten 180 Tage neu geladen,
-    damit verspätete Veröffentlichungen (in Europa oft erst nach Wochen) nachrücken; ältere Ergebnisse bleiben
-    eingefroren im Archiv.
+auswertung: vergleicht mit nationalen GHCN-Daily-Werten desselben Ortstags, des Vortags und des Folgetags.
+    Ausgeschlossen sind Werte mit QC-Kennzeichen und GSOD (Quelle "S"). SSOD (Quelle "2", Nachfolger von GSOD) ist
+    ebenfalls aus SYNOP abgeleitet und daher keine unabhängige Referenz: Es erscheint nur getrennt als
+    Plausibilitätsprüfung und zählt nie für die Abnahme. Die GHCN-Werte werden bei jedem Lauf für die letzten 180 Tage
+    neu geladen, damit verspätete Veröffentlichungen (in Europa oft erst nach Wochen) nachrücken; ältere Ergebnisse
+    bleiben eingefroren im Archiv. Stationen ohne unabhängige Referenz werden für die jüngsten 30 Tage gegen ihre
+    eigenen Terminwerte und gegen SSOD geprüft.
 
 Getrennt ausgewertet werden Tmax und Tmin; Kontinent (aus dem WMO-Block, Europa als Kontrollregion) und WMO-Block;
 gemeldete und aus Terminwerten abgeleitete Extreme; je einzelner Extremwertmeldung die Meldestunde (UTC und Ortszeit),
@@ -25,6 +26,11 @@ Verfahren je Stationstag (die Simulationen sind Kandidaten für die spätere Kor
 - sim_typisch: gemeldeter Extremwert zum Ortsdatum des letzten typischen Eintrittszeitpunkts (Tmax 15 Uhr, Tmin 5 Uhr
                Ortszeit) innerhalb des geschätzten Zeitraums; liegt keiner darin, zum Ortsdatum der Zeitraummitte.
 - sim_morgen:  Höchstwerte aus Meldungen vor 12 Uhr Ortszeit zählen zum Vortag; Tiefstwerte unverändert.
+- sim_zeitraum: Zeitraum je Station, Meldestunde und Element aus den Terminwerten des Archivs gelernt (längster
+               Zeitraum, mit dem die Gruppe in mindestens 95 % der Fälle vereinbar ist; ohne Referenzdaten). Gruppen,
+               deren Zeitraum höchstens 3 Stunden über den Ortstag hinausragt, zählen zu diesem Tag; übergreifende
+               Gruppen nur, wenn der Tag keine solche Gruppe hat, und dann zum Tag ihres typischen Eintrittszeitpunkts.
+               Gruppen ohne bestimmbaren Zeitraum bleiben unberücksichtigt.
 Die Simulationen rechnen mit derselben Funktion compute_daily; nur der Zuordnungstag der gemeldeten Extreme ändert sich.
 
 Abnahmekriterien je Gruppe (für die spätere Korrektur): mindestens 90 % innerhalb ±0,5 °C, mittlere Abweichung
@@ -64,13 +70,17 @@ DEGRADE_PP, DEGRADE_BIAS = 2.0, 0.1
 GHCN_WINDOW_DAYS = 180           # so lange werden verspätete GHCN-Werte nachgeladen
 EVAL_LAG_DAYS = 2                # jüngere Ortstage sind in Amerika und Ozeanien noch nicht vollständig
 TAIL_STEPS = (48_000, 160_000, 480_000)
-INTERNAL_RECENT_DAYS = 10        # Stationen ohne Referenz: nur die jüngsten Tage (Rohmeldungen ändern sich danach nicht)
+RECENT_DAYS = 30                 # Stationen ohne unabhängige Referenz: eigene Terminwerte und SSOD, jüngste 30 Tage
 NEAR_DERIVED, SIGNATURE_MARGIN = 1.0, 1.0
 PROD = dict(min_obs=6, min_span_hours=15.0, allow_derived=True, complete_only=False)   # Parameter wie im Betrieb
 ELEMENTS = ("tmax", "tmin")
 SYNOP_DERIVED_SOURCES = {"S", "2"}   # GSOD und SSOD: aus denselben SYNOP-Meldungen abgeleitet, nicht unabhängig
 TYPICAL_HOUR = {"tmax": 15, "tmin": 5}
-METHODS = ("produktion", "abgeleitet", "sim_typisch", "sim_morgen")
+METHODS = ("produktion", "abgeleitet", "sim_typisch", "sim_morgen", "sim_zeitraum")
+SIMULATIONS = ("sim_typisch", "sim_morgen", "sim_zeitraum")
+SSOD_SOURCE = "2"
+PROFILE_WINDOWS = (24, 18, 12, 6, 3, 1)
+PROFILE_RATE, PROFILE_MIN_N, PROFILE_SPILL_H = 0.95, 5, 3.0
 PERIOD_LABELS = {24: "vereinbar mit 24 h", 12: "vereinbar mit 12 h, nicht 24 h", 6: "vereinbar mit 6 h, nicht 12 h",
                  0: "unvereinbar schon mit 6 h", -1: "nicht bestimmbar"}
 EUROPEAN_RUSSIA = {22, 26, 27, 33, 34}
@@ -78,7 +88,7 @@ REPORT_COLS = ["station", "obs_time", "temp", "tmax", "tmin"]
 PAIR_FIELDS = ["date", "wmo", "ghcnd_id", "element", "method", "source", "value", "g_prev", "g_day", "g_next", "g_quelle"]
 INTERNAL_FIELDS = ["date", "wmo", "element", "method", "source", "value", "d_prev", "d_day", "d_next"]
 REPORT_FIELDS = ["date", "wmo", "obs_time", "element", "utc_hour", "local_hour", "period", "gap_h", "value",
-                 "g_prev", "g_day", "g_next", "g_quelle"]
+                 "g_prev", "g_day", "g_next", "g_quelle", "profil_h"]
 
 
 def continent(wmo: str) -> str:
@@ -187,7 +197,7 @@ def load_reports(archive: Path, first: date, last: date, stations: Optional[set]
 # ------------------------------------------------------------------------------------------- nationale GHCN-Werte
 def parse_access_lines(header_line: str, lines: List[str], first: date) -> Tuple[Dict[str, Dict[str, tuple]], Optional[str]]:
     """({'tmax': {Datum: (°C, Quelle)}, 'tmin': ...}, frühestes Datum im Ausschnitt); ohne QC-Kennzeichen und ohne
-    die aus SYNOP abgeleiteten Quellen."""
+    GSOD. SSOD (Quelle "2") bleibt mit Kennung erhalten und wird nur getrennt als Plausibilitätsprüfung verwendet."""
     head = next(csv.reader([header_line]))
     idx = {k: i for i, k in enumerate(head)}
     out: Dict[str, Dict[str, tuple]] = {"tmax": {}, "tmin": {}}
@@ -208,7 +218,7 @@ def parse_access_lines(header_line: str, lines: List[str], first: date) -> Tuple
             attrs = (f[a] if a is not None and len(f) > a else "").split(",")
             qflag = attrs[1].strip() if len(attrs) > 1 else ""
             sflag = attrs[2].strip() if len(attrs) > 2 else ""
-            if qflag or sflag in SYNOP_DERIVED_SOURCES:
+            if qflag or sflag == "S":                                    # GSOD bleibt draußen
                 continue
             try:
                 out[el.lower()][day] = (int(f[i]) / 10, sflag or "-")
@@ -364,12 +374,86 @@ def assigned_days(reports: pd.DataFrame, longitudes: Dict[str, float], details: 
     return out
 
 
-def daily_methods(reports: pd.DataFrame, longitudes: Dict[str, float], details: pd.DataFrame) -> Dict[str, pd.DataFrame]:
+def period_profile(reports: pd.DataFrame) -> Dict[Tuple[str, str, int], Optional[int]]:
+    """Zeitraum je (Element, Station, UTC-Stunde): längstes Fenster aus PROFILE_WINDOWS, mit dem die gemeldeten Extreme
+    in mindestens 95 % der Fälle vereinbar sind (mindestens 5 prüfbare Meldungen). Nur aus den Terminwerten, ohne
+    Referenzdaten. None: kein Fenster passt, etwa weil der Zeitraum vor dem Meldetermin endet."""
+    df = reports.sort_values(["station", "obs_time"]).reset_index(drop=True)
+    by_station = df.set_index("obs_time").groupby("station", sort=True)["temp"]
+    hour = df["obs_time"].dt.hour.to_numpy()
+    rolled = {}
+    for w in PROFILE_WINDOWS:
+        r = by_station.rolling(f"{w}h")
+        rolled[w] = (r.max().to_numpy(), r.min().to_numpy(), r.count().to_numpy())
+    profile: Dict[Tuple[str, str, int], Optional[int]] = {}
+    for col in ELEMENTS:
+        v = df[col].to_numpy(dtype=float)
+        has = ~np.isnan(v)
+        if not has.any():
+            continue
+        rates = {}
+        for w in PROFILE_WINDOWS:
+            ext, cnt = rolled[w][0 if col == "tmax" else 1], rolled[w][2]
+            ok = has & (cnt >= (1 if w <= 3 else 2 if w == 6 else 3)) & ~np.isnan(ext)
+            with np.errstate(invalid="ignore"):
+                cons = v >= ext - PERIOD_TOL if col == "tmax" else v <= ext + PERIOD_TOL
+            t = pd.DataFrame({"station": df["station"].to_numpy()[ok], "hour": hour[ok], "c": cons[ok]})
+            rates[w] = t.groupby(["station", "hour"])["c"].agg(["mean", "size"])
+        keys = df.loc[has, ["station"]].assign(hour=hour[has]).drop_duplicates().itertuples(index=False, name=None)
+        for station, h in keys:
+            chosen = None
+            for w in PROFILE_WINDOWS:
+                tab = rates[w]
+                if (station, h) in tab.index:
+                    m, n = tab.loc[(station, h)]
+                    if n >= PROFILE_MIN_N and m >= PROFILE_RATE:
+                        chosen = w
+                        break
+            profile[(col, station, int(h))] = chosen
+    return profile
+
+
+def profile_days(reports: pd.DataFrame, longitudes: Dict[str, float], profile) -> Tuple[pd.DataFrame, Dict[str, pd.Series]]:
+    """Zuordnung für sim_zeitraum: Liefert Meldungen (nicht verwendete Gruppen geleert) und den Tag je Gruppe."""
+    local = reports["obs_time"] + pd.to_timedelta(reports["station"].map(lambda s: utc_offset_h(longitudes.get(s, 0.0))), unit="h")
+    hour = reports["obs_time"].dt.hour
+    out = reports.copy()
+    days: Dict[str, pd.Series] = {}
+    for col in ELEMENTS:
+        period = pd.Series([profile.get((col, s, int(h))) for s, h in zip(reports["station"], hour)],
+                           index=reports.index, dtype=float)
+        use = reports[col].notna() & period.notna()
+        start = local - pd.to_timedelta(period.fillna(0), unit="h")
+        end_day = (local - pd.Timedelta(microseconds=1)).dt.floor("D")          # Meldung um 00:00 gehört zum Vortag
+        before = (end_day - start).dt.total_seconds() / 3600                     # Anteil vor dem Endtag
+        within_end = (local - end_day).dt.total_seconds() / 3600                 # Anteil im Endtag
+        inside_end, inside_prev = before <= PROFILE_SPILL_H, within_end <= PROFILE_SPILL_H
+        typical = TYPICAL_HOUR[col]
+        cand_day = (local - pd.Timedelta(hours=typical)).dt.floor("D")
+        in_window = (cand_day + pd.Timedelta(hours=typical)) > start
+        mid_day = (local - pd.to_timedelta(period.fillna(0) / 2, unit="h")).dt.floor("D")
+        day = np.where(inside_end, end_day, np.where(inside_prev, end_day - pd.Timedelta(days=1),
+                                                     np.where(in_window, cand_day, mid_day)))
+        day = pd.Series(pd.DatetimeIndex(day).date, index=reports.index)
+        inside = inside_end | inside_prev
+        have_inside = set(zip(reports.loc[use & inside, "station"], day[use & inside]))
+        crossing = use & ~inside
+        drop = crossing & pd.Series([(s, dd) in have_inside for s, dd in zip(reports["station"], day)], index=reports.index)
+        out.loc[~use | drop, col] = np.nan
+        days[col] = day
+    return out, days
+
+
+def daily_methods(reports: pd.DataFrame, longitudes: Dict[str, float], details: pd.DataFrame,
+                  profile=None) -> Dict[str, pd.DataFrame]:
     out = {"produktion": compute_daily(reports[REPORT_COLS], longitudes, **PROD),
            "abgeleitet": compute_daily(reports.assign(tmax=np.nan, tmin=np.nan)[REPORT_COLS], longitudes, **PROD)}
     days = assigned_days(reports, longitudes, details)
     for name in ("sim_typisch", "sim_morgen"):
         out[name] = simulate(reports, longitudes, days[name]["tmax"], days[name]["tmin"])
+    profile = period_profile(reports) if profile is None else profile
+    reduced, pdays = profile_days(reports, longitudes, profile)
+    out["sim_zeitraum"] = simulate(reduced, longitudes, pdays["tmax"], pdays["tmin"])
     return out
 
 
@@ -501,7 +585,7 @@ def gap_label(x: str) -> str:
 def internal_rows(methods: Dict[str, pd.DataFrame]) -> pd.DataFrame:
     """Gemeldete Extreme je Verfahren gegen die aus Terminwerten abgeleiteten Extreme von Vortag, Tag und Folgetag."""
     derived = long_pairs({"abgeleitet": methods["abgeleitet"]}, {})[["wmo", "element", "date", "value"]]
-    rows = long_pairs({m: methods[m] for m in ("produktion", "sim_typisch", "sim_morgen")}, {})
+    rows = long_pairs({m: methods[m] for m in ("produktion",) + SIMULATIONS if m in methods}, {})
     rows = rows[rows["source"] == "reported"]
     for col, shift in (("d_prev", -1), ("d_day", 0), ("d_next", 1)):
         d = derived.assign(date=derived["date"] - timedelta(days=shift)).rename(columns={"value": col})
@@ -521,14 +605,18 @@ def evaluate(archive: Path, synop_index: dict, today: date, ghcn, log=print) -> 
     first = max(date.fromisoformat(days[0]) + timedelta(days=1), today - timedelta(days=GHCN_WINDOW_DAYS))
     values = ghcn.fetch({gid for gid, _ in meta.values()}, first - timedelta(days=1)) if first <= last else {}
     gid_of = {w: gid for w, (gid, _) in meta.items()}
-    national = {w for w, gid in gid_of.items() if any((values.get(gid) or {}).get(el) for el in ELEMENTS)}
-    log(f"Unabhängige nationale GHCN-Werte für {len(national)} von {len(meta)} Stationen")
-    ghcn_df = ghcn_frame(values)
+    ghcn_all = ghcn_frame(values)
+    ghcn_ind = ghcn_all[~ghcn_all["g_quelle"].isin(SYNOP_DERIVED_SOURCES)]
+    ghcn_ssod = ghcn_all[ghcn_all["g_quelle"] == SSOD_SOURCE]
+    ind_ids, ssod_ids = set(ghcn_ind["ghcnd_id"]), set(ghcn_ssod["ghcnd_id"])
+    national = {w for w, gid in gid_of.items() if gid in ind_ids}
+    log(f"Unabhängige nationale GHCN-Werte für {len(national)} von {len(meta)} Stationen, "
+        f"SSOD für {sum(gid in ssod_ids for gid in gid_of.values())}")
     productions = []
-    # Durchgang 1: Stationen mit nationalem GHCN-Wert über das ganze Nachladefenster.
-    # Durchgang 2: alle übrigen Stationen nur für die jüngsten Tage (Vergleich mit eigenen Terminwerten).
-    passes = [(national, first, True), (set(meta) - national, max(first, last - timedelta(days=INTERNAL_RECENT_DAYS - 1)), False)]
-    for stations, lo, with_ghcn in passes:
+    # Durchgang 1: Stationen mit unabhängigem GHCN-Wert über das ganze Nachladefenster.
+    # Durchgang 2: alle übrigen Stationen für die jüngsten 30 Tage (eigene Terminwerte und SSOD).
+    passes = [(national, first, True), (set(meta) - national, max(first, last - timedelta(days=RECENT_DAYS - 1)), False)]
+    for stations, lo, independent in passes:
         if not stations or lo > last:
             continue
         reports = load_reports(archive, lo - timedelta(days=2), last + timedelta(days=2), stations)
@@ -536,28 +624,34 @@ def evaluate(archive: Path, synop_index: dict, today: date, ghcn, log=print) -> 
             continue
         longitudes = {w: meta[w][1] or 0.0 for w in stations}
         details = report_details(reports)
-        methods = daily_methods(reports, longitudes, details)
+        profile = period_profile(reports)
+        details["profil_h"] = [profile.get((el, st, int(t.hour))) for el, st, t in
+                               zip(details["element"], details["station"], details["obs_time"])]
+        methods = daily_methods(reports, longitudes, details, profile)
         productions.append(methods["produktion"])
         intern = internal_rows(methods)
         intern = intern[(intern["date"] >= lo) & (intern["date"] <= last)]
         n0 = merge_archive(archive / "intern", intern, INTERNAL_FIELDS, ["wmo", "element", "method"])
         log(f"Archiv intern: {n0} Tagesdateien geändert ({len(stations)} Stationen ab {lo})")
-        if not with_ghcn:
-            continue
-        pairs = attach_ghcn(long_pairs(methods, gid_of), ghcn_df)
-        pairs = pairs[(pairs["date"] >= lo) & (pairs["date"] <= last) & pairs["g_day"].notna()]
         off = details["station"].map(lambda s: utc_offset_h(longitudes.get(s, 0.0)))
         local = details["obs_time"] + pd.to_timedelta(off, unit="h")
-        per = details.assign(wmo=details["station"], date=local.dt.date, ghcnd_id=details["station"].map(gid_of),
-                             utc_hour=details["obs_time"].dt.hour, local_hour=local.dt.hour,
-                             obs_time=details["obs_time"].dt.strftime(TIME_FMT))
-        per = attach_ghcn(per, ghcn_df)
-        per = per[(per["date"] >= lo) & (per["date"] <= last) & per["g_day"].notna()]
-        n1 = merge_archive(archive / "pairs", pairs, PAIR_FIELDS, ["wmo", "element", "method"])
-        n2 = merge_archive(archive / "meldungen", per, REPORT_FIELDS, ["wmo", "obs_time", "element"])
-        log(f"Archiv GHCN: {n1} Tagesdateien Stationstage und {n2} Tagesdateien Einzelmeldungen geändert")
+        per_base = details.assign(wmo=details["station"], date=local.dt.date, ghcnd_id=details["station"].map(gid_of),
+                                  utc_hour=details["obs_time"].dt.hour, local_hour=local.dt.hour,
+                                  obs_time=details["obs_time"].dt.strftime(TIME_FMT))
+        pairs_base = long_pairs(methods, gid_of)
+        for ref, frame, folder in (("unabhängig", ghcn_ind, ""), ("SSOD", ghcn_ssod, "ssod_")):
+            if not independent and folder == "":
+                continue
+            pairs = attach_ghcn(pairs_base, frame)
+            pairs = pairs[(pairs["date"] >= lo) & (pairs["date"] <= last) & pairs["g_day"].notna()]
+            per = attach_ghcn(per_base, frame)
+            per = per[(per["date"] >= lo) & (per["date"] <= last) & per["g_day"].notna()]
+            n1 = merge_archive(archive / f"{folder}pairs", pairs, PAIR_FIELDS, ["wmo", "element", "method"])
+            n2 = merge_archive(archive / f"{folder}meldungen", per, REPORT_FIELDS, ["wmo", "obs_time", "element"])
+            log(f"Archiv GHCN {ref}: {n1} Tagesdateien Stationstage und {n2} Tagesdateien Einzelmeldungen geändert")
     res = summarize(read_archive(archive / "pairs"), read_archive(archive / "meldungen"), days, today,
                     read_archive(archive / "intern"))
+    res["ssod"] = summarize_ssod(read_archive(archive / "ssod_pairs"), read_archive(archive / "ssod_meldungen"))
     res["ghcn_abdeckung"] = coverage_by_continent(meta, values, first)
     if meta and first <= last and not values:
         res["warnung"] = ("GHCN-Daily war in diesem Lauf nicht erreichbar oder lieferte keine Werte; der Vergleich mit "
@@ -567,18 +661,40 @@ def evaluate(archive: Path, synop_index: dict, today: date, ghcn, log=print) -> 
     return res
 
 
+def summarize_ssod(pairs: pd.DataFrame, per: pd.DataFrame) -> dict:
+    """SSOD ist aus denselben SYNOP-Meldungen abgeleitet: nur Plausibilität, nie Abnahme."""
+    out: dict = {}
+    if pairs.empty:
+        return out
+    for df in (pairs, per):
+        if df.empty:
+            continue
+        df["continent"] = df["wmo"].map(continent)
+        add_match(df)
+    order = {m: i for i, m in enumerate(METHODS)}
+    tab = table(pairs, ("element", "continent", "method"))
+    out["kontinent"] = dict(sorted(tab.items(), key=lambda kv: (kv[0].rsplit(" | ", 1)[0], order.get(kv[0].rsplit(" | ", 1)[1], 9))))
+    if not per.empty:
+        per["utc"] = per["utc_hour"].astype(int).map(lambda h: f"{h:02d} UTC")
+        out["meldungen_utc"] = table(per, ("element", "continent", "utc"), MIN_N)
+    return out
+
+
 def coverage_by_continent(meta, values, first: date) -> Dict[str, dict]:
     out: Dict[str, dict] = {}
     for w, (gid, _) in meta.items():
-        c = out.setdefault(continent(w), {"stationen": 0, "mit_nationalen_werten": 0, "quellen": {}, "letzte_tage": []})
+        c = out.setdefault(continent(w), {"stationen": 0, "mit_nationalen_werten": 0, "mit_ssod": 0, "quellen": {},
+                                          "letzte_tage": []})
         c["stationen"] += 1
         v = values.get(gid) or {}
-        latest = max([d for el in ELEMENTS for d in v.get(el, {})], default=None)
-        if latest:
+        ind = [day for el in ELEMENTS for day, (_, src) in v.get(el, {}).items() if src not in SYNOP_DERIVED_SOURCES]
+        if ind:
             c["mit_nationalen_werten"] += 1
-            c["letzte_tage"].append(latest)
-            for src in {src for el in ELEMENTS for _, src in v.get(el, {}).values()}:
-                c["quellen"][src] = c["quellen"].get(src, 0) + 1
+            c["letzte_tage"].append(max(ind))
+        if any(src == SSOD_SOURCE for el in ELEMENTS for _, src in v.get(el, {}).values()):
+            c["mit_ssod"] += 1
+        for src in {src for el in ELEMENTS for _, src in v.get(el, {}).values()}:
+            c["quellen"][src] = c["quellen"].get(src, 0) + 1
     for c in out.values():
         days = sorted(c.pop("letzte_tage"))
         c["median_letzter_tag"] = days[len(days) // 2] if days else None
@@ -643,25 +759,34 @@ def summarize(pairs: pd.DataFrame, per: pd.DataFrame, days: List[str], today: da
         res["meldungen_zeitraum"] = table(per, ("element", "continent", "zeitraum"))
         res["meldungen_abstand"] = table(per, ("element", "continent", "abstand"))
         res["meldungen_block_utc"] = table(per, ("element", "block", "utc"), MIN_N)
+        if "profil_h" in per:
+            prof = pd.to_numeric(per["profil_h"], errors="coerce")
+            per["profil"] = prof.map(lambda h: "nicht bestimmbar" if pd.isna(h) else f"{int(h)} h")
+            res["meldungen_profil"] = table(per, ("element", "continent", "utc", "profil"), MIN_N)
     base_c, base_b = res["produktion_kontinent"], table(prod, ("element", "block"))
     res["simulationen"], res["verschlechterung"] = {}, {}
-    for m in ("sim_typisch", "sim_morgen"):
+    for m in SIMULATIONS:
         res["simulationen"][m] = table(by[m], ("element", "continent"))
         res["verschlechterung"][m] = degradation(base_c, res["simulationen"][m]) + degradation(base_b, table(by[m], ("element", "block")))
     return res
 
 
 # ------------------------------------------------------------------------------------------- Bericht
+SIM_TITLES = {"produktion": "Produktion", "sim_typisch": "typischer Eintrittszeitpunkt",
+              "sim_morgen": "Morgen-Höchstwert zum Vortag", "sim_zeitraum": "gelernter Zeitraum je Meldestunde"}
+
+
 def markdown(res: dict) -> str:
     if "fehler" in res:
         return f"## Diagnose der SYNOP-Tageszuordnung\n\n{res['fehler']}\n"
 
-    def rows(tab: Dict[str, dict], cols: List[str], unit: str = "Stationstage") -> List[str]:
-        header = cols + [unit, "±0,5 °C", "mittlere Abw.", "Median", "= Vortag", "= Folgetag", "keiner", "Kriterium"]
+    def rows(tab: Dict[str, dict], cols: List[str], unit: str = "Stationstage", judge: bool = True) -> List[str]:
+        header = cols + [unit, "±0,5 °C", "mittlere Abw.", "Median", "= Vortag", "= Folgetag", "keiner"] + (["Kriterium"] if judge else [])
         out = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
         for k, s in (tab or {}).items():
             out.append(f"| {k} | {s['n']} | {s['within'] * 100:.0f} % | {s['mean']:+.2f} | {s['median']:+.2f} | "
-                       f"{s['vortag'] * 100:.0f} % | {s['folgetag'] * 100:.0f} % | {s['keiner'] * 100:.0f} % | {s['status']} |")
+                       f"{s['vortag'] * 100:.0f} % | {s['folgetag'] * 100:.0f} % | {s['keiner'] * 100:.0f} % |"
+                       + (f" {s['status']} |" if judge else ""))
         return out if len(out) > 2 else ["Noch keine Daten."]
 
     a = res["archiv"]
@@ -684,10 +809,36 @@ def markdown(res: dict) -> str:
               f"Werten ({', '.join(rep['tage'])}) identisch."]
     cov = res.get("ghcn_abdeckung") or {}
     if cov:
-        L += ["", "### Nationale GHCN-Werte je Kontinent (dieser Lauf)", "",
-              "| Kontinent | Stationen | mit nationalen Werten | Median letzter Tag | GHCN-Quellen (Stationen) |", "|---|---|---|---|---|"]
-        L += [f"| {k} | {c['stationen']} | {c['mit_nationalen_werten']} | {c['median_letzter_tag'] or '–'} | "
+        L += ["", "### Referenzdaten je Kontinent (dieser Lauf)", "",
+              "| Kontinent | Stationen | mit unabhängigen Werten | Median letzter Tag | mit SSOD | GHCN-Quellen (Stationen) |",
+              "|---|---|---|---|---|---|"]
+        L += [f"| {k} | {c['stationen']} | {c['mit_nationalen_werten']} | {c['median_letzter_tag'] or '–'} | {c.get('mit_ssod', 0)} | "
               f"{', '.join(f'{q}: {n}' for q, n in sorted(c['quellen'].items(), key=lambda x: -x[1])) or '–'} |" for k, c in cov.items()]
+    if "produktion_kontinent" in res:
+        overview = {}
+        for k, st in res["produktion_kontinent"].items():
+            overview[f"{k} | {SIM_TITLES['produktion']}"] = st
+            for m in SIMULATIONS:
+                if k in res["simulationen"].get(m, {}):
+                    overview[f"{k} | {SIM_TITLES[m]}"] = res["simulationen"][m][k]
+        L += ["", "### Überblick: Verfahren im Vergleich mit unabhängigen Referenzwerten", "",
+              "Nur die Produktion ist auf der Karte; alle anderen Zeilen sind Simulationen."]
+        L += [""] + rows(overview, ["Element", "Kontinent", "Verfahren"])
+        for m in SIMULATIONS:
+            flags = res["verschlechterung"].get(m, [])
+            L += ["", f"Verschlechterung bisher zuverlässiger Gruppen durch „{SIM_TITLES[m]}“: "
+                  + ("keine." if not flags else f"{len(flags)}")] + [f"- {f}" for f in flags[:25]]
+    ssod = res.get("ssod") or {}
+    if ssod.get("kontinent"):
+        L += ["", "### Plausibilität mit SSOD (nicht unabhängig, keine Abnahme)", "",
+              "SSOD (GHCN-Quelle 2) leitet NOAA aus denselben SYNOP-Meldungen ab, mit eigener Tagesabgrenzung. Übereinstimmung "
+              "zeigt nur, dass ein Verfahren dieselbe Zuordnung trifft wie NOAA, nicht dass der Wert stimmt. Wo es in "
+              "Nordamerika beides gibt, lässt sich SSOD am unabhängigen Vergleich eichen.", ""]
+        L += rows({f"{k.rsplit(' | ', 1)[0]} | {SIM_TITLES.get(k.rsplit(' | ', 1)[1], k.rsplit(' | ', 1)[1])}": v
+                   for k, v in ssod["kontinent"].items()}, ["Element", "Kontinent", "Verfahren"], judge=False)
+        if ssod.get("meldungen_utc"):
+            L += ["", "SSOD, Einzelmeldungen nach Meldestunde (ab 100 Meldungen):", ""]
+            L += rows(ssod["meldungen_utc"], ["Element", "Kontinent", "Meldestunde"], "Meldungen", judge=False)
     if res.get("intern_kontinent"):
         L += ["", "### Ohne Referenz: gemeldete Extreme gegen die eigenen Terminwerte (alle Kontinente)", "",
               "Abweichung = gemeldetes Extrem − aus den Terminwerten desselben Ortstags abgeleitetes Extrem (beim Maximum "
@@ -696,12 +847,13 @@ def markdown(res: dict) -> str:
               "in Nordamerika mit dem GHCN-Vergleich oben abzugleichen.", "",
               "| Element | Kontinent | Verfahren | Stationstage | mittlere Abw. | Median | ±1 °C | Vortagssignatur | Folgetagssignatur |",
               "|---|---|---|---|---|---|---|---|---|"]
-        L += [f"| {k} | {s['n']} | {s['mean']:+.2f} | {s['median']:+.2f} | {s['nahe'] * 100:.0f} % | {s['vortag'] * 100:.0f} % | "
-              f"{s['folgetag'] * 100:.0f} % |" for k, s in res["intern_kontinent"].items()]
+        for k, s in res["intern_kontinent"].items():
+            head, method = k.rsplit(" | ", 1)
+            L.append(f"| {head} | {SIM_TITLES.get(method, method)} | {s['n']} | {s['mean']:+.2f} | {s['median']:+.2f} | "
+                     f"{s['nahe'] * 100:.0f} % | {s['vortag'] * 100:.0f} % | {s['folgetag'] * 100:.0f} % |")
     if res.get("hinweis"):
         return "\n".join(L + ["", res["hinweis"]]) + "\n"
     sections = [
-        ("Produktion nach Kontinent", "produktion_kontinent", ["Element", "Kontinent"], "Stationstage", ""),
         ("Produktion: gemeldete und abgeleitete Extreme", "produktion_quelle", ["Element", "Kontinent", "Quelle"], "Stationstage", ""),
         ("Produktion nach GHCN-Quelle", "produktion_ghcn_quelle", ["Element", "Kontinent", "GHCN-Quelle"], "Stationstage",
          "Quellkennung des nationalen Werts laut GHCN-Daily (z. B. E = ECA&D, C = Kanada, a = Australien, 1/W = USA)."),
@@ -709,6 +861,9 @@ def markdown(res: dict) -> str:
          "Alle Stationstage mit genügend Terminwerten, ohne gemeldete Extreme."),
         ("Einzelmeldungen nach Meldestunde", "meldungen_utc", ["Element", "Kontinent", "Meldestunde"], "Meldungen",
          "Jede gemeldete Extremwertgruppe einzeln, zugeordnet wie in der Produktion zum Ortsdatum ihres Meldezeitpunkts."),
+        ("Einzelmeldungen nach gelerntem Zeitraum (ab 100 Meldungen)", "meldungen_profil",
+         ["Element", "Kontinent", "Meldestunde", "Zeitraum"], "Meldungen",
+         "Zeitraum je Station und Meldestunde aus den Terminwerten des Archivs (Grundlage von „gelernter Zeitraum“)."),
         ("Einzelmeldungen nach Ortszeit", "meldungen_ortszeit", ["Element", "Kontinent", "Ortszeit"], "Meldungen", ""),
         ("Einzelmeldungen nach geschätztem Extremwertzeitraum", "meldungen_zeitraum", ["Element", "Kontinent", "Zeitraum"], "Meldungen", ""),
         ("Einzelmeldungen nach Abstand zur vorigen Meldung derselben Gruppe", "meldungen_abstand", ["Element", "Kontinent", "Abstand"], "Meldungen", ""),
@@ -717,12 +872,6 @@ def markdown(res: dict) -> str:
     ]
     for title, key, cols, unit, note in sections:
         L += ["", f"### {title}", ""] + ([note, ""] if note else []) + rows(res.get(key, {}), cols, unit)
-    for m, title in (("sim_typisch", "Simulation: typischer Eintrittszeitpunkt im geschätzten Zeitraum"),
-                     ("sim_morgen", "Simulation: Morgen-Höchstwert zum Vortag")):
-        L += ["", f"### {title} (nicht produktiv)", ""] + rows(res["simulationen"].get(m, {}), ["Element", "Kontinent"])
-        flags = res["verschlechterung"].get(m, [])
-        L += ["", "Verschlechterung bisher zuverlässiger Gruppen: " + ("keine." if not flags else f"{len(flags)}")]
-        L += [f"- {f}" for f in flags[:25]]
     L += ["", "Hinweis: Nationale Dienste grenzen den Klimatag teils anders ab als der Kalendertag in Ortszeit "
           "(etwa Beobachtungstermin am Morgen). Auch solche Unterschiede erscheinen hier als Abweichung zum Vortag."]
     return "\n".join(L) + "\n"
@@ -737,6 +886,7 @@ Nur lesende Diagnose; die produktive Berechnung bleibt unverändert. Erzeugt von
 - `pairs/JJJJ-MM-TT.csv.gz`: Stationstage je Verfahren mit nationalem GHCN-Wert von Vortag, Tag und Folgetag
 - `meldungen/JJJJ-MM-TT.csv.gz`: jede gemeldete Extremwertgruppe mit Meldestunde, Zeitraumklasse und GHCN-Vergleich
 - `intern/JJJJ-MM-TT.csv.gz`: gemeldete Extreme gegen die aus Terminwerten abgeleiteten Extreme von Vortag, Tag und Folgetag
+- `ssod_pairs/`, `ssod_meldungen/`: dasselbe gegen SSOD (GHCN-Quelle 2); nicht unabhängig, nur Plausibilität
 - `summary/latest.md`, `summary/latest.json`, `summary/JJJJ-MM-TT.json`: Auswertung
 - `state.json`: letzter Schnappschuss und letzte Auswertung
 """
@@ -751,8 +901,9 @@ def update_state(archive: Path, **kw) -> None:
     state.update(kw)
     archive.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    if not (archive / "README.md").is_file():
-        (archive / "README.md").write_text(README, encoding="utf-8")
+    readme = archive / "README.md"
+    if not readme.is_file() or readme.read_text(encoding="utf-8") != README:
+        readme.write_text(README, encoding="utf-8")
 
 
 def main(argv=None) -> int:
