@@ -49,7 +49,9 @@ PRECIP_PUBLISH_H = (20, 30)       # zwei Läufe täglich
 PRECIP_LATEST_D = (2, 4)
 SYNOP_PUBLISH_H = (6, 18)         # geplant stündlich; die Seite nennt >6 h "veraltet"; längste Lücke 7.–14.12.: 15 h
 SYNOP_LATEST_D = (1, 2)
-SYNOP_BASELINE_GAP = (0.10, 0.60)  # Anteil Stationen ohne Klimabasis oder eindeutige Zuordnung
+SYNOP_BASELINE_GAP = (0.10, 0.60)  # alte Exporte ohne "coverage": Anteil ohne Klimabasis oder eindeutige Zuordnung
+SYNOP_UNMAPPED = (0.10, 0.60)     # gemeldete Stationen ohne (eindeutige) GHCN-Zuordnung; >60 % = Zuordnung ausgefallen
+SYNOP_NO_HISTORY = (0.05, 0.20)   # zugeordnete Stationen ohne Klimareihe im Cache; >20 % = Klimacache verloren/defekt
 ERA5_RUNNING_D = (7, 10)          # ERA5-Land-T liegt rund 5 Tage zurück
 ERA5_RUNNING_PUBLISH_H = (30, 54)  # täglicher Lauf
 ERA5_MONTH_DUE = (9, 15)          # Vormonat: ab dem 9. gelb, ab dem 15. rot
@@ -497,12 +499,24 @@ def check_synop(rep: Report, site: Origin, repo: Repo) -> None:
               "geplant stündlich; die Seite selbst nennt über 6 h veraltet")
     cadence_check(rep, repo, "sy.cadence", A, rel, SYNOP_PLANNED_PER_DAY)
     day_check(rep, "sy.latest", A, "Jüngster Messtag", idx.get("latest_date"), SYNOP_LATEST_D, "")
-    stations, gap = int(idx.get("stations") or 0), int(idx.get("missing_baseline_or_mapping") or 0)
-    if stations:
+    cov = idx.get("coverage")
+    if isinstance(cov, dict) and cov.get("observed"):
+        # Zuordnung und Klimacache getrennt, bezogen auf alle gemeldeten bzw. alle zugeordneten Stationen
+        observed, mapped = int(cov["observed"]), int(cov.get("mapped") or 0)
+        share = (observed - mapped) / observed
+        rep.add("sy.mapping", A, "Zuordnung zu GHCN", grade(share, SYNOP_UNMAPPED),
+                f"{mapped:,} von {observed:,} gemeldeten Stationen zugeordnet ({(1 - share) * 100:.0f} %)".replace(",", "."),
+                f"{cov.get('unmapped', 0)} ohne GHCN-Station, {cov.get('ambiguous', 0)} mehrdeutig")
+        gap = int(cov.get("no_history") or 0) / mapped if mapped else 1.0
+        rep.add("sy.baseline", A, "Klimacache", grade(gap, SYNOP_NO_HISTORY),
+                f"{cov.get('with_history', 0):,} von {mapped:,} zugeordneten Stationen mit Klimareihe".replace(",", "."),
+                f"{cov.get('with_1991_2020', 0):,} mit Basis 1991–2020".replace(",", "."))
+    elif int(idx.get("stations") or 0):
+        stations, gap = int(idx["stations"]), int(idx.get("missing_baseline_or_mapping") or 0)
         share = gap / stations
         rep.add("sy.baseline", A, "Klimareferenz und Zuordnung", grade(share, SYNOP_BASELINE_GAP),
                 f"{gap:,} von {stations:,} Stationen ohne Basis oder Zuordnung ({share * 100:.0f} %)".replace(",", "."),
-                "Messwerte und Klimareferenz getrennt bewertet")
+                "älterer Export ohne getrennte Zählung")
     else:
         rep.add("sy.baseline", A, "Klimareferenz und Zuordnung", "red", "keine Stationen im Export")
     compare_repo(rep, repo, A, "sy.site", rel, idx)
@@ -667,6 +681,17 @@ def self_test() -> None:
         assert level_of(root, "sy.published") == "red"
         _edit(root, "synop_preliminary/index.json", stations=3016, missing_baseline_or_mapping=1626)
         assert level_of(root, "sy.baseline") == "yellow"
+        cov = {"observed": 4539, "mapped": 3104, "unmapped": 1200, "ambiguous": 235, "no_history": 95,
+               "with_history": 3009, "with_1991_2020": 1990}
+        _edit(root, "synop_preliminary/index.json", coverage=cov)
+        rep = run(Origin(str(root)), Origin(str(root)), Repo(None), now)
+        assert rep.get("sy.mapping").level == "yellow" and rep.get("sy.baseline").level == "green", rep.get("sy.baseline")
+        assert "3.104 von 4.539" in rep.get("sy.mapping").value and "Klimacache" == rep.get("sy.baseline").title
+        assert sum(1 for c in rep.checks if c.key == "sy.baseline") == 1
+        _edit(root, "synop_preliminary/index.json", coverage=dict(cov, no_history=900, with_history=2204))
+        assert level_of(root, "sy.baseline") == "red"                                  # Klimacache verloren
+        _edit(root, "synop_preliminary/index.json", coverage=dict(cov, mapped=300, no_history=0))
+        assert level_of(root, "sy.mapping") == "red"                                   # Zuordnung ausgefallen
         _edit(root, "era5_land_europe/running/index.json", data_through="2026-12-01")
         assert level_of(root, "era5.running") == "red"
         _edit(root, "europe_precip_snow/index.json", generated_at=(now - timedelta(hours=40)).isoformat())

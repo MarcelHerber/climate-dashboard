@@ -19,6 +19,7 @@ from synop_anomalies.baseline import day_of_year_366
 from synop_anomalies.dwd import list_files
 from synop_anomalies.tac import parse_bulletins
 from synop_anomalies.http import NotFound
+from synop_anomalies.stations import StationInfo
 
 REFERENCES = [(1951, 1980), (1961, 1990), (1971, 2000), (1981, 2010), (1991, 2020)]
 METHOD = 'Vorläufig: SYNOP-Meldungen nach angenäherter lokaler Sonnenzeit; gemeldete Tx/Tn und aus Terminwerten abgeleitete Extreme getrennt. Keine amtlichen Tageswerte, Rekorde oder Kenntage.'
@@ -40,6 +41,44 @@ def reference_stats(values, years, doys, day, value, first, last):
         z = (value-mean)/std
         result.update(z=round(z, 3), intensity=classify_intensity(z))
     return result
+
+
+def _valid_position(lat, lon):
+    return lat is not None and lon is not None and -90 <= lat <= 90 and -180 <= lon <= 180
+
+
+def temperature_years(index, gid, first=1991, last=2020):
+    """Jahre mit TMAX- bzw. TMIN-Inventar im Zeitraum (Summe beider Elemente, wie StationIndex)."""
+    total = 0
+    for element in ('TMAX', 'TMIN'):
+        a, b = index.inventory.get((gid, element), (0, -1))
+        total += max(0, min(b, last) - max(a, first) + 1)
+    return total
+
+
+def resolve_station(index, wmo):
+    """WMO-Station -> (StationInfo oder None, Status).
+
+    mapped: eindeutige GHCN-Zuordnung (alle Kandidaten höchstens 0,25° auseinander, wie bisher).
+    wmo_network_id: Kandidaten liegen weiter auseinander, aber GHCN führt genau eine Station, deren ID aus dieser
+        WMO-Kennung gebildet ist (Netzwerkcode M, letzte fünf Zeichen = WMO-Kennung), mit Temperaturinventar.
+    unmapped: keine GHCN-Station mit dieser WMO-Kennung. ambiguous: mehrdeutig und ohne eigene WMO-ID-Station.
+    """
+    info = index.get(wmo)
+    candidates = index.candidates.get(wmo, [])
+    if not info.ghcnd_id or not _valid_position(info.lat, info.lon):
+        return None, 'unmapped'
+    if not any(abs(s.lat-info.lat) > 0.25 or abs(s.lon-info.lon) > 0.25 for s in candidates):
+        return info, 'mapped'
+    own = [s for s in candidates if len(s.id) == 11 and s.id[2] == 'M' and s.id[-5:] == str(wmo)]
+    if len(own) == 1 and _valid_position(own[0].lat, own[0].lon) and temperature_years(index, own[0].id, 1951, 2020) > 0:
+        s = own[0]
+        return StationInfo(wmo, s.id, s.lat, s.lon, s.elevation, s.name), 'wmo_network_id'
+    return None, 'ambiguous'
+
+
+def history_marker(monitor, gid):
+    return monitor.config.data_dir / 'history-v1' / (gid+'.csv.missing')
 
 
 def station_history(monitor, gid, allow_download):
@@ -111,24 +150,44 @@ def export(monitor, out, budget, now=None):
     missing = 0
     attempts = 0
     deadline = time.monotonic()+360
+    # Zuordnung und Klimabasis getrennt zählen (bisher zusammen in missing_baseline_or_mapping, bezogen auf "stations")
+    coverage = {'observed': 0, 'mapped': 0, 'mapped_via_wmo_network_id': 0, 'unmapped': 0, 'ambiguous': 0,
+                'no_history': 0, 'with_history': 0, 'with_1991_2020': 0}
+    mapping = {'unmapped': [], 'ambiguous': [], 'no_history': []}
     for wmo, group in daily.groupby('station',sort=True):
-        info = monitor.stations.get(wmo)
-        if not info.ghcnd_id or info.lat is None or info.lon is None or not (-90 <= info.lat <= 90 and -180 <= info.lon <= 180):
+        coverage['observed'] += 1
+        info, status = resolve_station(monitor.stations, wmo)
+        if info is None:
             missing += 1
+            coverage[status] += 1
+            if status == 'unmapped':
+                mapping['unmapped'].append(str(wmo))
+            else:
+                mapping['ambiguous'].append({'wmo': str(wmo), 'candidates': [
+                    [c.id, round(c.lat, 3), round(c.lon, 3), temperature_years(monitor.stations, c.id, 1951, 2020)]
+                    for c in monitor.stations.candidates.get(wmo, [])[:8]]})
             continue
-        candidates = monitor.stations.candidates.get(wmo,[])
-        if any(abs(s.lat-info.lat)>0.25 or abs(s.lon-info.lon)>0.25 for s in candidates):
-            missing += 1
-            continue
+        coverage['mapped'] += 1
+        coverage['mapped_via_wmo_network_id'] += status == 'wmo_network_id'
         hist = None
+        allowed = attempts<budget and time.monotonic()<deadline
+        error = None
         try:
-            hist, used = station_history(monitor,info.ghcnd_id,attempts<budget and time.monotonic()<deadline)
+            hist, used = station_history(monitor,info.ghcnd_id,allowed)
             attempts += int(used)
         except Exception as exc:
             attempts += 1
+            error = type(exc).__name__
             logging.warning('History %s: %s',info.ghcnd_id,exc)
         if hist is None or hist.empty:
             missing += 1
+            coverage['no_history'] += 1
+            reason = (error or ('not_found' if history_marker(monitor, info.ghcnd_id).exists() else
+                                'deferred' if not allowed else 'empty'))
+            mapping['no_history'].append({'wmo': str(wmo), 'ghcnd_id': info.ghcnd_id, 'reason': reason})
+        else:
+            coverage['with_history'] += 1
+        base_1991 = False
         arrays = {}
         if hist is not None and not hist.empty:
             for element in ('TMAX','TMIN'):
@@ -147,7 +206,9 @@ def export(monitor, out, budget, now=None):
                     doy=int(day_of_year_366([d.date])[0])
                     for first,last in REFERENCES:
                         refs[f'{first}-{last}']=reference_stats(*arrays[param.upper()],doy,float(value),first,last)
+                    base_1991 |= refs['1991-2020']['mean'] is not None
                 rows.append(dict(wmo=wmo,ghcnd_id=info.ghcnd_id,name=info.name,lat=info.lat,lon=info.lon,date=d.date.isoformat(),element=param,value=round(float(value),1),source=source,n_obs=int(d.n_obs),references=refs))
+        coverage['with_1991_2020'] += base_1991
     if not rows:
         raise RuntimeError('No usable preliminary station values; preserve existing export')
     latest=max(r['date'] for r in rows)
@@ -156,7 +217,7 @@ def export(monitor, out, budget, now=None):
         raise RuntimeError('DWD ingest stale; preserve previous export')
     if (now.date()-date.fromisoformat(latest)).days>2:
         raise RuntimeError('Preliminary export stale; preserve previous data')
-    payload={'version':1,'provisional':True,'generated_at':now.isoformat(),'latest_date':latest,'last_file_utc':last_file.isoformat(),'stations':len({r['wmo'] for r in rows}),'missing_baseline_or_mapping':missing,'baseline_download_attempts':attempts,'method':METHOD,'references':[f'{a}-{b}' for a,b in REFERENCES],'attribution':attribution_block(),'records':rows}
+    payload={'version':1,'provisional':True,'generated_at':now.isoformat(),'latest_date':latest,'last_file_utc':last_file.isoformat(),'stations':len({r['wmo'] for r in rows}),'missing_baseline_or_mapping':missing,'baseline_download_attempts':attempts,'coverage':coverage,'mapping':mapping,'method':METHOD,'references':[f'{a}-{b}' for a,b in REFERENCES],'attribution':attribution_block(),'records':rows}
     out.parent.mkdir(parents=True,exist_ok=True)
     if out.exists():
         previous=json.loads(out.read_text())
@@ -166,6 +227,7 @@ def export(monitor, out, budget, now=None):
     tmp.write_text(json.dumps(payload,ensure_ascii=False,allow_nan=False,separators=(',',':')),encoding='utf-8')
     tmp.replace(out)
     print(f"Preliminary export: {payload['stations']} stations, {len(rows)} rows, {latest}, {missing} missing baseline/mapping; {attempts} downloads")
+    print("Coverage: " + ", ".join(f"{k}={v}" for k, v in coverage.items()))
 
 
 def main():
