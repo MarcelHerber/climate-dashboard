@@ -12,22 +12,18 @@ from types import SimpleNamespace
 
 from synop_anomalies import Config, Monitor
 from synop_anomalies.http import RequestsClient
-from update_synop_preliminary import station_history
+from update_synop_preliminary import resolve_station, station_history
 
 BOOT = Path(".cache/synop-bootstrap")
 LIVE = Path(".cache/synop-preliminary")
 
 def eligible_ids(index, wmos):
+    """Dieselbe Zuordnung wie der Export (resolve_station), damit genau dessen Stationen vorgeladen werden."""
     ids=set()
     for wmo in wmos:
-        info=index.get(wmo)
-        if not info.ghcnd_id or info.lat is None or info.lon is None:
-            continue
-        if not (-90<=info.lat<=90 and -180<=info.lon<=180):
-            continue
-        if any(abs(s.lat-info.lat)>.25 or abs(s.lon-info.lon)>.25 for s in index.candidates.get(wmo,[])):
-            continue
-        ids.add(info.ghcnd_id)
+        info,_=resolve_station(index,wmo)
+        if info is not None:
+            ids.add(info.ghcnd_id)
     return sorted(ids)
 
 def seed_history(source, target):
