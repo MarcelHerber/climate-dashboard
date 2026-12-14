@@ -4,11 +4,17 @@ on:
   schedule:
     - cron: "27 0,6,12,18 * * *"
   workflow_dispatch:
+  # Neue HYRAS-Beobachtung sofort übernehmen, nicht erst beim nächsten (oft verspäteten) Plantermin.
+  workflow_run:
+    workflows: ["HYRAS Flächenkarten aktualisieren"]
+    types: [completed]
+    branches: [main]
   push:
     branches: ["main"]
     paths:
       - "scripts/build_state_monthly_ensemble_outlook.py"
       - "tests/test_state_monthly_rollover.py"
+      - "tests/test_state_monthly_gap_guard.py"
       - ".github/workflows/update-state-monthly-ensemble.yml"
 
 permissions:
@@ -20,6 +26,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 120
 
@@ -28,7 +35,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           ref: main
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Python einrichten
         uses: actions/setup-python@v6
@@ -50,7 +57,7 @@ jobs:
           set -euo pipefail
           rm -rf /tmp/state-monthly-input /tmp/state-monthly-output
           mkdir -p /tmp/state-monthly-input /tmp/state-monthly-output
-          git fetch origin hyras-data --depth=1
+          git fetch origin +refs/heads/hyras-data:refs/remotes/origin/hyras-data --depth=1
 
           git show origin/hyras-data:tmean/regions/index.json > /tmp/state-monthly-input/index.json
           CURRENT_FILE=$(python - <<'PY'
@@ -71,6 +78,9 @@ jobs:
               echo 'Noch kein Temperatur-Member-Cache vorhanden.'
               rm -f /tmp/state-monthly-output/temperature_member_cache.json
             fi
+            # Der veröffentlichte Ausblick wird nie durch einen ohne Modelle ersetzt.
+            git show FETCH_HEAD:state_monthly_ensemble.json > /tmp/state-monthly-input/previous.json \
+              || rm -f /tmp/state-monthly-input/previous.json
           fi
 
           python - <<'PY'
@@ -85,6 +95,7 @@ jobs:
             --current /tmp/state-monthly-input/current.json \
             --climate /tmp/state-monthly-input/climate.json \
             --cache /tmp/state-monthly-output/temperature_member_cache.json \
+            --previous /tmp/state-monthly-input/previous.json \
             --output /tmp/state-monthly-output/state_monthly_ensemble.json
 
       - name: Ergebnis prüfen

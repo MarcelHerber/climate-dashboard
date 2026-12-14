@@ -21,6 +21,9 @@ SOURCES = (
     ('mosmix', 'mosmix-data/data/mosmix/manifest.json', 'update-mosmix.yml', 180),
     ('europe_tmax', 'europe-tmax-lab-data/data/europe-tmax-lab/current.json', 'update-europe-tmax-lab.yml', 180),
     ('monthly_precip', 'state-monthly-precip/state_monthly_precip.json', 'update-state-monthly-precip.yml', 180),
+    # DWD erneuert die HYRAS-Jahresdateien gegen 9–11 UTC; der 10:45-Plan startete im Dez. 2026 erst gegen 2 UTC.
+    ('hyras', 'hyras-data/tmean/regions/index.json', 'update-hyras.yml', 360),
+    ('monthly_temperature', 'state-monthly-ensemble/state_monthly_ensemble.json', 'update-state-monthly-ensemble.yml', 180),
     ('snow_eurasia', 'main/eurasia_snow/index.json', 'update-eurasia-snow.yml', 480),
     ('snow_europe', 'main/eurasia_snow/europe_index.json', 'update-europe-snow-area.yml', 480),
     ('snow_maps', 'main/eurasia_snow/maps/index.json', 'update-snow-maps.yml', 480),
@@ -127,6 +130,17 @@ def needs_recovery(kind, manifest, now):
             if not isinstance(mean, list) or len(mean) != len(dates) or not finite(mean[index]) or model.get('forecast_from') != dates[index]:
                 return True
         return False
+    if kind == 'hyras':
+        # The DWD file carries the previous day from about 11 UTC; older than the day before yesterday is stale.
+        through = day(manifest.get('data_through'))
+        return (manifest.get('parameter') == 'tmean' and now.hour >= 11
+                and through is not None and (now.date() - through).days > 2)
+    if kind == 'monthly_temperature':
+        # Planned every 6 h. Runs that cannot anchor to HYRAS stop early and publish nothing,
+        # so an old generated_at means: no successful update for a while.
+        return (manifest.get('schema_version') == 2
+                and manifest.get('product') == 'state_monthly_ensemble_temperature'
+                and stale(manifest.get('generated_at'), 8))
     if kind == 'europe_tmax':
         # This product deliberately uses only the 00 UTC cycle and five complete future days.
         # Do not start before the morning input files can be available.

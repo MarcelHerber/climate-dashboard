@@ -20,6 +20,9 @@ from shapely.geometry import Point, shape
 from shapely.ops import unary_union
 
 ENSEMBLE_API = "https://ensemble-api.open-meteo.com/v1/ensemble"
+# Open-Meteo hält Ensemble-Member nur für die letzten drei Tage vor (Dezember 2026). Liegt das Ende der
+# HYRAS-Beobachtung weiter zurück, lässt sich keine Modellreihe lückenlos daran anschließen.
+PAST_DAYS = 3
 STATES_URL = "https://raw.githubusercontent.com/isellsoap/deutschlandGeoJSON/main/2_bundeslaender/4_niedrig.geo.json"
 USER_AGENT = "climate-dashboard-state-monthly-ensemble/1.0 (+GitHub Actions)"
 
@@ -547,7 +550,7 @@ def request_model_chunk(model_key: str, refs: list[LocationRef], variable: str =
         time_resolution: variable,
         "models": cfg["api_model"],
         "forecast_days": str(min(cfg["forecast_days"], forecast_days) if forecast_days is not None else cfg["forecast_days"]),
-        "past_days": "3",
+        "past_days": str(PAST_DAYS),
         "timezone": "GMT" if time_resolution == "hourly" else "Europe/Berlin",
         "cell_selection": "land",
     }
@@ -957,6 +960,44 @@ def build_payload(
     }
 
 
+def first_ensemble_day(today: date) -> date:
+    """Erster Tag, für den die Ensemble-API noch Member liefert (Ortszeit Europe/Berlin)."""
+    return today - timedelta(days=PAST_DAYS)
+
+
+def temperature_anchor(observed_through: str, today: date) -> date:
+    """Letzter beobachteter Tag, an den die Modellreihe des laufenden Monats anschließen muss."""
+    (year, month), _ = outlook_months(today)
+    return max(date.fromisoformat(observed_through), date(year, month, 1) - timedelta(days=1))
+
+
+def observation_gap(anchor: date, today: date) -> list[str]:
+    """Tage zwischen Beobachtungsende und erstem Ensemble-Tag, die keine Quelle abdeckt."""
+    first = first_ensemble_day(today)
+    start = anchor + timedelta(days=1)
+    return dates_between(start, first - timedelta(days=1)) if start < first else []
+
+
+def gap_message(anchor: date, gap: list[str], today: date) -> str:
+    return (f"HYRAS-Beobachtung endet am {anchor.isoformat()}, Ensemble-Member gibt es erst ab "
+            f"{first_ensemble_day(today).isoformat()} (Open-Meteo hält nur {PAST_DAYS} Vortage vor); "
+            f"{len(gap)} Tag(e) ohne Quelle: {', '.join(gap)}")
+
+
+def forecast_regression(previous: Any, payload: dict[str, Any]) -> str | None:
+    """Grund, den neuen Ausblick nicht zu veröffentlichen: Er verlöre alle Modelle eines Monats, für den der
+    veröffentlichte Ausblick noch gültige Modelle hat. Ein vollständig beobachteter Monat braucht keine Modelle."""
+    if payload.get("models_order") or payload.get("observation_complete"):
+        return None
+    if not isinstance(previous, dict) or not previous.get("models_order"):
+        return None
+    if (previous.get("year"), previous.get("month")) != (payload.get("year"), payload.get("month")):
+        return None
+    return (f"Keine gültigen Ensemblemodelle; der veröffentlichte Ausblick {previous['year']}-{int(previous['month']):02d} "
+            f"(Beobachtung bis {previous.get('observation_data_through')}, Modelle: {', '.join(previous['models_order'])}) "
+            "bleibt bestehen.")
+
+
 def build_temperature_documents(current, climate, fresh, cached, today, support, now):
     """Use one collection of raw members for both calendar months."""
     (year, month), (ny, nm) = outlook_months(today)
@@ -1042,6 +1083,7 @@ def main() -> int:
     ap.add_argument("--climate", required=True)
     ap.add_argument("--output", default="state_monthly_ensemble.json")
     ap.add_argument("--cache", type=Path, help="Raw temperature member data from the previous run (updated in place)")
+    ap.add_argument("--previous", type=Path, help="Bisher veröffentlichter Ausblick; wird nie durch einen ohne Modelle ersetzt")
     ap.add_argument("--models", default=",".join(MODEL_CONFIG))
     ap.add_argument("--batch-size", type=int, default=24)
     args = ap.parse_args()
@@ -1051,13 +1093,35 @@ def main() -> int:
     year, month = today.year, today.month
     print(f"HYRAS Datenstand: {data_through}; Zielmonat {year}-{month:02d}", flush=True)
 
-    support = build_support_points(load_geometries())
-    print("Stützpunkte:", ", ".join(f"{k}={len(v)}" for k, v in support.items()), flush=True)
-
     requested = [m.strip() for m in args.models.split(",") if m.strip()]
     unknown = [m for m in requested if m not in MODEL_CONFIG]
     if unknown:
         raise SystemExit("Unbekannte Modelle: " + ", ".join(unknown))
+
+    cache = {}
+    if args.cache and args.cache.is_file():
+        try:
+            old = load_json(args.cache)
+            if old.get("schema_version") == 1 and isinstance(old.get("models"), dict):
+                if old.get("observation_data_through", "") > data_through:
+                    raise SystemExit("HYRAS-Datenstand zurückgefallen; bisherige Daten bleiben erhalten.")
+                cache = old["models"]
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            print(f"Temperatur-Cache nicht lesbar: {exc}", flush=True)
+
+    # Liegt die HYRAS-Beobachtung weiter zurück als die Ensemble-API Vortage liefert, scheitert jedes Modell am
+    # Anschluss. Dann ohne API-Abruf abbrechen, außer ein noch gültiger Lauf aus dem Cache überbrückt die Lücke.
+    anchor = temperature_anchor(data_through, today)
+    gap = observation_gap(anchor, today)
+    if gap:
+        bridge, _ = select_temperature_models({}, cache, anchor.isoformat(), datetime.now(timezone.utc))
+        if not bridge:
+            raise SystemExit("Monatsausblick Temperatur nicht aktualisiert: " + gap_message(anchor, gap, today)
+                             + ". Der bisherige Ausblick bleibt bestehen.")
+        print("Lücke wird aus dem Cache überbrückt: " + ", ".join(sorted(bridge)), flush=True)
+
+    support = build_support_points(load_geometries())
+    print("Stützpunkte:", ", ".join(f"{k}={len(v)}" for k, v in support.items()), flush=True)
 
     model_data: dict[str, dict[str, Any]] = {}
     model_errors: dict[str, str] = {}
@@ -1070,22 +1134,23 @@ def main() -> int:
             model_errors[model_key] = str(exc)
             print(f"FEHLER {model_key}: {exc}", flush=True)
 
-    cache = {}
-    if args.cache and args.cache.is_file():
-        try:
-            old = load_json(args.cache)
-            if old.get("schema_version") == 1 and isinstance(old.get("models"), dict):
-                if old.get("observation_data_through", "") > data_through:
-                    raise SystemExit("HYRAS-Datenstand zurückgefallen; bisherige Daten bleiben erhalten.")
-                cache = old["models"]
-        except (OSError, ValueError, TypeError, AttributeError) as exc:
-            print(f"Temperatur-Cache nicht lesbar: {exc}", flush=True)
     payload, selected = build_temperature_documents(current, climate, model_data, cache, today, support, datetime.now(timezone.utc))
     if not payload["models_order"] and not payload.get("next_month") and not payload["observation_data_through"]:
         raise SystemExit("Kein Ensemblemodell konnte geladen werden.")
     for model_key in model_data.keys() - set(payload["models_order"]):
-        model_errors.setdefault(model_key, "Keine gültigen Member für den ersten Prognosetag oder Laufalter außerhalb der Grenzen")
+        model_errors.setdefault(model_key, (f"Keine gültigen Member für den {(anchor + timedelta(days=1)).isoformat()}: "
+                                            + gap_message(anchor, gap, today)) if gap else
+                                "Keine gültigen Member für den ersten Prognosetag oder Laufalter außerhalb der Grenzen")
         print(f"WARNUNG {model_key}: {model_errors[model_key]}", flush=True)
+    previous = None
+    if args.previous and args.previous.is_file():
+        try:
+            previous = load_json(args.previous)
+        except (OSError, ValueError) as exc:
+            print(f"Bisheriger Ausblick nicht lesbar: {exc}", flush=True)
+    reason = forecast_regression(previous, payload)
+    if reason:
+        raise SystemExit("Monatsausblick Temperatur nicht veröffentlicht: " + reason)
     payload["model_errors"] = model_errors
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
