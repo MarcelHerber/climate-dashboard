@@ -26,6 +26,24 @@ class RecoveryTests(unittest.TestCase):
         self.assertTrue(needs_recovery('monthly_precip',old,self.now))
         self.assertFalse(needs_recovery('monthly_precip',dict(manifest, generated_at='2026-11-16T00:00:00Z'),self.now))
 
+    def test_hyras_restarts_after_dwd_update_time_only(self):
+        self.assertIn(('hyras', 'hyras-data/tmean/regions/index.json', 'update-hyras.yml', 360), SOURCES)
+        manifest = {'parameter': 'tmean', 'data_through': '2026-11-12'}
+        self.assertTrue(needs_recovery('hyras', manifest, self.now))                       # 3 Tage zurück, 17:30 UTC
+        self.assertFalse(needs_recovery('hyras', dict(manifest, data_through='2026-11-13'), self.now))
+        self.assertFalse(needs_recovery('hyras', manifest, self.now.replace(hour=9)))      # DWD noch nicht aktualisiert
+        self.assertFalse(needs_recovery('hyras', dict(manifest, parameter='precip'), self.now))
+        self.assertFalse(needs_recovery('hyras', dict(manifest, data_through='2026-11-16'), self.now))
+
+    def test_monthly_temperature_restarts_when_not_updated_for_eight_hours(self):
+        self.assertIn(('monthly_temperature', 'state-monthly-ensemble/state_monthly_ensemble.json',
+                       'update-state-monthly-ensemble.yml', 180), SOURCES)
+        manifest = {'schema_version': 2, 'product': 'state_monthly_ensemble_temperature',
+                    'generated_at': '2026-11-15T09:00:00Z', 'models_order': []}
+        self.assertTrue(needs_recovery('monthly_temperature', manifest, self.now))
+        self.assertFalse(needs_recovery('monthly_temperature', dict(manifest, generated_at='2026-11-15T12:00:00Z'), self.now))
+        self.assertFalse(needs_recovery('monthly_temperature', dict(manifest, product='other'), self.now))
+
     def test_fast_live_uses_measurement_not_build_time(self):
         manifest = {'station_count': 100, 'latest_measurement_utc': '2026-11-15T10:30:00Z',
                     'generated_at_utc': '2026-11-15T17:29:00Z'}

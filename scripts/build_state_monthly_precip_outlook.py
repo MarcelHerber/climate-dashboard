@@ -20,6 +20,7 @@ from build_state_monthly_ensemble_outlook import (
     MODEL_CONFIG, REGION_ORDER, build_support_points, collect_model,
     load_geometries, merge_running_outlook, running_sum, outlook_months,
     month_observations, empty_hydro_observations, month_forecast_days, merge_month_caches,
+    forecast_regression,
 )
 
 
@@ -267,9 +268,13 @@ def main() -> int:
             print(key, "nicht verfügbar:", exc, flush=True)
     old_cache = read_previous(args.cache)
     cached = old_cache.get("models", {}) if isinstance(old_cache, dict) and old_cache.get("schema_version") == 1 else {}
-    payload, next_cache = build_precip_documents(observed, forecasts, cached, read_previous(args.previous), errors, datetime.now(timezone.utc), today)
+    previous = read_previous(args.previous)
+    payload, next_cache = build_precip_documents(observed, forecasts, cached, previous, errors, datetime.now(timezone.utc), today)
     if not payload["models_order"] and not payload["observation_data_through"] and not payload.get("next_month"):
         raise RuntimeError("No precipitation observations or valid forecasts")
+    reason = forecast_regression(previous, payload)
+    if reason:
+        raise SystemExit("Monatsausblick Niederschlag nicht veröffentlicht: " + reason)
     if not payload["models_order"] and not payload["observation_complete"]:
         print("No usable ensemble precipitation models available; publishing valid observations only", flush=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)

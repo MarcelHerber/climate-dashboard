@@ -241,6 +241,17 @@ jobs:
                       if not maps['periods'].get(key,{}).get('anomaly'):
                           raise SystemExit(f'{parameter} Live-Anomalie fehlt: {key}')
 
+          # Nie auf einen älteren Stand zurückfallen (abgeschnittene oder ältere DWD-Datei):
+          # dann bleibt der bisher veröffentlichte hyras-data-Stand unverändert.
+          old_root=Path('/tmp/hyras-existing')
+          for label,rel,new in (('Niederschlag','hyras_index.json',precip),('Tmean','tmean/index.json',tmean),
+                                ('Tmax','tmax/regions/index.json',tmax),('Tmin','tmin/regions/index.json',tmin)):
+              old_path=old_root/rel
+              if old_path.is_file():
+                  old=json.loads(old_path.read_text()).get('data_through')
+                  if old and str(new['data_through'])<str(old):
+                      raise SystemExit(f'{label}: neuer Datenstand {new["data_through"]} älter als veröffentlicht ({old}); hyras-data bleibt unverändert.')
+
           print('HYRAS-Datenstände:')
           print('  Niederschlag:',precip['data_through'])
           print('  Tmean:',tmean['data_through'])

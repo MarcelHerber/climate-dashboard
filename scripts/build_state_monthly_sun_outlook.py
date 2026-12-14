@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 from build_state_monthly_ensemble_outlook import (
     MODEL_CONFIG, REGION_ORDER, build_support_points, collect_model,
     load_geometries, merge_running_outlook, running_sum, outlook_months,
-    month_observations, month_forecast_days,
+    month_observations, month_forecast_days, forecast_regression,
 )
 
 
@@ -139,6 +139,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--models", default=",".join(MODEL_CONFIG))
     parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--previous", type=Path, help="Bisher veröffentlichter Ausblick; wird nie durch einen ohne Modelle ersetzt")
     args = parser.parse_args()
     today = datetime.now(ZoneInfo("Europe/Berlin")).date()
     observed = json.loads(args.observed.read_text(encoding="utf-8"))
@@ -163,6 +164,15 @@ def main() -> None:
     payload = build_sun_documents(observed, forecasts, today)
     if not payload["models_order"] and not payload["observation_data_through"] and not payload.get("next_month"):
         raise RuntimeError("No sunshine observations or valid forecasts")
+    previous = None
+    if args.previous and args.previous.is_file():
+        try:
+            previous = json.loads(args.previous.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print("Bisheriger Ausblick nicht lesbar:", exc, flush=True)
+    reason = forecast_regression(previous, payload)
+    if reason:
+        raise SystemExit("Monatsausblick Sonnenschein nicht veröffentlicht: " + reason)
     payload["model_errors"] = errors
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

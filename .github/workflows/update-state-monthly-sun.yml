@@ -32,7 +32,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           ref: main
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Python einrichten
         uses: actions/setup-python@v6
@@ -60,7 +60,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/monthly-sun/observed /tmp/monthly-sun/forecast
           if git ls-remote --exit-code --heads origin state-monthly-sun-obs >/dev/null 2>&1; then
-            git fetch origin state-monthly-sun-obs --depth=1
+            git fetch origin +refs/heads/state-monthly-sun-obs:refs/remotes/origin/state-monthly-sun-obs --depth=1
             git show origin/state-monthly-sun-obs:observed_sun.json > /tmp/monthly-sun/previous.json
           fi
 
@@ -99,7 +99,7 @@ jobs:
         run: |
           set -euo pipefail
           if git ls-remote --exit-code --heads origin hyras-data >/dev/null 2>&1; then
-            git fetch origin hyras-data --depth=1
+            git fetch origin +refs/heads/hyras-data:refs/remotes/origin/hyras-data --depth=1
             git show origin/hyras-data:monthly_current_provisional.json > /tmp/monthly-sun/stations.json || true
           fi
           python scripts/check_duett_station_sun.py \
@@ -125,8 +125,14 @@ jobs:
 
       - name: Vier Sonnen-Ensembles berechnen
         run: |
+          # Der veröffentlichte Ausblick wird nie durch einen ohne Modelle ersetzt.
+          if git fetch origin state-monthly-sun --depth=1; then
+            git show FETCH_HEAD:state_monthly_sun.json > /tmp/monthly-sun/previous_forecast.json \
+              || rm -f /tmp/monthly-sun/previous_forecast.json
+          fi
           python scripts/build_state_monthly_sun_outlook.py \
             --observed /tmp/monthly-sun/observed/observed_sun.json \
+            --previous /tmp/monthly-sun/previous_forecast.json \
             --output /tmp/monthly-sun/forecast/state_monthly_sun.json \
             --batch-size 8
 
