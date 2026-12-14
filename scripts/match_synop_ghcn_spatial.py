@@ -119,12 +119,14 @@ def match(unmapped: Iterable[str], isd: Dict[str, Place], stations, inventory: d
             stats["ohne_isd_lage"] += 1
             continue
         found = []
+        nearby = 0
         for dy in (-1, 0, 1):
             for dx in (-1, 0, 1):
                 for s in grid.get((math.floor(place.lat * 2) + dy, math.floor(place.lon * 2) + dx), []):
                     d = km(place.lat, place.lon, s.lat, s.lon)
                     if d > RADIUS_KM:
                         continue
+                    nearby += 1
                     if s.wmo and s.wmo != wmo and s.id[-5:] != wmo:
                         stats["kandidat_andere_wmo"] += 1
                         continue
@@ -134,7 +136,8 @@ def match(unmapped: Iterable[str], isd: Dict[str, Place], stations, inventory: d
                     dh = abs(place.elev - s.elevation) if place.elev is not None and s.elevation is not None else None
                     found.append((s, d, dh, name_similarity(place.name, s.name), s.id[-5:] == wmo))
         if not found:
-            stats["ohne_kandidat"] += 1
+            # Ohne Kandidat im Umkreis = GHCN-Abdeckung; mit Kandidaten = nur Nachbarstationen oder schon genutzt
+            stats["ohne_kandidat" if not nearby else "nur_andere_wmo_oder_genutzt"] += 1
             continue
         strong = [f for f in found if f[1] <= SURE_KM and (f[2] is None or f[2] <= SURE_DH)
                   and (f[3] >= NAME_SIM or f[4] or (f[1] <= CLOSE_KM and f[2] is not None and f[2] <= CLOSE_DH))]
@@ -205,12 +208,14 @@ def summary(result: dict) -> str:
              f"Nicht zugeordnete Stationen im Export: {result['unmapped']}", "",
              "| Ergebnis | Stationen |", "|---|---|",
              f"| sicher, wird angewendet | {s['sicher']} |",
-             f"| davon mit Reihe für 1991–2020 (≥ 48 Elementjahre) | {sum(1 for r in result['sure'] if int(r['years_1991_2020']) >= 48)} |",
+             f"| davon laut GHCN-Inventar mit Reihe für 1991–2020 (≥ 48 Elementjahre; Lücken möglich) | {sum(1 for r in result['sure'] if int(r['years_1991_2020']) >= 48)} |",
              f"| zu prüfen (data/synop_ghcn_review.csv) | {s['pruefen']} |",
              f"| bereits in der Override-Datei (bleibt erhalten, davon manuell {result['manual']}) | {result['kept']} |",
              f"| ohne ISD-Lage | {s['ohne_isd_lage']} |",
              f"| ohne GHCN-Temperaturstation im Umkreis von {RADIUS_KM} km | {s['ohne_kandidat']} |",
-             f"| nur Nachbarstationen oder bereits genutzte Stationen | {s['kein_passender_kandidat']} |", ""]
+             f"| nur Stationen anderer WMO-Kennungen oder bereits genutzte | {s['nur_andere_wmo_oder_genutzt']} |",
+             f"| Kandidaten zu weit entfernt oder Höhe zu verschieden | {s['kein_passender_kandidat']} |", "",
+             "Die Spalte years_1991_2020 stammt aus dem GHCN-Inventar (erstes und letztes Jahr) und kann Lücken überdecken.", ""]
     return "\n".join(lines) + "\n"
 
 

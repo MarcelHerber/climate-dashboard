@@ -195,6 +195,7 @@ def test_spatial_match_rules(tmp_path):
     assert set(review) == {'04260', '11112'} and review['11112']['note'].startswith('Konflikt: XXE00000001')
     st = result['stats']
     assert (st['ohne_isd_lage'], st['kandidat_andere_wmo'], st['kandidat_schon_genutzt']) == (1, 1, 1)
+    assert (st['nur_andere_wmo_oder_genutzt'], st['ohne_kandidat']) == (2, 0), st     # Loei (fremde WMO), 22222 (genutzt)
     rows = m.read_rows(over)
     assert [r['wmo'] for r in rows] == ['04097', '04272', '11111', '16667'] and rows[0]['lat'] == '' and rows[0]['source'] == 'automatisch'
     assert float(review['04260']['delta_elev_m']) == 21 and m.name_similarity('MITILINI', 'MITILINI') == 1.0
@@ -218,3 +219,14 @@ def test_spatial_match_keeps_applied_and_manual_rows(tmp_path):
                     '04097': ('IC000004097', 'automatisch'), '04272': ('GLE00147301', 'automatisch')}, rows
     assert result['kept'] == 2 and result['manual'] == 1 and not m.read_rows(rev)
     assert '| sicher, wird angewendet | 2 |' in m.summary(result)
+
+
+def test_history_accepts_hyphenated_ghcn_ids(tmp_path):
+    from update_synop_preliminary import station_history
+    monitor = SimpleNamespace(config=SimpleNamespace(data_dir=tmp_path))
+    (tmp_path / 'history-v1').mkdir()
+    _history_csv(tmp_path / 'history-v1' / 'BR00E3-0520.csv.gz', 2019, 2020)      # Brasilien, live am 14.12.2026
+    hist, used = station_history(monitor, 'BR00E3-0520', False)
+    assert hist is not None and not hist.empty and used is False
+    for bad in ('../../etc/x', 'BR00E3/0520', '-R00E3-0520', 'br00e3-0520'):
+        assert station_history(monitor, bad, True) == (None, False)

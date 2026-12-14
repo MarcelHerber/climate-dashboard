@@ -1,0 +1,74 @@
+name: GSOD als Klimareferenz validieren
+
+# Vergleicht NOAA GSOD mit GHCN-Daily (ohne GHCN-Werte aus GSOD), getrennt für Tmax und Tmin und je Monat 1991–2020,
+# mit Regel A (alle Werte, wenn höchstens die Hälfte abgeleitet ist, sonst nur gemeldete). Dazu eine
+# Abdeckungsschätzung für Zielstationen ohne Klimabasis. Nur Bericht: nichts wird committet oder veröffentlicht.
+# Regeln: scripts/validate_gsod_baseline.py. GSOD würde ausschließlich als ergänzende, gekennzeichnete Klimareferenz
+# verwendet, nicht für Rekorde.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stations:
+        description: "Validierungsstationen (mit unabhängigen GHCN-Werten)"
+        default: "150"
+      target_sample:
+        description: "Zielstationen für die Abdeckungsschätzung"
+        default: "120"
+  pull_request:
+    paths:
+      - scripts/validate_gsod_baseline.py
+      - tests/test_gsod_validation.py
+      - .github/workflows/validate-gsod-baseline.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-gsod-baseline
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Tests
+        run: |
+          python -m pip install pytest
+          python -m pytest -q tests/test_gsod_validation.py
+
+      - name: NOAA-Dateien aus früheren Läufen
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/cache@v4
+        with:
+          path: .cache/gsod-validation
+          key: gsod-validation-v1-${{ github.run_id }}
+          restore-keys: gsod-validation-v1-
+
+      - name: Validierung
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          STATIONS: ${{ inputs.stations }}
+          TARGET_SAMPLE: ${{ inputs.target_sample }}
+        run: |
+          python scripts/validate_gsod_baseline.py \
+            --stations "${STATIONS:-150}" --target-sample "${TARGET_SAMPLE:-120}" \
+            --json-out gsod_validation.json --csv-out gsod_validation.csv \
+            --markdown-out "$GITHUB_STEP_SUMMARY" > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: gsod-validierung
+          path: |
+            gsod_validation.json
+            gsod_validation.csv
