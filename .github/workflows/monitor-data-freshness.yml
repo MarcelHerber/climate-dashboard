@@ -1,0 +1,123 @@
+name: Datenaktualität überwachen
+
+# Unabhängige Kontrolle der öffentlich ausgelieferten Daten, nicht der Verarbeitungsläufe: Europa-Anomalien und
+# Kenntage, Europa-Niederschlag/Schnee, SYNOP-Weltkarte und GBI so, wie GitHub Pages sie ausliefert, ERA5-Land wie
+# js/core.js über raw.githubusercontent.com. Fristen und Regeln stehen in scripts/monitor_public_freshness.py.
+#
+# Ergebnis: Tabelle in der Zusammenfassung jedes Laufs. Bei rotem Befund wird der Lauf rot und ein Sammel-Issue mit dem
+# Label "datenaktualitaet" geöffnet; ein neuer Kommentar folgt nur, wenn sich die Menge der roten Prüfungen ändert.
+# Sind alle roten Prüfungen behoben, schließt der nächste Lauf das Issue mit einem Hinweis. Wird es innerhalb von 24 h
+# erneut rot, öffnet er dasselbe Issue wieder (kein Issue-Flattern). Gelb erscheint nur als Warnung im Lauf.
+# Andere Website-Adresse (eigene Domain): Repository-Variable DASHBOARD_SITE_URL setzen.
+
+on:
+  schedule:
+    - cron: "47 */3 * * *"          # nach Europa-Lauf (:17 alle 6 h) und Pages-Bereitstellung (:13 stündlich)
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/monitor_public_freshness.py"
+      - ".github/workflows/monitor-data-freshness.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor-data-freshness
+  cancel-in-progress: false
+
+jobs:
+  self-test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Selbsttest der Überwachung
+        run: python3 scripts/monitor_public_freshness.py --self-test
+
+  monitor:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Verlauf der letzten Tage laden
+        run: |
+          git fetch --quiet --shallow-since="9 days ago" origin main \
+            || echo "::warning::Git-Verlauf nicht geladen; der 7-Tage-Vergleich des Stationsbestands entfällt."
+
+      - name: Selbsttest der Überwachung
+        run: python3 scripts/monitor_public_freshness.py --self-test
+
+      - name: Öffentlich ausgelieferte Dateien prüfen
+        id: check
+        env:
+          SITE_URL: ${{ vars.DASHBOARD_SITE_URL }}
+        run: |
+          set -euo pipefail
+          site="${SITE_URL:-https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/}"
+          raw="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/"
+          python3 scripts/monitor_public_freshness.py --site "$site" --raw "$raw" --repo . \
+            --json-out "$RUNNER_TEMP/freshness.json" --markdown-out "$RUNNER_TEMP/freshness.md" > /dev/null
+          cat "$RUNNER_TEMP/freshness.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "level=$(jq -r .level "$RUNNER_TEMP/freshness.json")" >> "$GITHUB_OUTPUT"
+          echo "fingerprint=$(jq -r .fingerprint "$RUNNER_TEMP/freshness.json")" >> "$GITHUB_OUTPUT"
+          jq -r '.checks[] | select(.level == "red" or .level == "yellow")
+                 | "::\(if .level == "red" then "error" else "warning" end) title=\(.area)::\(.title): \(.value)"' \
+            "$RUNNER_TEMP/freshness.json"
+
+      - name: Sammel-Issue öffnen, ergänzen oder schließen
+        if: steps.check.outputs.level != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LEVEL: ${{ steps.check.outputs.level }}
+          FINGERPRINT: ${{ steps.check.outputs.fingerprint }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          label="datenaktualitaet"
+          gh label create "$label" --color B60205 --description "Automatische Überwachung der ausgelieferten Daten" --force > /dev/null
+          open=$(gh issue list --label "$label" --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [[ "$LEVEL" == "red" ]]; then
+            body="$RUNNER_TEMP/issue.md"
+            { echo "<!-- freshness-fingerprint: $FINGERPRINT -->"; cat "$RUNNER_TEMP/freshness.md"; echo; echo "Lauf: $RUN_URL"; } > "$body"
+            if [[ -z "$open" ]]; then
+              # Innerhalb von 24 h nach dem Schließen dasselbe Issue wieder öffnen statt ein neues anzulegen
+              since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+              recent=$(gh issue list --label "$label" --state closed --limit 1 --json number,closedAt \
+                | jq -r --arg since "$since" '.[0] // empty | select(.closedAt >= $since) | .number')
+              if [[ -n "$recent" ]]; then
+                gh issue reopen "$recent"
+                gh issue comment "$recent" --body-file "$body"
+              else
+                gh issue create --title "Datenaktualität: kritischer Befund" --label "$label" --body-file "$body"
+              fi
+            else
+              last=$(gh issue view "$open" --json body,comments \
+                --jq '[.body] + [.comments[].body] | map(select(. != null and contains("freshness-fingerprint"))) | last // ""')
+              if [[ "$last" != *"freshness-fingerprint: $FINGERPRINT -->"* ]]; then
+                gh issue comment "$open" --body-file "$body"
+              else
+                echo "Befund unverändert; Issue #$open bleibt ohne neuen Kommentar offen."
+              fi
+            fi
+          elif [[ -n "$open" ]]; then
+            gh issue comment "$open" --body "Alle kritischen Prüfungen sind wieder in Ordnung (Gesamtstufe: $LEVEL). Lauf: $RUN_URL"
+            gh issue close "$open"
+          fi
+
+      - name: Kritischer Befund
+        if: steps.check.outputs.level == 'red'
+        env:
+          FINGERPRINT: ${{ steps.check.outputs.fingerprint }}
+        run: |
+          echo "::error::Kritischer Befund ($FINGERPRINT). Einzelheiten in der Zusammenfassung dieses Laufs."
+          exit 1
