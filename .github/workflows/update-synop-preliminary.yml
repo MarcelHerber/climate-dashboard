@@ -6,6 +6,8 @@ on:
       - 'scripts/update_synop_preliminary.py'
       - 'tests/test_synop_preliminary.py'
       - 'scripts/build_synop_history.py'
+      - 'scripts/match_synop_ghcn_spatial.py'
+      - 'data/synop_ghcn_overrides.csv'
       - 'synop_europe_overlay.js'
       - 'tests/test_synop_europe_overlay.cjs'
       - 'synop_stationsanomalien.*'
