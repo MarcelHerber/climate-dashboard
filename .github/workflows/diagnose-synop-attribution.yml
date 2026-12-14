@@ -1,0 +1,130 @@
+name: SYNOP-Tageszuordnung diagnostizieren
+# Nur lesende Diagnose: liest den SYNOP-Speicher aus dem Cache (ohne ihn zu speichern), vergleicht mit nationalen
+# GHCN-Daily-Werten und schreibt ausschließlich in den Datenzweig synop-attribution-data. Die Karte und die
+# produktive Berechnung bleiben unverändert.
+on:
+  workflow_run:
+    workflows: ["SYNOP preliminary station anomalies"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "41 10 * * *"
+    - cron: "41 16 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Auch ausführen, wenn heute schon ausgewertet wurde"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "scripts/diagnose_synop_attribution.py"
+      - "tests/test_synop_attribution.py"
+      - ".github/workflows/diagnose-synop-attribution.yml"
+permissions:
+  contents: read
+concurrency:
+  group: synop-attribution-diagnosis-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+env:
+  DATA_BRANCH: synop-attribution-data
+jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install './vendor/synop-anomalies[test]'
+      - run: python -m pytest -q tests/test_synop_attribution.py
+
+  diagnose:
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - name: Fällig? (einmal täglich ab 9 UTC)
+        id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+        run: |
+          last=$(gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$GITHUB_REPOSITORY/contents/state.json?ref=$DATA_BRANCH" 2>/dev/null \
+            | jq -r '.letzte_auswertung // ""' 2>/dev/null || true)
+          today=$(date -u +%F); hour=$(date -u +%-H)
+          due=false
+          if [ "$FORCE" = "true" ] || { [ "$last" != "$today" ] && [ "$hour" -ge 9 ]; }; then due=true; fi
+          echo "Letzte Auswertung: ${last:-keine}; fällig: $due"
+          echo "due=$due" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        if: steps.due.outputs.due == 'true'
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        if: steps.due.outputs.due == 'true'
+        with:
+          python-version: "3.13"
+      - if: steps.due.outputs.due == 'true'
+        run: python -m pip install './vendor/synop-anomalies'
+      - name: SYNOP-Speicher aus dem Cache lesen (nur wiederherstellen, nie speichern)
+        if: steps.due.outputs.due == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/synop-preliminary/synop.sqlite
+          key: synop-attribution-readonly-${{ github.run_id }}
+          restore-keys: synop-preliminary-db-v1-
+      - name: Datenzweig holen
+        if: steps.due.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REMOTE="https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          TARGET="$RUNNER_TEMP/synop-attribution"
+          if git ls-remote --exit-code origin "refs/heads/$DATA_BRANCH" >/dev/null 2>&1; then
+            git clone --quiet --depth 1 --single-branch --branch "$DATA_BRANCH" "$REMOTE" "$TARGET"
+          else
+            mkdir -p "$TARGET"
+            git -C "$TARGET" init -q -b "$DATA_BRANCH"
+            git -C "$TARGET" remote add origin "$REMOTE"
+          fi
+          echo "ARCHIVE=$TARGET" >> "$GITHUB_ENV"
+      - name: Rohmeldungen sichern
+        if: steps.due.outputs.due == 'true'
+        run: |
+          if [ -f .cache/synop-preliminary/synop.sqlite ]; then
+            python scripts/diagnose_synop_attribution.py schnappschuss --db .cache/synop-preliminary/synop.sqlite --archive "$ARCHIVE"
+          else
+            echo "::warning::Kein SYNOP-Speicher im Cache; heute keine neuen Rohmeldungen gesichert."
+          fi
+      - name: Mit nationalen GHCN-Werten vergleichen
+        if: steps.due.outputs.due == 'true'
+        run: |
+          python scripts/diagnose_synop_attribution.py auswertung --archive "$ARCHIVE" \
+            --synop synop_preliminary/index.json --markdown-out "$GITHUB_STEP_SUMMARY" > /dev/null
+      - name: Archiv im Datenzweig ablegen
+        if: steps.due.outputs.due == 'true'
+        run: |
+          set -euo pipefail
+          cd "$ARCHIVE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Archiv unverändert."
+            exit 0
+          fi
+          git commit -q -m "SYNOP-Tageszuordnung: Diagnose $(date -u +%F)"
+          for attempt in 1 2 3; do
+            git push -q origin "HEAD:refs/heads/$DATA_BRANCH" && exit 0
+            sleep $((attempt * 15))
+          done
+          exit 1
