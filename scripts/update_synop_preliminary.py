@@ -95,7 +95,8 @@ def history_marker(monitor, gid):
 
 
 def station_history(monitor, gid, allow_download):
-    if not re.fullmatch(r'[A-Z0-9]{11}', gid):
+    # GHCN-IDs: Ländercode und neun Zeichen; brasilianische nationale IDs enthalten Bindestriche (BR00E3-0520)
+    if not re.fullmatch(r'[A-Z]{2}[A-Z0-9-]{9}', gid):
         return None, False
     folder = monitor.config.data_dir / 'history-v1'
     folder.mkdir(parents=True, exist_ok=True)
