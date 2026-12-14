@@ -90,8 +90,9 @@ function score(e,values,base){
    return {dev,p:Math.round(Math.max(rule.floor,rule.max_points-penalty*Math.abs(dev)*factor)*1e9)/1e9};
   });
   const used=metrics.filter(x=>x.p!=null).length;
-  const calculated=used?Math.round(metrics.reduce((n,x)=>n+(x.p??0),0)*1e9)/1e9:null;
-  const daily=extra?calculated:checkpoint?(pub&&prior.size===0&&e.rows.some(t=>key(t.name)===k)?pub.points:pub&&used===e.columns.length?calculated:null):calculated;
+  const required=rule.required_tips??e.columns.length;
+  const calculated=(rule.required_tips!=null?used===required:used>0)?Math.round(metrics.reduce((n,x)=>n+(x.p??0),0)*1e9)/1e9:null;
+  const daily=extra?calculated:checkpoint?(pub&&prior.size===0&&e.rows.some(t=>key(t.name)===k)?pub.points:pub&&used===required?calculated:null):calculated;
   const total=extra?((prior.size===0||old!=null)?(daily!=null?Math.round(((old??0)+daily)*1e9)/1e9:old??null):null):checkpoint?pub?.points??null:old!=null?(daily==null?old:Math.round((old+daily)*1e9)/1e9):prior.size===0?daily:null;
   return {name:r.name,tips:r.tips,metrics,daily,total,rank:null,originalRank:pub?.rank??null,dailyRank:null,used,comparison:extra,comparisonProvisional:extra&&(!rule.confirmed||e.columns.some(c=>c.status!=='offiziell'))};
  });
@@ -220,18 +221,18 @@ function buildStatistics(events,local,d){
  const days=[];let totals=new Map();
  ordered.forEach((e,i)=>{
   const obs=observations(e,local),res=score(e,obs,totals);totals=res.totals;
-  const full=obs.every(Number.isFinite),maximum=e.columns.length*e.rule.max_points;
-  const scored=full?res.rows.filter(r=>r.metrics.length===e.columns.length&&r.metrics.every(m=>Number.isFinite(m.p))):[];
+  const required=e.rule.required_tips??e.columns.length,full=obs.every(Number.isFinite),maximum=required*e.rule.max_points;
+  const scored=full?res.rows.filter(r=>r.metrics.filter(m=>Number.isFinite(m.p)).length===required):[];
   // Derive daily points only from the documented tips, never from a cumulative checkpoint.
-  const dayRows=new Map(scored.map(r=>[key(r.name),{daily:r.metrics.reduce((a,m)=>a+m.p,0),hits:r.metrics.filter(m=>m.dev===0&&m.p===e.rule.max_points).length,metrics:r.metrics}]));
+  const dayRows=new Map(scored.map(r=>[key(r.name),{daily:r.metrics.reduce((a,m)=>a+(m.p??0),0),hits:r.metrics.filter(m=>m.dev===0&&m.p===e.rule.max_points).length,metrics:r.metrics}]));
   const values=[...dayRows.values()].map(x=>x.daily),best=values.length?Math.max(...values):null;
   const ranks=d.players.map(p=>p.history[i]?.total).filter(Number.isFinite),lead=ranks.length?Math.max(...ranks):null;
   days.push({...d.days[i],full,maximum,best,worst:values.length?Math.min(...values):null,mean:avg(values),median:medianValue(values),count:values.length});
   for(const p of players.values()){
    const h=p.history[i],x=dayRows.get(p.key);
-   if(x){p.hits+=x.hits;p.hitCount+=e.columns.length;if(x.daily===best)p.wins++}
+   if(x){p.hits+=x.hits;p.hitCount+=required;if(x.daily===best)p.wins++}
    if(h?.rank===1)p.leaders++;
-   if(full&&x)x.metrics.forEach((m,k)=>{const unit=e.columns[k].unit||'sonstige';const a=p.errors.get(unit)||[];a.push(Math.abs(m.dev));p.errors.set(unit,a)});
+   if(full&&x)x.metrics.forEach((m,k)=>{if(!Number.isFinite(m.p))return;const unit=e.columns[k].unit||'sonstige';const a=p.errors.get(unit)||[];a.push(Math.abs(m.dev));p.errors.set(unit,a)});
    p.days.push({daily:x?.daily??null,gap:lead!=null&&Number.isFinite(h?.total)?Math.max(0,lead-h.total):null,hits:full&&values.length&&p.hitCount?p.hits:null,lost:x?Math.max(0,maximum-x.daily):null,rank:h?.rank??null});
   }
  });

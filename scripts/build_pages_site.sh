@@ -287,7 +287,13 @@ for e in d["events"]:
             assert isinstance(c["rule"],dict) and set(c["rule"])=={"penalty_per_step"}, (e["id"], "invalid column rule")
             penalty=c["rule"]["penalty_per_step"]
             assert type(penalty) in (int,float) and 0 < penalty <= 100, (e["id"], "invalid penalty_per_step", penalty)
-    assert set(e["rule"])=={"max_points","penalty_per_step","precision","floor","confirmed"}
+    required_rule_keys={"max_points","penalty_per_step","precision","floor","confirmed"}
+    assert required_rule_keys <= set(e["rule"]) <= required_rule_keys | {"required_tips"}, (e["id"], "invalid rule fields")
+    if "required_tips" in e["rule"]:
+        n=e["rule"]["required_tips"]
+        assert type(n) is int and 1 <= n <= len(e["columns"]), (e["id"], "invalid required_tips")
+        for r in e["rows"]:
+            assert sum(v is not None for v in r["tips"]) in (0,n), (e["id"], "invalid number of selected tips", r["name"])
     for r in e["rows"]:
         assert set(r)=={"name","tips"} and len(r["tips"])==len(e["columns"])
         assert r["name"].strip().casefold()!="chatgpt (ki-tipp)"
