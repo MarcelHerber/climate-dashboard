@@ -119,6 +119,36 @@ def latest_ace_time(rows):
         except (KeyError,ValueError,TypeError): continue
     return latest
 
+def untyped_summary(rows, now=None):
+    """Synoptic IBTrACS fixes >= 34 kt with NATURE "NR" (storm type not yet reported) in the provisional seasons.
+
+    They are not counted (ACE counts only TS/SS, as in the 1991-2020 reference). The summary only tells the
+    page how much of the current season is still untyped: on 15 Dec 2026 IBTrACS listed 624 six-hourly WP fixes
+    >= 34 kt worth 404.9 ACE as NR, against 2.8 ACE typed as TS.
+    """
+    now = now or datetime.now(timezone.utc)
+    first_year = now.year - 1
+    out = {}
+    for r in rows:
+        if r.get("NATURE") != "NR" or r.get("BASIN") not in {"NA","EP","WP","NI","SI","SP"}:
+            continue
+        try:
+            t = datetime.strptime(r["ISO_TIME"], "%Y-%m-%d %H:%M:%S")
+            w = float(r["USA_WIND"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if t.year < first_year or t.hour not in (0,6,12,18) or t.minute or t.second or not (math.isfinite(w) and 34 <= w <= 250):
+            continue
+        for key in (r["BASIN"], "GLOBAL"):
+            entry = out.setdefault(str(t.year), {}).setdefault(key, {"observations": 0, "ace": 0.0, "last_time": None})
+            entry["observations"] += 1
+            entry["ace"] += w * w / 10000
+            entry["last_time"] = max(entry["last_time"] or "", t.isoformat())
+    for year in out.values():
+        for entry in year.values():
+            entry["ace"] = round(entry["ace"], 1)
+    return out
+
 def load_observations(base_url, recent_url):
     """Single method for charts and spatial fields. Retain the latest IBTrACS
     row for each valid identity/time; only append nonoverlapping operational data."""
@@ -139,9 +169,11 @@ def load_observations(base_url, recent_url):
             if url==base_url:raise
             print("Rolling IBTrACS source unavailable:",exc,flush=True)
     rows=list(records.values())
+    untyped=untyped_summary(rows)
     cutoff=latest_ace_time(rows)
     extension,sources=supplemental_rows(cutoff)
     rows.extend(extension)
     print("IBTrACS ACE cutoff:",cutoff,"ATCF additions:",len(extension),"latest:",latest_ace_time(rows),flush=True)
     return rows,{"ibtracs_last_observation":cutoff.isoformat() if cutoff else None,
+                 "untyped_observations":untyped,
                  "operational_observations":len(extension),"operational_sources":sources}
