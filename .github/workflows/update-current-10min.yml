@@ -2,7 +2,10 @@ name: DWD 10-Minuten-Aktuellbereich aktualisieren
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    # DWD erneuert die CDC-10-Minuten-now-Dateien um :20 und :50 UTC (Messungen bis 30 min davor).
+    # GitHub startet Plantermine unzuverlässig; der Watchdog (recover_live_data.py) startet nach jeder
+    # verpassten Lieferung nach.
+    - cron: "24,54 * * * *"
   push:
     branches: [main]
     paths:

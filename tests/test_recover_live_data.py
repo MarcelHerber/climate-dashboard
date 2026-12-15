@@ -2,11 +2,11 @@ import sys
 import unittest
 import subprocess
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from recover_live_data import needs_recovery, can_dispatch, SOURCES
+from recover_live_data import expected_10min_measurement, needs_recovery, can_dispatch, SOURCES
 
 
 class RecoveryTests(unittest.TestCase):
@@ -44,12 +44,22 @@ class RecoveryTests(unittest.TestCase):
         self.assertFalse(needs_recovery('monthly_temperature', dict(manifest, generated_at='2026-11-15T12:00:00Z'), self.now))
         self.assertFalse(needs_recovery('monthly_temperature', dict(manifest, product='other'), self.now))
 
-    def test_current_10min_restarts_when_measurements_are_old(self):
+    def test_expected_10min_measurement_follows_dwd_cadence(self):
+        def at(hh, mm):
+            return datetime(2026, 12, 15, hh, mm, tzinfo=timezone.utc)
+        # Beobachtet am 15.12.2026: Lieferung 05:50 bis Messung 05:20, Lieferung 06:20 bis Messung 05:50.
+        self.assertEqual(expected_10min_measurement(at(6, 7)), at(5, 20))
+        self.assertEqual(expected_10min_measurement(at(6, 23)), at(5, 20))   # 4 min Karenz nach 06:20
+        self.assertEqual(expected_10min_measurement(at(6, 24)), at(5, 50))
+        self.assertEqual(expected_10min_measurement(at(6, 54)), at(6, 20))
+        self.assertEqual(expected_10min_measurement(at(0, 10)), at(23, 20) - timedelta(days=1))
+
+    def test_current_10min_restarts_once_a_newer_dwd_delivery_exists(self):
         self.assertIn(('current_10min', 'live-data/current_index.json', 'update-current-10min.yml', 25), SOURCES)
-        doc = {'schema_version': 5, 'station_count': 461, 'generated_at_utc': '2026-11-15T17:25:00Z',
-               'latest_measurement_utc': '2026-11-15T16:40Z'}                    # 50 min alt
-        self.assertTrue(needs_recovery('current_10min', doc, self.now))
-        self.assertFalse(needs_recovery('current_10min', dict(doc, latest_measurement_utc='2026-11-15T17:00Z'), self.now))
+        doc = {'schema_version': 5, 'station_count': 461, 'latest_measurement_utc': '2026-11-15T16:20Z'}
+        self.assertFalse(needs_recovery('current_10min', doc, self.now.replace(minute=20)))  # 17:20: Lieferung 16:50 = 16:20
+        self.assertTrue(needs_recovery('current_10min', doc, self.now))                     # 17:30: 17:20 liefert 16:50
+        self.assertFalse(needs_recovery('current_10min', dict(doc, latest_measurement_utc='2026-11-15T16:50Z'), self.now))
         self.assertFalse(needs_recovery('current_10min', dict(doc, station_count=0), self.now))
         self.assertFalse(needs_recovery('current_10min', dict(doc, schema_version=4), self.now))
 
