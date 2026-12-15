@@ -57,7 +57,7 @@ class CompressSiteJson(unittest.TestCase):
 
     def test_monitored_and_external_files_are_not_in_rules(self):
         # Files read directly from the live site by workflows / the alpenwetter worker
-        for path in ("data.json", "data/satellite_wms_times.json", "data/nao_ao_forecast/latest.json",
+        for path in ("data.json", "synop_preliminary/index.json", "data/satellite_wms_times.json", "data/nao_ao_forecast/latest.json",
                      "data/nao_ao_forecast/ecmwf_indices.json"):
             self.assertFalse(any(path.startswith(d + "/") for d in csj.GZIP_DIRS), path)
 

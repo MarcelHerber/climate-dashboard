@@ -34,7 +34,7 @@ GZIP_DIRS = [
     "ace",
     "era5_europe",
     "europe_stations",
-    "synop_preliminary",
+    # synop_preliminary/index.json wird direkt von monitor_public_freshness.py gelesen.
 ]
 # Einzelne große Archive (Glob relativ zu _site) ab MIN_FILE_BYTES.
 GZIP_FILE_GLOBS = ["data/dwd_*.json"]
