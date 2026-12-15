@@ -7,6 +7,8 @@ mkdir -p _site/data
 
 required_root_files=(
   index.html
+  favicon.png
+  social-preview.png
   js/loader.js
   js/core.js
   js/uebersicht.js
@@ -2189,6 +2191,8 @@ cp -a vendor _site/vendor
 # Große JSON-Archive vorkomprimieren (GitHub Pages erlaubt höchstens 1 GB). Läuft bewusst
 # NACH allen Datenprüfungen und VOR der Versionierung, damit json_gzip_loader.js einen
 # Cache-Hash erhält. Dateien im Hauptverzeichnis (z. B. data.json) bleiben unverändert.
+# Startseite mit echtem Datenstand vorbefüllen, Vorschau-Tags (Open Graph) und sitemap.xml.
+python tools/prepare_site_meta.py --root _site
 python tools/compress_site_json.py --root _site
 mapfile -t asset_html < <(find _site -maxdepth 1 -type f -name '*.html' -printf '%f\n' | sort)
 if (( ${#asset_html[@]} == 0 )); then
