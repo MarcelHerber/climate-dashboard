@@ -140,6 +140,16 @@ class RecoveryTests(unittest.TestCase):
         manifest['latest']['a']['temp']['date']='2026-11-15'
         self.assertFalse(needs_recovery('dmi_greenland', manifest, self.now))
 
+    def test_ecmwf_nao_ao_restarts_when_run_is_outdated(self):
+        self.assertIn(('ecmwf_nao_ao', 'main/data/nao_ao_forecast/ecmwf_indices.json',
+                       'update-ecmwf-nao-ao-indices.yml', 360), SOURCES)
+        doc = {'schema': 1, 'run_utc': '2026-11-14T00:00:00Z'}            # gestern, 17:30 UTC
+        self.assertTrue(needs_recovery('ecmwf_nao_ao', doc, self.now))
+        self.assertFalse(needs_recovery('ecmwf_nao_ao', doc, self.now.replace(hour=8)))
+        self.assertTrue(needs_recovery('ecmwf_nao_ao', dict(doc, run_utc='2026-11-13T00:00:00Z'), self.now.replace(hour=8)))
+        self.assertFalse(needs_recovery('ecmwf_nao_ao', dict(doc, run_utc='2026-11-15T00:00:00Z'), self.now))
+        self.assertFalse(needs_recovery('ecmwf_nao_ao', dict(doc, schema=2), self.now))
+
     def test_wind_reference_continues_only_verified_incomplete_reference(self):
         ref = {'years_complete_four_temperatures': 30, 'complete_temperature_calendar_days': 366,'years_complete_four_winds':17,'complete_wind_calendar_days':0}
         self.assertTrue(needs_recovery('wind_reference', {'schema_version':1,'reference_1991_2020':ref}, self.now))

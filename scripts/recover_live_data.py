@@ -29,6 +29,8 @@ SOURCES = (
     ('snow_maps', 'main/eurasia_snow/maps/index.json', 'update-snow-maps.yml', 480),
     ('dmi_greenland', 'main/data/dmi_greenland_stations.json', 'update-dmi-greenland-stations.yml', 720),
     ('wind_reference', 'main/era5_stratosphere/backfill_status.json', 'update-era5-stratosphere.yml', 360),
+    # ECMWF stellt den ENS-00-UTC-Lauf gegen 07:40 UTC bereit und hält drei Tage vor.
+    ('ecmwf_nao_ao', 'main/data/nao_ao_forecast/ecmwf_indices.json', 'update-ecmwf-nao-ao-indices.yml', 360),
 )
 
 
@@ -181,6 +183,13 @@ def needs_recovery(kind, manifest, now):
         dates = [v.get('date') for sid, values in latest.items() if sid in active and isinstance(values, dict)
                  for v in values.values() if isinstance(v, dict) and finite(v.get('value'))]
         return stale_day(dates, 3)
+    if kind == 'ecmwf_nao_ao':
+        # Yesterday's run is always published; from 10 UTC today's run is expected as well.
+        run = day(str(manifest.get('run_utc', ''))[:10])
+        if manifest.get('schema') != 1 or run is None:
+            return False
+        age = (now.date() - run).days
+        return age >= 2 or (age >= 1 and now.hour >= 10)
     if kind == 'wind_reference':
         ref = manifest.get('reference_1991_2020')
         if manifest.get('schema_version') != 1 or not isinstance(ref, dict):

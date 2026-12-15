@@ -163,13 +163,44 @@ def summarize(per_lead:list[dict[int,float]],run:date)->dict:
     }
 
 
-def build(output:Path=OUTPUT, reference_file:Path=REFERENCE, run:date|None=None):
+def latest_complete_run(client)->date:
+    """Newest 00 UTC ENS run whose last step (+360 h) is already published.
+
+    The scheduled workflow regularly starts 8-17 h late; a start after midnight UTC used to request the
+    not yet existing run of the new day (HTTP 404), a start before ~08 UTC an incomplete one.
+    Client.latest() checks today and yesterday with HTTP HEAD on the +360 h file.
+    """
+    try:
+        found=client.latest(stream="enfo",type="pf",step=LEADS[-1],param="gh",time=0)
+    except ValueError as exc:
+        raise RuntimeError("Kein vollständiger ECMWF-ENS-00-UTC-Lauf von heute oder gestern veröffentlicht") from exc
+    return found.date()
+
+
+def published_run(path:Path)->date|None:
+    try:
+        return date.fromisoformat(json.loads(path.read_text(encoding="utf-8"))["run_utc"][:10])
+    except (OSError,ValueError,KeyError,TypeError):
+        return None
+
+
+def build(output:Path=OUTPUT, reference_file:Path=REFERENCE, run:date|None=None, client=None):
     doc=json.loads(reference_file.read_text(encoding="utf-8"))
     if doc.get("schema")!=1 or doc.get("ready") is not True:
         raise RuntimeError("No verified EOF reference basis")
     ref=precompute(doc)
-    client=Client(source="ecmwf",model="ifs",resol="0p25",maximum_retries=2,retry_after=4)
-    when=run or datetime.now(timezone.utc).date()
+    client=client or Client(source="ecmwf",model="ifs",resol="0p25",maximum_retries=2,retry_after=4)
+    if run is None:
+        when=latest_complete_run(client)
+        previous=published_run(output)
+        if previous is not None and when<=previous:
+            # Never replace a newer published run, and do not recompute the same one.
+            print(f"ECMWF-ENS-Lauf {when.isoformat()} 00 UTC ist der neueste vollständige; "
+                  f"veröffentlicht ist {previous.isoformat()} – keine Änderung.",flush=True)
+            return None
+        print("Neuester vollständiger ECMWF-ENS-Lauf:",when.isoformat(),"00 UTC",flush=True)
+    else:
+        when=run
     if when<datetime.now(timezone.utc).date()-timedelta(days=3):
         raise RuntimeError("ECMWF run is out of the published rolling archive")
     forecasts={"nao":[],"ao":[]}

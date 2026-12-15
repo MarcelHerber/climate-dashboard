@@ -1,14 +1,35 @@
 """Pure arithmetic and missing-data safeguards for independent IFS ENS EOF indices."""
 from __future__ import annotations
 
+import json
+import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import numpy as np
 
 from scripts.update_ecmwf_nao_ao_indices import (
-    baseline_for_date,percentile,precompute,project,summarize,
+    REFERENCE,baseline_for_date,build,latest_complete_run,percentile,precompute,project,summarize,
 )
+
+
+class Requested(Exception):
+    """Raised by the fake client instead of downloading; carries the requested run date."""
+
+
+class FakeClient:
+    def __init__(self,latest):
+        self._latest=latest
+        self.latest_calls=[]
+
+    def latest(self,**kwargs):
+        self.latest_calls.append(kwargs)
+        if isinstance(self._latest,Exception):raise self._latest
+        return self._latest
+
+    def retrieve(self,**kwargs):
+        raise Requested(kwargs["date"])
 
 
 class EOFIndexTest(unittest.TestCase):
@@ -49,6 +70,50 @@ class EOFIndexTest(unittest.TestCase):
         del raw[0][13]
         with self.assertRaises(RuntimeError):
             summarize(raw,date(2026,11,12))
+
+
+class RunSelectionTest(unittest.TestCase):
+    """December 2026: the 09:17 UTC schedule started at 00:02-02:35 UTC and asked for the new day's run (404)."""
+
+    def setUp(self):
+        self.today=datetime.now(timezone.utc).date()
+        self.output=Path(tempfile.mkdtemp())/"ecmwf_indices.json"
+
+    def publish(self,day):
+        self.output.write_text(json.dumps({"run_utc":day.isoformat()+"T00:00:00Z"}),encoding="utf-8")
+
+    def test_asks_only_for_complete_00utc_runs(self):
+        client=FakeClient(datetime(2026,12,14))
+        self.assertEqual(latest_complete_run(client),date(2026,12,14))
+        self.assertEqual(client.latest_calls[0]["time"],0)
+        self.assertEqual(client.latest_calls[0]["step"],360)
+        self.assertEqual((client.latest_calls[0]["stream"],client.latest_calls[0]["type"]),("enfo","pf"))
+        with self.assertRaises(RuntimeError):
+            latest_complete_run(FakeClient(ValueError("Cannot establish latest date")))
+
+    @unittest.skipUnless(REFERENCE.is_file(),"EOF reference missing")
+    def test_after_midnight_takes_yesterdays_complete_run(self):
+        yesterday=self.today-timedelta(days=1)
+        self.publish(self.today-timedelta(days=6))
+        with self.assertRaises(Requested) as requested:
+            build(output=self.output,client=FakeClient(datetime.combine(yesterday,datetime.min.time())))
+        self.assertEqual(str(requested.exception),yesterday.strftime("%Y%m%d"))
+
+    @unittest.skipUnless(REFERENCE.is_file(),"EOF reference missing")
+    def test_same_or_older_run_is_neither_recomputed_nor_published(self):
+        yesterday=self.today-timedelta(days=1)
+        for published in (yesterday,self.today):
+            self.publish(published)
+            before=self.output.read_text(encoding="utf-8")
+            self.assertIsNone(build(output=self.output,client=FakeClient(datetime.combine(yesterday,datetime.min.time()))))
+            self.assertEqual(self.output.read_text(encoding="utf-8"),before)
+
+    @unittest.skipUnless(REFERENCE.is_file(),"EOF reference missing")
+    def test_explicit_run_date_still_wins(self):
+        day=self.today-timedelta(days=2)
+        with self.assertRaises(Requested) as requested:
+            build(output=self.output,run=day,client=FakeClient(AssertionError("no probe for explicit runs")))
+        self.assertEqual(str(requested.exception),day.strftime("%Y%m%d"))
 
 
 if __name__=="__main__":

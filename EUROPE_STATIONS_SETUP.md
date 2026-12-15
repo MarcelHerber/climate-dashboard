@@ -129,6 +129,11 @@ Erst wenn die gewünschten Länderbaselines vorliegen, **Update Europe station r
 
 ## Zwischenveröffentlichung Deutschland + Frankreich
 
+> **Stillgelegt (Dezember 2026).** Der Workflow `.github/workflows/publish-de-fr-stations.yml` wurde entfernt.
+> Er leerte `europe_stations/` komplett (auch die DWD-Tageskarte) und veröffentlichte nur einen Teil der
+> Länder. Veröffentlicht wird ausschließlich über **Update Europe station records**. Der folgende Abschnitt
+> beschreibt den früheren Ablauf.
+
 Workflow: **Publish Germany + France station records** (`.github/workflows/publish-de-fr-stations.yml`).
 
 Dieser Workflow baut **keine historischen Baselines neu auf**. Er stellt den vorhandenen DWD-Historical-Cache und den letzten erfolgreich gespeicherten Météo-France-Einzelcache wieder her, setzt daraus `europe_stations/` zusammen und committet die Frontend-Daten. Ein unvollständiger Frankreich-Zwischenstand blockiert die Veröffentlichung nicht; die Abdeckung wird in `europe_stations/index.json` unter `coverage` dokumentiert.
@@ -167,7 +172,7 @@ GitHub Actions:
 3. Falls einzelne Blöcke fehlschlagen, wird der Cache **vor** der abschließenden
    Vollständigkeitsprüfung gespeichert. Ein weiterer Lauf mit `force=false`
    setzt nur die fehlenden Blöcke fort.
-4. Nach grünem Österreich-Cache `Publish Europe station records` starten. Der
+4. Nach grünem Österreich-Cache `Update Europe station records` starten. Der
    Publish ersetzt dann ausschließlich die österreichischen GHCN-Stationen durch
    GeoSphere Austria. Alle anderen Länder bleiben erhalten.
 
