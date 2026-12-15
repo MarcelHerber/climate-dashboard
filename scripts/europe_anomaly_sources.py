@@ -1364,11 +1364,12 @@ def run_slovenia(ctx: Ctx, res: SourceResult) -> SourceResult:
         if not metadata:
             try:
                 metadata.update(allsrc._load_slovenia_map_metadata())
-            except json.JSONDecodeError as exc:
-                # The official GIS endpoint can return an HTML error with HTTP 200.
-                # Reuse only the already verified, same-source station coordinates
-                # from the committed Europe records export, never temperature data.
-                ctx.log(f"ARSO GIS lieferte ungültiges JSON ({exc}); prüfe vorhandene ARSO-Koordinaten.")
+            except (json.JSONDecodeError, allsrc.SloveniaMetadataUnavailable) as exc:
+                # The official GIS endpoint can return an HTML error with HTTP 200 or HTTP 503
+                # (maintenance page since December 2026). Reuse only the already verified,
+                # same-source station coordinates from the committed Europe records export,
+                # never temperature data.
+                ctx.log(f"ARSO-Metadaten nicht abrufbar ({exc}); prüfe vorhandene ARSO-Koordinaten.")
                 path = Path(__file__).resolve().parent.parent / "europe_stations" / "index.json"
                 payload = json.loads(path.read_text(encoding="utf-8"))
                 expected = set(str(x) for x in inv) - allsrc.SLOVENIA_IGNORED_IDS

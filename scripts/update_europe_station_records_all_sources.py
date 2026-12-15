@@ -971,13 +971,68 @@ def _slovenia_filter_records(records: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+SLOVENIA_METADATA_LAST_GOOD = "arso_slovenia_map_metadata_last_good_v1.json"
+
+# Unterverzeichnisse der Ausgabe, die andere Workflows pflegen und die dieser Lauf nie löschen darf.
+PRESERVED_OUTPUT_ENTRIES = ("dwd_daily_map",)  # .github/workflows/update-dwd-daily-map.yml
+
+
+class SloveniaMetadataUnavailable(RuntimeError):
+    """ARSO-Inventar, Agromet-Metadaten oder GIS-Layer nicht abrufbar."""
+
+
+def _check_slovenia_fallback(metadata: Any) -> dict[str, dict[str, Any]]:
+    """Ein früherer Koordinatenstand ist nur mit exakt den 73 freigegebenen IDs und plausiblen Koordinaten nutzbar."""
+    if not isinstance(metadata, dict):
+        raise RuntimeError("kein Dictionary")
+    metadata = {str(k): v for k, v in metadata.items()}
+    if len(metadata) != SLOVENIA_EXPECTED_MAP_READY:
+        raise RuntimeError(f"{len(metadata)} statt {SLOVENIA_EXPECTED_MAP_READY} Stationen")
+    if SLOVENIA_IGNORED_IDS & set(metadata):
+        raise RuntimeError("enthält die ausgeschlossene ID 346")
+    for raw_id, meta in metadata.items():
+        if not isinstance(meta, dict) or not slovenia_meta.valid_coord(
+            _finite_float(meta.get("lat")), _finite_float(meta.get("lon"))
+        ):
+            raise RuntimeError(f"ID {raw_id} ohne gültige Koordinate")
+    return metadata
+
+
+def _slovenia_metadata_from_last_good(path: Path) -> dict[str, dict[str, Any]]:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if payload.get("schema_version") != 1:
+        raise RuntimeError("unbekannte Schema-Version")
+    return _check_slovenia_fallback(payload.get("metadata"))
+
+
+def _slovenia_metadata_from_published(index_path: Path) -> dict[str, dict[str, Any]]:
+    """Koordinaten der zuletzt veröffentlichten, damals vollständig geprüften ARSO-Stationen."""
+    payload = json.loads(index_path.read_text(encoding="utf-8"))
+    metadata = {
+        str(row.get("source_id")): {
+            "lat": row.get("lat"),
+            "lon": row.get("lon"),
+            "elevation_m": row.get("elevation"),
+            "name": row.get("name"),
+            "match_method": "published_index_fallback",
+        }
+        for row in payload.get("stations", [])
+        if isinstance(row, dict) and row.get("source") == slovenia_hist.SOURCE
+    }
+    return _check_slovenia_fallback(metadata)
+
+
 def _load_slovenia_map_metadata() -> dict[str, dict[str, Any]]:
     # Resolve exactly the 73 accepted ARSO coordinates.
     # NOAA/GHCN is deliberately not called here: ID 346 is now an intentional
     # exclusion rather than a matching problem to solve.
-    inventory, _ = slovenia_hist.load_inventory()
-    current_meta, historical_meta = slovenia_meta.load_agromet_metadata()
-    gis_rows = slovenia_meta.load_gis_rows()
+    try:
+        inventory, _ = slovenia_hist.load_inventory()
+        current_meta, historical_meta = slovenia_meta.load_agromet_metadata()
+        gis_rows = slovenia_meta.load_gis_rows()
+    except (OSError, ValueError, RuntimeError, AssertionError) as exc:
+        # Dienst nicht erreichbar oder liefert keine auswertbare Antwort (Dezember 2026: GIS-Portal in Wartung).
+        raise SloveniaMetadataUnavailable(f"{type(exc).__name__}: {exc}") from exc
 
     result = slovenia_meta.build_metadata(
         inventory,
@@ -1013,6 +1068,67 @@ def _load_slovenia_map_metadata() -> dict[str, dict[str, Any]]:
         raise RuntimeError("ARSO 346 darf nicht veröffentlicht werden.")
 
     return metadata
+
+
+def _slovenia_map_metadata_with_fallback(
+    cache_dir: Path | None = None,
+    published_index: Path | None = None,
+) -> tuple[dict[str, dict[str, Any]], str]:
+    """Koordinaten der 73 ARSO-Stationen und ihre Herkunft.
+
+    Sind die ARSO-Dienste nicht erreichbar, werden die zuletzt geprüften Koordinaten verwendet (letzter
+    erfolgreicher Abruf im Cache, sonst die veröffentlichte Ausgabe). Ändert ARSO dagegen Inventar oder
+    Zuordnung, bricht der Lauf wie bisher ab: Das muss geprüft werden.
+    """
+    last_good = cache_dir / SLOVENIA_METADATA_LAST_GOOD if cache_dir else None
+    try:
+        metadata = _load_slovenia_map_metadata()
+    except SloveniaMetadataUnavailable as exc:
+        log(f"WARNUNG ARSO-Metadaten nicht abrufbar ({exc}).")
+        for label, path, loader in (
+            ("dem letzten erfolgreichen Abruf", last_good, _slovenia_metadata_from_last_good),
+            ("der zuletzt veröffentlichten Ausgabe", published_index, _slovenia_metadata_from_published),
+        ):
+            if path is None or not path.is_file():
+                continue
+            try:
+                fallback = loader(path)
+            except (OSError, ValueError, RuntimeError) as fallback_exc:
+                log(f"ARSO-Koordinaten aus {label} unbrauchbar: {fallback_exc}")
+                continue
+            log(f"ARSO-Koordinaten aus {label} übernommen ({len(fallback)} Stationen): {path}")
+            return fallback, f"früherer geprüfter Stand aus {label}; ARSO-Dienst nicht erreichbar"
+        raise RuntimeError(
+            f"ARSO-Metadaten nicht abrufbar und kein geprüfter Vorstand vorhanden: {exc}"
+        ) from exc
+
+    if last_good is not None:
+        slovenia_meta.atomic_json(last_good, {
+            "schema_version": 1,
+            "saved_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            "metadata": metadata,
+        })
+    return metadata, "ARSO GIS/Agromet (aktueller Abruf)"
+
+
+def _replace_output(output_dir: Path, staging: Path) -> None:
+    """Fertig geprüfte Ausgabe übernehmen; Verzeichnisse anderer Workflows bleiben unangetastet."""
+    import shutil
+
+    for name in PRESERVED_OUTPUT_ENTRIES:
+        if (staging / name).exists():
+            raise RuntimeError(f"Ausgabe enthält fremdes Verzeichnis {name}.")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for child in output_dir.iterdir():
+        if child.name in PRESERVED_OUTPUT_ENTRIES:
+            continue
+        if child.is_dir() and not child.is_symlink():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+    for child in staging.iterdir():
+        shutil.move(str(child), str(output_dir / child.name))
+    staging.rmdir()
 
 
 def slovenia_metadata_to_meta(
@@ -1659,6 +1775,7 @@ def patch_index_metadata(
     chmi_current_count: int,
     hungary_current_count: int,
     ireland_current_count: int,
+    slovenia_metadata_origin: str | None = None,
 ) -> dict:
     path = output_dir / "index.json"
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -1807,6 +1924,7 @@ def patch_index_metadata(
             "published_station_count": SLOVENIA_EXPECTED_MAP_READY,
             "ignored_station_ids": sorted(SLOVENIA_IGNORED_IDS),
             "history_note": "ARSO Agromet tägliche Tmin/Tmax-Monatstabellen; 73/74 Quell-IDs mit verifizierten Koordinaten. ID 346 Turški Vrh bewusst ausgeschlossen.",
+            "coordinates_source": slovenia_metadata_origin,
         },
         "Rest-Europa": {"source": core.GHCN_SOURCE, "historical_complete": True},
     }
@@ -1925,6 +2043,38 @@ def self_test() -> None:
         ghcn_nl_stations=fake_ghcn,
     )
     assert "KNMI:260" in knmi_meta_test
+
+    # Ausgabe-Übernahme: fremde DWD-Tageskarte bleibt, veraltete eigene Dateien verschwinden.
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        out, stage = Path(tmp) / "europe_stations", Path(tmp) / "europe_stations.staging"
+        (out / "dwd_daily_map").mkdir(parents=True)
+        (out / "dwd_daily_map" / "index.json").write_text("{}", encoding="utf-8")
+        (out / "calendar").mkdir()
+        (out / "calendar" / "stale.json.gz").write_bytes(b"x")
+        (stage / "calendar").mkdir(parents=True)
+        (stage / "calendar" / "01-01.json.gz").write_bytes(b"y")
+        (stage / "index.json").write_text("{}", encoding="utf-8")
+        _replace_output(out, stage)
+        assert (out / "dwd_daily_map" / "index.json").is_file() and not stage.exists()
+        assert sorted(x.name for x in (out / "calendar").iterdir()) == ["01-01.json.gz"]
+
+        # ARSO-Koordinaten: Rückfall auf die veröffentlichte Ausgabe, wenn der GIS-Dienst ausfällt.
+        rows = [{"source": slovenia_hist.SOURCE, "source_id": f"{i:03d}", "name": f"S{i}",
+                 "lat": 46.0 + i / 1000, "lon": 14.5, "elevation": 300.0} for i in range(1, 74)]
+        index = Path(tmp) / "index.json"
+        index.write_text(json.dumps({"stations": rows}), encoding="utf-8")
+        saved_loader = globals()["_load_slovenia_map_metadata"]
+
+        def unavailable():
+            raise SloveniaMetadataUnavailable("HTTPError: HTTP Error 503: Service Unavailable")
+
+        globals()["_load_slovenia_map_metadata"] = unavailable
+        try:
+            meta, origin = _slovenia_map_metadata_with_fallback(Path(tmp) / "cache", index)
+        finally:
+            globals()["_load_slovenia_map_metadata"] = saved_loader
+        assert len(slovenia_metadata_to_meta(meta)) == 73 and "veröffentlichte" in origin
     assert abs(knmi_meta_test["KNMI:260"].lat - 52.101) < 1e-9
     assert knmi_meta_test["KNMI:260"].source == knmi_hist.SOURCE
 
@@ -2298,11 +2448,13 @@ def main() -> int:
     swiss_stations = swiss_inventory_to_meta(swiss_inventory)
     fmi_stations = fmi_inventory_to_meta(fmi_inventory)
     estonia_stations = estonia_inventory_to_meta(estonia_inventory)
-    slovenia_metadata = _load_slovenia_map_metadata()
+    slovenia_metadata, slovenia_metadata_origin = _slovenia_map_metadata_with_fallback(
+        cache_dir, output_dir / "index.json"
+    )
     slovenia_stations = slovenia_metadata_to_meta(slovenia_metadata)
     log(
-        f"ARSO Slowenien Metadaten: {len(slovenia_stations)} Stationen; "
-        "ID 346 Turški Vrh bewusst ausgeschlossen."
+        f"ARSO Slowenien Metadaten: {len(slovenia_stations)} Stationen "
+        f"({slovenia_metadata_origin}); ID 346 Turški Vrh bewusst ausgeschlossen."
     )
     chmi_stations = chmi_inventory_to_meta(chmi_inventory)
 
@@ -2420,13 +2572,17 @@ def main() -> int:
     current.update(hungary_current)
     current.update(ireland_current)
 
-    if output_dir.exists():
-        import shutil
-        shutil.rmtree(output_dir)
+    # Erst vollständig in ein Staging-Verzeichnis schreiben und prüfen, dann übernehmen. So bleibt die
+    # veröffentlichte Ausgabe bei Fehlern erhalten, und fremde Unterverzeichnisse (DWD-Tageskarte) werden
+    # nicht gelöscht.
+    import shutil
+    staging = output_dir.with_name(output_dir.name + ".staging")
+    if staging.exists():
+        shutil.rmtree(staging)
 
-    core.merge_and_write(output_dir, stations, states, current, current_year)
+    core.merge_and_write(staging, stations, states, current, current_year)
     payload = patch_index_metadata(
-        output_dir,
+        staging,
         current_year=current_year,
         stations=stations,
         states=states,
@@ -2447,8 +2603,10 @@ def main() -> int:
         chmi_current_count=len(chmi_current),
         hungary_current_count=len(hungary_current),
         ireland_current_count=len(ireland_current),
+        slovenia_metadata_origin=slovenia_metadata_origin,
     )
     validate_payload(payload)
+    _replace_output(output_dir, staging)
 
     month_text = f"{poland_latest_month:02d}" if poland_latest_month is not None else "–"
     log(
