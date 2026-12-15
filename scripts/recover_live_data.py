@@ -36,6 +36,15 @@ SOURCES = (
 )
 
 
+def expected_10min_measurement(now, grace_minutes=4):
+    """Newest measurement time the DWD CDC 10-minute now files must contain at `now`."""
+    t = now - timedelta(minutes=grace_minutes)
+    slot = t.replace(minute=50 if t.minute >= 50 else 20 if t.minute >= 20 else 50, second=0, microsecond=0)
+    if t.minute < 20:
+        slot -= timedelta(hours=1)
+    return slot - timedelta(minutes=30)
+
+
 def timestamp(value, now):
     if not isinstance(value, str) or 'T' not in value:
         return None
@@ -68,10 +77,12 @@ def needs_recovery(kind, manifest, now):
         count = manifest.get('station_count')
         return type(count) is int and count > 0 and stale(manifest.get('latest_measurement_utc'), .75)
     if kind == 'current_10min':
-        # DWD stellt die now-Dateien mit ~30 min Verzug bereit.
+        # DWD erneuert die CDC-10-Minuten-now-Dateien alle 30 Minuten (:20 und :50 UTC); jede Lieferung reicht
+        # bis 30 Minuten vor ihrer Veröffentlichung. Nachstarten, sobald eine neuere Lieferung vorliegen muss.
         count = manifest.get('station_count')
+        latest = timestamp(manifest.get('latest_measurement_utc'), now)
         return (manifest.get('schema_version') == 5 and type(count) is int and count > 0
-                and stale(manifest.get('latest_measurement_utc'), .75))
+                and latest is not None and latest < expected_10min_measurement(now))
     if kind == 'opera':
         products = manifest.get('products')
         if not isinstance(products, dict):
