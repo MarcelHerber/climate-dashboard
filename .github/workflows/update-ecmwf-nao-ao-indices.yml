@@ -1,7 +1,10 @@
 name: ECMWF EPS EOF NAO AO 50 Mitglieder
 on:
   schedule:
+    # ENS 00 UTC erscheint gegen 07:40 UTC. GitHub verschiebt Plantermine oft um viele Stunden; das Skript
+    # nimmt daher immer den neuesten vollständigen Lauf, der Watchdog stößt bei veralteten Daten nach.
     - cron: "17 09 * * *"
+    - cron: "47 14 * * *"
   workflow_dispatch:
   push:
     branches: [main]
