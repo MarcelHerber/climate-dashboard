@@ -431,8 +431,20 @@ function synchronizeArea(sourceId){
   });
 }
 
+// Performance (12/2026): Zeilen je Gebiet einmal pro Datensatz vorhalten statt bei jedem
+// Aufruf den ganzen Bestand zu filtern. Rückgabe ist eine Kopie, damit Aufrufer sie
+// wie bisher frei verändern können; ein neuer monthlyData-Datensatz leert den Speicher.
+let areaRowsSource=null;
+const areaRowsCache=new Map();
 function areaRows(area){
-  return monthlyData.filter(item=>item.area===area);
+  if(areaRowsSource!==monthlyData||areaRowsCache.size>64){areaRowsCache.clear();areaRowsSource=monthlyData;}
+  let rows=areaRowsCache.get(area);
+  if(!rows||rows.sourceLength!==monthlyData.length){
+    rows=monthlyData.filter(item=>item.area===area);
+    rows.sourceLength=monthlyData.length;
+    areaRowsCache.set(area,rows);
+  }
+  return rows.slice();
 }
 
 function daysInMonth(year,month){
@@ -449,8 +461,19 @@ function periodKeys(year,selection){
   return Array.from({length:12},(_,index)=>({year:y,month:index+1}));
 }
 
+// Datums-Index je rows-Array nur einmal aufbauen (seriesFor ruft aggregatePeriod für jedes
+// Jahr mit demselben Array auf). Länge und Randelemente sichern gegen spätere Änderungen.
+const aggregateIndexCache=new WeakMap();
+function rowsByDate(rows){
+  const hit=aggregateIndexCache.get(rows);
+  if(hit&&hit.length===rows.length&&hit.first===rows[0]&&hit.last===rows[rows.length-1]) return hit.map;
+  const map=new Map(rows.map(item=>[item.date,item]));
+  aggregateIndexCache.set(rows,{map,length:rows.length,first:rows[0],last:rows[rows.length-1]});
+  return map;
+}
+
 function aggregatePeriod(rows,year,selection,param){
-  const byDate=new Map(rows.map(item=>[item.date,item]));
+  const byDate=rowsByDate(rows);
   const keys=periodKeys(year,selection);
   const entries=keys.map(key=>byDate.get(`${key.year}-${String(key.month).padStart(2,"0")}`));
   if(entries.some(entry=>!entry || entry[param]===null || entry[param]===undefined)) return null;
