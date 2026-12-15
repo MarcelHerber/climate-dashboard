@@ -24,6 +24,12 @@ function render(keepYear=true){
  renderDaily();
  renderAllYears();
 }
+// IBTrACS-Termine ohne Sturmtyp (NATURE "NR") werden nicht gezählt; der Hinweis beziffert sie nur.
+function untypedText(b,y){
+ const u=b.untyped?.[y];
+ if(!u||!u.observations)return "";
+ return "Unvollständig: "+u.observations+" Sechs-Stunden-Termine mit zusammen "+u.ace.toFixed(1)+" ACE sind in IBTrACS noch ohne Sturmtyp (vorläufige Daten) und werden nicht gezählt. Der Vergleich mit dem Mittel 1991–2020 ist für "+y+" erst nach der Typisierung durch IBTrACS aussagekräftig.";
+}
 function renderDaily(){
  const b=datasets[$("aceBasin").value],y=$("aceYear").value;
  if(!b?.years[y])return;
@@ -31,7 +37,10 @@ function renderDaily(){
  const live=b.years[y].provisional&&b.operational>0;
  const age=last?Math.floor((Date.now()-Date.parse(last+"T00:00:00Z"))/86400000):null;
  $("aceStatus").textContent=(b.origin==="ibtracs"?"NOAA IBTrACS"+(live?" + operationelle ATCF-Tracks (NHC/JTWC via NCAR)":""):"NHC HURDAT2")+" · "+(b.years[y].provisional?y+" vorläufig · letzter ACE-relevanter Termin "+last+(age>3?" · "+age+" Tage seit letztem ACE-Termin; Quellenabdeckung prüfen":"")+(live?" · IBTrACS bis "+String(b.archiveCutoff||"").slice(0,10)+" · Ergänzung vorläufig":""):"abgeschlossene Saison "+y);
- $("aceKpis").textContent="Zeitraum "+b.first_year+"–"+b.last_year+" · Mittel 1991–2020: "+b.reference_mean.toFixed(1)+" ACE · "+y+": "+b.years[y].total.toFixed(1)+" ACE";
+ const untyped=untypedText(b,y);
+ $("aceKpis").textContent="Zeitraum "+b.first_year+"–"+b.last_year+" · Mittel 1991–2020: "+b.reference_mean.toFixed(1)+" ACE · "+y+": "+b.years[y].total.toFixed(1)+" ACE"+(untyped?" (unvollständig)":"");
+ $("aceUntyped").textContent=untyped;
+ $("aceUntyped").hidden=!untyped;
  if(daily)daily.destroy();
  const axis=Array.from({length:366},(_,i)=>i+1);
  daily=new Chart($("aceDaily"),{type:"line",data:{labels:axis,datasets:[
@@ -129,7 +138,7 @@ function exportCanvas(){
  ctx.fillText("Accumulated Cyclone Energy · "+$("aceBasin").selectedOptions[0].text,pad,48);
  ctx.fillStyle="#536477";ctx.font="19px Arial";
  const b=datasets[$("aceBasin").value],y=$("aceYear").value;
- ctx.fillText("Jahr "+y+(b.years[y].provisional?" · vorläufig bis "+b.years[y].last_date:"")+" · Mittel 1991–2020",pad,83);
+ ctx.fillText("Jahr "+y+(b.years[y].provisional?" · vorläufig bis "+b.years[y].last_date:"")+(untypedText(b,y)?" · unvollständig: "+b.untyped[y].ace.toFixed(1)+" ACE ohne Sturmtyp nicht gezählt":"")+" · Mittel 1991–2020",pad,83);
  ctx.drawImage(ca,pad,top,width-2*pad,aheight);
  ctx.drawImage(cb,pad,top+aheight+gap,width-2*pad,bheight);
  ctx.fillStyle="#56687a";ctx.font="16px Arial";
@@ -147,7 +156,7 @@ function exportData(kind){
   const b=datasets[$("aceBasin").value],y=$("aceYear").value;
   if(kind==="csv"){
    const years=Object.keys(b.years).sort((a,z)=>Number(a)-Number(z));
-   const rows=[["Jahr","ACE (10^4 kn^2)","Vorläufig","Daten bis","Klimamittel 1991-2020"],...years.map(v=>[v,b.years[v].total,b.years[v].provisional?"ja":"nein",b.years[v].last_date||"",b.reference_mean])];
+   const rows=[["Jahr","ACE (10^4 kn^2)","Vorläufig","Daten bis","Klimamittel 1991-2020","Ohne Sturmtyp, nicht gezählt (ACE)"],...years.map(v=>[v,b.years[v].total,b.years[v].provisional?"ja":"nein",b.years[v].last_date||"",b.reference_mean,b.untyped?.[v]?.ace??""])];
    rows.push([],["Kalendertag","Kumulierte ACE "+y,"Klimamittel 1991-2020"]);
    for(let i=0;i<366;i++)rows.push([i+1,b.years[y].daily_cumulative[i]??"",b.reference_daily[i]??""]);
    const csv="\uFEFF"+rows.map(a=>a.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\r\n");
@@ -168,7 +177,8 @@ async function start(){
  const result=await Promise.allSettled([load("ace/global.json"),load("ace/index.json")]);
  const global=result[0].status==="fulfilled"?result[0].value:null;
  const nhc=result[1].status==="fulfilled"?result[1].value:null;
- if(global)for(const [k,v] of Object.entries(global.basins))datasets[k]={...v,origin:"ibtracs",operational:global.operational_observations||0,archiveCutoff:global.ibtracs_last_observation||global.last_observation};
+ if(global)for(const [k,v] of Object.entries(global.basins))datasets[k]={...v,origin:"ibtracs",operational:global.operational_observations||0,archiveCutoff:global.ibtracs_last_observation||global.last_observation,
+  untyped:Object.fromEntries(Object.entries(global.untyped_observations||{}).filter(([,e])=>e[k]).map(([year,e])=>[year,e[k]]))};
  if(nhc)for(const [k,v] of Object.entries(nhc.basins))datasets[k]={...v,origin:"nhc"};
  const select=$("aceBasin");select.replaceChildren();
  for(const key of ["GLOBAL","NA","EP","WP","NI","SI","SP","atl","epac"]){

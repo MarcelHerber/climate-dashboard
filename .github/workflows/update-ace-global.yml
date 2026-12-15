@@ -8,6 +8,8 @@ on:
       - scripts/update_ace_global.py
       - scripts/ace_live_atcf.py
       - tests/test_ace_live_atcf.py
+      - tests/test_ace_untyped_hint.cjs
+      - ace.js
       - .github/workflows/update-ace-global.yml
 permissions:
   contents: write
@@ -22,12 +24,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
+          # Flach: Der volle Checkout dauerte im Dez. 2026 rund 8 Minuten; der Commit-Schritt holt main selbst.
+          fetch-depth: 1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Test ACE operational source filters
-        run: python -m unittest discover -s tests -p test_ace_live_atcf.py -v
+        run: |
+          python -m unittest discover -s tests -p test_ace_live_atcf.py -v
+          node --test tests/test_ace_untyped_hint.cjs
       - name: Build IBTrACS global ACE
         run: python scripts/update_ace_global.py
       - name: Commit data

@@ -178,6 +178,7 @@ async function refresh(){
   paint($("aceMapCanvas"),$("aceMapRegion").value,current,1.6,layout,metric);
   $("aceMapStatus").textContent=(current.provisional?"Vorläufig · letzter ACE-Termin "+current.through+(index.operational_observations?" · IBTrACS + operationelle ATCF-Tracks":"")+(Math.floor((Date.now()-Date.parse(current.through+"T00:00:00Z"))/86400000)>3?" · Quellenabdeckung prüfen":""):"Historisches Kalenderjahr "+year)
     +" · "+maps[metric].label+" · "+index.resolution_deg+"°-Raster · Referenz 1991–2020"
+    +(index.untyped_observations?.[year]?.GLOBAL?.observations?" · Unvollständig: "+index.untyped_observations[year].GLOBAL.ace.toFixed(1)+" ACE in "+index.untyped_observations[year].GLOBAL.observations+" Terminen noch ohne Sturmtyp, nicht gezählt":"")
     +(metric==="pct"?" · Bereiche mit sehr kleinem Klimamittel maskiert.":"")
     +" · Keine statistische Signifikanzanalyse.";
  }catch(e){$("aceMapStatus").textContent="Karte nicht verfügbar: "+e.message;}
