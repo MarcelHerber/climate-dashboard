@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - scripts/strato_height_data.py
+      - scripts/ecmwf_sources.py
       - .github/workflows/update-strato-height-forecast.yml
 permissions:
   contents: write

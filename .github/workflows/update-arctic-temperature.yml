@@ -30,7 +30,8 @@ jobs:
       - name: Code auschecken
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          # Flach: Der volle Checkout brauchte im Dez. 2026 5–8 der 18 Minuten; der Push-Schritt holt main selbst.
+          fetch-depth: 1
       - name: Python bereitstellen
         uses: actions/setup-python@v5
         with:

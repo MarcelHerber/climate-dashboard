@@ -219,8 +219,9 @@ def build_forecast(root,model,probe=False):
     path=root/'forecast.json'; old=read_json(path,{})
     if not probe and validate_forecast(old,model,now) and old['cycle']>=cycle.strftime('%Y-%m-%dT00:00:00Z'): return
     if model=='ecmwf':
-        from ecmwf.opendata import Client
-        client=Client(source='ecmwf',model='ifs',resol='0p25')
+        # Cloud-Spiegel zuerst: data.ecmwf.int antwortete im Dez. 2026 stundenlang mit HTTP 429.
+        from ecmwf_sources import FallbackClient
+        client=FallbackClient()
     stamp=cycle.strftime('%Y-%m-%dT00:00:00Z')
     partial=root/'partial.json'
     checkpoint=read_json(partial,{}) if not probe else {}
