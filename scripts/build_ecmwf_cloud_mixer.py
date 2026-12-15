@@ -16,7 +16,10 @@ import eccodes
 import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
-from ecmwf.opendata import Client
+try:
+    from ecmwf_sources import FallbackClient
+except ImportError:  # als Paketmodul importiert (Tests)
+    from scripts.ecmwf_sources import FallbackClient
 from build_icon_d2_cloud_film import WEST,EAST,SOUTH,NORTH,STEP,WIDTH,HEIGHT
 
 LOG=logging.getLogger("ecmwf-cloud-mixer")
@@ -89,7 +92,8 @@ def cycle_candidates():
 
 def build(model_id,out):
     cfg=MODELS[model_id];out.mkdir(parents=True,exist_ok=True)
-    client=Client(source="ecmwf",model=cfg["model"])
+    # Cloud-Spiegel zuerst, das gedrosselte Portal data.ecmwf.int zuletzt (scripts/ecmwf_sources.py).
+    client=FallbackClient(model=cfg["model"])
     run=None
     for candidate in cycle_candidates():
         try:

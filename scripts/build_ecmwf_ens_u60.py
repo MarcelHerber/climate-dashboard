@@ -112,7 +112,10 @@ def request(client, cycle, lead, target, perturbed):
 
 
 def build(output, now=None):
-    from ecmwf.opendata import Client
+    try:
+        from ecmwf_sources import FallbackClient
+    except ImportError:  # als Paketmodul importiert (Tests)
+        from scripts.ecmwf_sources import FallbackClient
     now = now or datetime.now(timezone.utc)
     # All full-horizon IFS ENS runs: 00 and 12 UTC (06/18 reach only +144h).
     # Allow processing time for complete 360h data on the public server.
@@ -134,7 +137,8 @@ def build(output, now=None):
                 LOG.info("Already published complete ECMWF ENS %s; skipping duplicate downloads",previous["cycle_utc"])
                 return previous
         except (OSError,ValueError): pass
-    client = Client(source="ecmwf", model="ifs", resol="0p25")
+    # Cloud-Spiegel zuerst, das gedrosselte Portal data.ecmwf.int zuletzt (scripts/ecmwf_sources.py).
+    client = FallbackClient(model="ifs", resol="0p25")
     members = {key: [] for key in MEMBERS}
     with tempfile.TemporaryDirectory(prefix="ecmwf-ens-") as td:
         temp = Path(td)

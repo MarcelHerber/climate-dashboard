@@ -38,17 +38,17 @@ def client(failures):
 
 class FallbackTests(unittest.TestCase):
     def test_cloud_mirrors_come_before_the_portal(self):
-        self.assertEqual(SOURCES, ("aws", "google", "ecmwf"))
+        self.assertEqual(SOURCES, ("google", "aws", "ecmwf"))
         c, made = client({})
-        self.assertEqual(c.retrieve(step=0), "aws")
-        self.assertEqual(list(made), ["aws"])           # weitere Quellen werden nur bei Bedarf angelegt
+        self.assertEqual(c.retrieve(step=0), "google")
+        self.assertEqual(list(made), ["google"])           # weitere Quellen werden nur bei Bedarf angelegt
 
     def test_failure_moves_on_and_keeps_the_working_source(self):
-        c, made = client({"aws": 1})
-        self.assertEqual(c.retrieve(step=0), "google")
-        self.assertEqual(c.order[0], "google")
-        self.assertEqual(c.retrieve(step=24), "google")
-        self.assertEqual(len(made["aws"].calls), 1)      # aws nicht erneut gefragt, solange google liefert
+        c, made = client({"google": 1})
+        self.assertEqual(c.retrieve(step=0), "aws")
+        self.assertEqual(c.order[0], "aws")
+        self.assertEqual(c.retrieve(step=24), "aws")
+        self.assertEqual(len(made["google"].calls), 1)   # google nicht erneut gefragt, solange aws liefert
 
     def test_all_sources_failing_raises_with_every_reason(self):
         c, _ = client({"aws": 9, "google": 9, "ecmwf": 9})
@@ -58,9 +58,9 @@ class FallbackTests(unittest.TestCase):
             self.assertIn(name, str(stop.exception))
 
     def test_latest_uses_the_same_chain(self):
-        c, _ = client({"aws": 1})
-        self.assertEqual(c.latest(step=360), "latest-google")
-        self.assertEqual(c.last_source, "google")
+        c, _ = client({"google": 1})
+        self.assertEqual(c.latest(step=360), "latest-aws")
+        self.assertEqual(c.last_source, "aws")
 
 
 if __name__ == "__main__":
