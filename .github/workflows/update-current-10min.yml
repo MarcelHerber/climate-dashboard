@@ -16,17 +16,24 @@ permissions:
 
 concurrency:
   group: current-10min-live-data
-  cancel-in-progress: true
+  # Ein laufender Abruf wird nicht mehr abgebrochen; GitHub hält höchstens einen wartenden Lauf vor.
+  cancel-in-progress: false
 
 jobs:
   update-current:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
+      # Nur Skript und Test: Der volle Checkout mit Historie dauerte im Dez. 2026 5½–13 Minuten und ließ
+      # die meisten Läufe am 15-Minuten-Limit scheitern.
       - name: Repository laden
         uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/update_current_10min.py
+            tests/test_current_10min_extremes.py
 
       - name: Python einrichten
         uses: actions/setup-python@v6
@@ -47,8 +54,9 @@ jobs:
           rm -rf /tmp/climate-live
           mkdir -p /tmp/climate-live
           if git ls-remote --exit-code --heads origin live-data >/dev/null 2>&1; then
-            git fetch origin live-data:refs/remotes/origin/live-data
+            git fetch --depth=1 origin +refs/heads/live-data:refs/remotes/origin/live-data
             git archive origin/live-data | tar -x -C /tmp/climate-live
+            rm -rf /tmp/climate-live/scripts   # versehentlich mitveröffentlichter Python-Cache
             echo "Vorheriger live-data-Stand geladen."
           else
             echo "Noch kein live-data-Branch vorhanden – erster Aufbau."
@@ -64,18 +72,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd "$GITHUB_WORKSPACE"
+          set -euo pipefail
+          # Aus einem frischen Mini-Repository veröffentlichen; die Arbeitskopie bleibt unberührt.
+          cd /tmp/climate-live
+          rm -rf .git scripts
+          touch .nojekyll
+          git init -q -b live-data
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git checkout --orphan live-data-publish
-          git rm -rf . >/dev/null 2>&1 || true
-          cp -a /tmp/climate-live/. .
-          touch .nojekyll
           git add -A
-          git commit -m "DWD 10-Minuten-Livedaten aktualisiert"
-          git branch -M live-data
-          git push --force origin live-data
+          git commit -q -m "DWD 10-Minuten-Livedaten aktualisiert"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live-data
 
           echo "Live-Daten veröffentlicht."
           echo "Stationen: ${{ steps.current.outputs.station_count }}"

@@ -44,6 +44,15 @@ class RecoveryTests(unittest.TestCase):
         self.assertFalse(needs_recovery('monthly_temperature', dict(manifest, generated_at='2026-11-15T12:00:00Z'), self.now))
         self.assertFalse(needs_recovery('monthly_temperature', dict(manifest, product='other'), self.now))
 
+    def test_current_10min_restarts_when_measurements_are_old(self):
+        self.assertIn(('current_10min', 'live-data/current_index.json', 'update-current-10min.yml', 25), SOURCES)
+        doc = {'schema_version': 5, 'station_count': 461, 'generated_at_utc': '2026-11-15T17:25:00Z',
+               'latest_measurement_utc': '2026-11-15T16:40Z'}                    # 50 min alt
+        self.assertTrue(needs_recovery('current_10min', doc, self.now))
+        self.assertFalse(needs_recovery('current_10min', dict(doc, latest_measurement_utc='2026-11-15T17:00Z'), self.now))
+        self.assertFalse(needs_recovery('current_10min', dict(doc, station_count=0), self.now))
+        self.assertFalse(needs_recovery('current_10min', dict(doc, schema_version=4), self.now))
+
     def test_fast_live_uses_measurement_not_build_time(self):
         manifest = {'station_count': 100, 'latest_measurement_utc': '2026-11-15T10:30:00Z',
                     'generated_at_utc': '2026-11-15T17:29:00Z'}
