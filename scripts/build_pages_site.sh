@@ -2150,9 +2150,13 @@ if [ -s data/rekordlabor/contrast/index.json ]; then
 fi
 du -sh _site
 
-# Opt-in only while the isolated performance experiment is evaluated.
-# The regular Pages deployment keeps its existing loading behavior.
-if [ -n "${DASHBOARD_LOADING_STAGE:-}" ]; then
+# Startseiten-Skripte werden standardmäßig mit defer geladen (Stufe "defer" des
+# Lighthouse-Experiments vom 20.11.2026, nachgemessen 15.12.2026: mobil erster
+# Bildaufbau ~40 % und gefüllte Übersicht ~30 % früher, alle Reiter unverändert).
+# Abschalten: DASHBOARD_LOADING_STAGE=off · andere Stufen: extract | lazy (lazy passt
+# derzeit nicht zum aktuellen Export-Code).
+DASHBOARD_LOADING_STAGE="${DASHBOARD_LOADING_STAGE:-defer}"
+if [ "$DASHBOARD_LOADING_STAGE" != "off" ]; then
   python scripts/optimize_dashboard_loading.py _site --stage "$DASHBOARD_LOADING_STAGE"
   if [[ -f _site/dashboard_main.js ]]; then
     node --check _site/dashboard_main.js
