@@ -742,6 +742,20 @@ def add_monitoring_products(items, remote):
         items.append(result("monthly_precip", "Monatsausblick · Niederschlag", "Vorhersagen",
             None, None, "Niederschlags-Datenbranch nicht prüfbar", "state-monthly-precip"))
 
+    # Dekadenrekorde: wöchentlicher Neuaufbau, Warnschwelle 10 Tage.
+    for key, rel, label in (
+            ("decade_temperature", "data/dwd_decade_records.json", "Temperatur"),
+            ("decade_precip", "data/dwd_decade_precip_records.json", "Niederschlag"),
+            ("decade_pressure", "data/dwd_decade_pressure_records.json", "Luftdruck"),
+            ("decade_snow", "data/dwd_decade_snow_records.json", "Schneehöhe"),
+            ("decade_extra_kl", "data/dwd_decade_extra_kl.json", "Mitteltemperatur, Sonne, Wind"),
+            ("decade_extra_rr", "data/dwd_decade_extra_rr.json", "Niederschlag Zusatz")):
+        doc = read_json(rel) or {}
+        items.append(result(key, f"DWD Dekadenrekorde · {label}", "Deutschland",
+            doc.get("data_through"), doc.get("generated_at"), str(doc.get("source") or rel),
+            "Wöchentlicher vollständiger Neuaufbau aus DWD CDC historical + recent",
+            allowed_delay=10))
+
     ace = read_json("ace/global.json")
     if ace and ace.get("ready") is True:
         year = str(datetime.now(timezone.utc).year)

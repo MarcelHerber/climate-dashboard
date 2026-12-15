@@ -2,6 +2,10 @@ name: DWD Niederschlags-Dekadenrekorde
 
 on:
   workflow_dispatch:
+  # Wöchentlicher vollständiger Neuaufbau (Mo–Fr gestaffelt, 10–45 min). Bis Dezember 2026 nur manuell
+  # gestartet; die Daten standen dadurch seit August bzw. November still.
+  schedule:
+    - cron: "17 3 * * 2"
 
 permissions:
   contents: write
@@ -21,7 +25,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           ref: main
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Python einrichten
         uses: actions/setup-python@v6
@@ -93,8 +97,12 @@ jobs:
           fi
 
           git commit -m "DWD Niederschlags-Dekadenrekorde aktualisiert"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then break; fi
+            if [ "$attempt" = 5 ]; then echo "Push nach 5 Versuchen nicht möglich."; exit 1; fi
+            sleep $((attempt * 6))
+          done
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
           echo "Niederschlags-Datenbasis nach main veröffentlicht."

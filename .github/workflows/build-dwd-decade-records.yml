@@ -2,6 +2,10 @@ name: DWD Dekadenrekorde Datenbasis
 
 on:
   workflow_dispatch:
+  # Wöchentlicher vollständiger Neuaufbau (Mo–Fr gestaffelt, 10–45 min). Bis Dezember 2026 nur manuell
+  # gestartet; die Daten standen dadurch seit August bzw. November still.
+  schedule:
+    - cron: "17 3 * * 1"
 
 permissions:
   contents: write
@@ -87,8 +91,12 @@ jobs:
           fi
 
           git commit -m "DWD-Dekadenrekorde aktualisiert [skip ci]"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then break; fi
+            if [ "$attempt" = 5 ]; then echo "Push nach 5 Versuchen nicht möglich."; exit 1; fi
+            sleep $((attempt * 6))
+          done
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Schnellen Pages-Neubau starten

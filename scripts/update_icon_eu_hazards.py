@@ -9,7 +9,9 @@ Quelle: DWD Open Data v1 (natives ICON-EU-Gitter, Koordinaten aus CLAT/CLON, sie
 Jedes 6/12/24-h-Fenster muss lückenlos abgedeckt sein (Böen, Tmax, Tmin über die Intervalle der
 GRIB-Statistik, Regen und Schnee über die Akkumulationsendpunkte). Sonst bricht der Lauf ab und die
 zuletzt veröffentlichte Karte bleibt stehen. Die Sichtweite (VIS) bietet der DWD in v1 nicht mehr an;
-die Nebelebene bleibt dann leer und wird als nicht verfügbar gekennzeichnet.
+Nebel kommt dann aus der MOSMIX-L-Sichtweite (VV) der deutschen Stationen (--mosmix, Branch mosmix-data):
+Punkte statt Rasterzellen, Gelb bei < 500 m, nur Deutschland. Ohne MOSMIX bleibt die Nebelebene leer
+und wird als nicht verfügbar gekennzeichnet.
 """
 from __future__ import annotations
 import argparse
@@ -36,6 +38,8 @@ ROOT = dwd.ROOT
 PARAMETERS = ("VMAX_10M", "TOT_PREC", "SNOW_GSP", "SNOW_CON", "TMAX_2M", "TMIN_2M", "VIS")
 REQUIRED = ("VMAX_10M", "TOT_PREC", "SNOW_GSP", "SNOW_CON", "TMAX_2M", "TMIN_2M")
 OPTIONAL_REASON = {"fog": "Sichtweite (VIS) stellt der DWD in der Open-Data-Struktur v1 nicht mehr bereit"}
+# MOSMIX-L issues every 6 h; an older forecast than this is not combined with an ICON-EU run.
+MOSMIX_MAX_AGE_H = 30
 # 0.125° is the aggregation grid, not the native ICON-EU model resolution.
 # It divides the older 0.25° cells into four independently classified areas.
 LAT_MIN, LON_MIN, STEP, ROWS, COLS = 27.0, -26.0, 0.125, 368, 688
@@ -375,7 +379,67 @@ def encode_rle_levels(arr):
     return base64.b64encode(output).decode("ascii")
 
 
-def build(cycle, output):
+def mosmix_fog_points(root, cycle, windows=WINDOWS, limit_m=LIMITS["fog"][0], max_age_h=MOSMIX_MAX_AGE_H):
+    """Stations with MOSMIX-L visibility below `limit_m` per ICON-EU window (Germany only).
+
+    Each window (a, b] in model hours collects the hourly MOSMIX values valid after a and up to b,
+    like the grid hazards. Returns (result, reason); result is None if MOSMIX cannot be used.
+    """
+    root = pathlib.Path(root)
+    try:
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return None, "MOSMIX-Daten nicht lesbar (%s)" % type(exc).__name__
+    stations = manifest.get("stations") or []
+    frames = (manifest.get("modes") or {}).get("visibility") or []
+    if manifest.get("product") != "DWD MOSMIX-L" or len(stations) < 100 or not frames:
+        return None, "MOSMIX-Sichtweite fehlt oder ist unvollständig"
+    try:
+        issue = dt.datetime.fromisoformat(manifest["issue_time"].replace("Z", "+00:00"))
+    except (KeyError, TypeError, ValueError):
+        return None, "MOSMIX-Ausgabezeit fehlt"
+    if abs((cycle - issue).total_seconds()) > max_age_h * 3600:
+        return None, "MOSMIX-Lauf %s passt nicht zum ICON-EU-Lauf" % issue.strftime("%d.%m. %H UTC")
+    chunks, hourly = {}, {}
+    for frame in frames:
+        try:
+            valid = dt.datetime.fromisoformat(frame["valid"].replace("Z", "+00:00"))
+            hour = (valid - cycle).total_seconds() / 3600
+            if hour != int(hour):
+                continue
+            path = frame["path"]
+            if path not in chunks:
+                chunks[path] = json.loads((root / path).read_text(encoding="utf-8"))["values"]
+            values = chunks[path][frame["slot"]]
+        except (KeyError, TypeError, ValueError, IndexError, OSError):
+            continue
+        if isinstance(values, list) and len(values) == len(stations):
+            hourly[int(hour)] = values
+    result = []
+    for start, stop in windows:
+        hours = [h for h in range(start + 1, stop + 1) if h in hourly]
+        points = []
+        for index, station in enumerate(stations):
+            series = [hourly[h][index] for h in hours]
+            series = [v for v in series if isinstance(v, (int, float)) and not isinstance(v, bool)
+                      and math.isfinite(v) and 0 <= v <= 100]
+            if not series or min(series) * 1000 >= limit_m:
+                continue
+            try:
+                lat, lon = float(station["lat"]), float(station["lon"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            points.append([round(lat, 3), round(lon, 3), int(round(min(series) * 1000)), str(station.get("name") or "")])
+        # Ohne eine einzige MOSMIX-Stunde im Fenster gibt es keine Aussage: None statt leerer Liste,
+        # damit die Karte nicht "keine Nebelstationen" (falsche Entwarnung) anzeigt.
+        result.append({"points": points if hours else None, "hours": len(hours)})
+    meta = {"product": "DWD MOSMIX-L", "parameter": "VV", "issue_time": manifest["issue_time"],
+            "stations": len(stations), "region": "Deutschland", "bounds": manifest.get("bounds"),
+            "criterion": "Sichtweite < %d m in mindestens einer Stunde des Fensters" % limit_m}
+    return {"meta": meta, "windows": result}, None
+
+
+def build(cycle, output, mosmix_root=None):
     agg = Aggregator()
     steps = {name: dwd.list_steps(MODEL, name, cycle) for name in PARAMETERS}
     missing = [name for name in REQUIRED if not steps.get(name)]
@@ -391,11 +455,19 @@ def build(cycle, output):
     for parameter, key in (("TMAX_2M", "heat"), ("TMIN_2M", "cold")):
         add_extreme(agg, download_parameter(cycle, parameter, steps[parameter]), key)
     unavailable = {}
+    fog_points = None
     if steps.get("VIS"):
         add_extreme(agg, download_parameter(cycle, "VIS", steps["VIS"]), "fog")
     else:
-        unavailable["fog"] = OPTIONAL_REASON["fog"]
-        log.warning("Nebel: %s", unavailable["fog"])
+        reason = None
+        if mosmix_root:
+            fog_points, reason = mosmix_fog_points(mosmix_root, cycle)
+        if fog_points:
+            log.info("Nebel aus MOSMIX-L %s: %d Stationen", fog_points["meta"]["issue_time"],
+                     fog_points["meta"]["stations"])
+        else:
+            unavailable["fog"] = OPTIONAL_REASON["fog"] + (" · " + reason if reason else "")
+            log.warning("Nebel: %s", unavailable["fog"])
     for wi, (start, stop) in enumerate(WINDOWS):
         if not agg.coverage["wind"][wi] or not agg.coverage["rain"][wi]:
             raise RuntimeError("Wind/Regen im Zeitfenster %s–%s h nicht verfügbar" % (start, stop))
@@ -430,6 +502,7 @@ def build(cycle, output):
                        "root": ROOT + "/" + MODEL,
                        "steps": {name: len(steps[name] or []) for name in PARAMETERS}},
             "unavailable": unavailable,
+            "fog_source": fog_points["meta"] if fog_points else None,
             "periods": [],
             "notes": {
                 "wind": "Maximale 10-m-Böen über verfügbare Modell-Ausgabeintervalle",
@@ -437,19 +510,28 @@ def build(cycle, output):
                 "snow": "SNOW_GSP + SNOW_CON, echtes Schneewasseräquivalent über gewählte Fensterlänge, keine Neuschneehöhe",
                 "heat": "ICON-EU TMAX_2M, Maximum der verfügbaren Ausgabeintervalle",
                 "cold": "ICON-EU TMIN_2M, Minimum der verfügbaren Ausgabeintervalle",
-                "fog": unavailable.get("fog") or "ICON-EU Sichtweite, Gelb bei < 500 m (maximal Stufe 1), nur solange VIS bereitgestellt wird",
+                "fog": unavailable.get("fog") or (
+                    "DWD MOSMIX-L Sichtweite an Stationen in Deutschland, Gelb bei < 500 m (maximal Stufe 1); "
+                    "Punkte statt Rasterflächen, außerhalb Deutschlands keine Nebelangabe" if fog_points else
+                    "ICON-EU Sichtweite, Gelb bei < 500 m (maximal Stufe 1)"),
                 "convective": "Gewitter- und Hagelwarnungen werden nicht aus CAPE allein abgeleitet",
             },
         }
         for wi, (start, stop) in enumerate(WINDOWS):
             if stop - start != duration:
                 continue
+            samples = {key: agg.coverage[key][wi] for key in HAZARDS}
+            period_points = {}
+            if fog_points:
+                samples["fog"] = fog_points["windows"][wi]["hours"]
+                period_points["fog"] = fog_points["windows"][wi]["points"]
             manifest["periods"].append({
                 "start_h": start,
                 "end_h": stop,
                 "layers": {key: encode_rle_levels(agg.data[key][wi])
                            if agg.coverage[key][wi] else None for key in HAZARDS},
-                "samples": {key: agg.coverage[key][wi] for key in HAZARDS},
+                "samples": samples,
+                "points": period_points,
                 "rain_intervals_available": {str(d): sum(
                     1 for h in range(start + d, stop + 1)
                     if h - d in rain and h in rain) if d <= duration else 0
@@ -468,12 +550,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--cycle", default=None, help="YYYYMMDDHH, sonst neuester vollständiger Hauptlauf")
+    parser.add_argument("--mosmix", default=None, type=pathlib.Path,
+                        help="Ordner mit manifest.json und maps/visibility aus dem Branch mosmix-data (Nebel)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cycle = (dt.datetime.strptime(args.cycle, "%Y%m%d%H").replace(tzinfo=dt.timezone.utc)
              if args.cycle else choose_cycle(utcnow()))
     log.info("ICON-EU Hauptlauf: %s UTC", cycle)
-    build(cycle, args.output)
+    build(cycle, args.output, args.mosmix)
 
 
 if __name__ == "__main__":
