@@ -1,0 +1,129 @@
+name: Unwetter-Outlook · ECMWF ENS Europa / ICON-D2-EPS Mitteleuropa
+# Probabilistische Gefahrenzonen (Level 1–3) für unwetter_outlook.html.
+# Die Daten liegen auf dem separaten Branch unwetter-outlook-data und werden von der Seite
+# direkt über raw.githubusercontent.com geladen (kein Pages-Deploy nötig).
+on:
+  schedule:
+    - cron: "20 3,9,15,21 * * *"    # Europa: ECMWF ENS 18/00/06/12 UTC (Open Data ca. 7–9 h nach Laufbeginn)
+    - cron: "45 4,10,16,22 * * *"   # Mitteleuropa: ICON-D2-EPS 03/09/15/21 UTC
+  workflow_dispatch:
+    inputs:
+      region:
+        description: "Region"
+        type: choice
+        options: [both, europe, central]
+        default: both
+  push:
+    branches: [main]
+    paths:
+      - "scripts/build_unwetter_outlook.py"
+      - "scripts/unwetter_outlook/**"
+      - "tests/test_unwetter_outlook.py"
+      - ".github/workflows/update-unwetter-outlook.yml"
+permissions:
+  contents: write
+concurrency:
+  group: unwetter-outlook-data
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - name: Dashboard-Code laden
+        uses: actions/checkout@v6
+      - name: Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: GRIB- und Geometrie-Bibliotheken installieren
+        run: >
+          python -m pip install --disable-pip-version-check
+          "numpy>=1.26,<3" "scipy>=1.13,<2" "matplotlib>=3.8,<4" "contourpy>=1.2,<2"
+          "eccodes>=2.38,<3" "ecmwf-opendata>=0.3.28,<1" pytest
+      - name: Offline-Tests (synthetisches Ensemble, Schwellen, Geometrie)
+        run: |
+          python -m py_compile scripts/build_unwetter_outlook.py scripts/unwetter_outlook/*.py scripts/unwetter_outlook/sources/*.py
+          python -m pytest -q tests/test_unwetter_outlook.py
+          node --check unwetter_outlook.js
+      - name: Regionen bestimmen
+        id: regions
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_REGION: ${{ inputs.region }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then
+            if [ "$SCHEDULE" = "45 4,10,16,22 * * *" ]; then regions="central"; else regions="europe"; fi
+          elif [ -n "$INPUT_REGION" ] && [ "$INPUT_REGION" != "both" ]; then
+            regions="$INPUT_REGION"
+          else
+            regions="europe central"
+          fi
+          args=""
+          for r in $regions; do args="$args --region $r"; done
+          echo "Regionen: $regions"
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+      - name: Daten-Branch laden
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REMOTE="https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          TARGET="/tmp/unwetter-outlook-public"
+          if git ls-remote --exit-code origin refs/heads/unwetter-outlook-data >/dev/null 2>&1; then
+            git clone --quiet --depth 1 --single-branch --branch unwetter-outlook-data "$REMOTE" "$TARGET"
+          else
+            mkdir -p "$TARGET"
+            git -C "$TARGET" init -q -b unwetter-outlook-data
+            git -C "$TARGET" remote add origin "$REMOTE"
+          fi
+      - name: Outlook berechnen (nur geprüfte Ergebnisse werden geschrieben)
+        id: outlook
+        run: |
+          rc=0
+          python scripts/build_unwetter_outlook.py ${{ steps.regions.outputs.args }} --outdir /tmp/unwetter-outlook-public/data/unwetter-outlook || rc=$?
+          if [ "$rc" = 2 ] && [ -f /tmp/unwetter-outlook-public/data/unwetter-outlook/index.json ]; then
+            echo "partial=true" >> "$GITHUB_OUTPUT"
+          else
+            exit "$rc"
+          fi
+      - name: Veröffentlichte Dateien prüfen
+        run: |
+          python - <<'PY'
+          import json, sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from build_unwetter_outlook import validate
+          root = Path("/tmp/unwetter-outlook-public/data/unwetter-outlook")
+          index = json.loads((root / "index.json").read_text())
+          for region in index["regions"]:
+              doc = json.loads((root / region / "current.json").read_text())
+              problems = validate(doc)
+              assert not problems, (region, problems)
+              assert doc["not_official_warning"] is True and not doc["synthetic"]
+              print(region, doc["run"], doc["members"], "Member", [d["max_level"] for d in doc["days"]])
+          PY
+      - name: Daten-Branch aktualisieren
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/unwetter-outlook-public
+          touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Keine neuen Outlook-Daten."
+            exit 0
+          fi
+          git commit -q -m "Unwetter-Outlook aktualisiert"
+          git push origin HEAD:refs/heads/unwetter-outlook-data
+
+      - name: Teilausfall melden
+        if: steps.outlook.outputs.partial == 'true'
+        run: |
+          echo "::error::Eine Region fehlt. Die erfolgreiche Region wurde veröffentlicht. Siehe Berechnungsprotokoll."
+          exit 1
