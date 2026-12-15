@@ -1,34 +1,40 @@
 name: DWD 10-Minuten-Aktuellbereich aktualisieren
 
+# Dauerlauf: Ein Lauf bleibt bis zu 5½ Stunden aktiv und holt jede DWD-Lieferung direkt ab (der DWD erneuert
+# die CDC-10-Minuten-now-Dateien um :20 und :50 UTC, Messungen bis 30 min davor). Am Ende startet er seinen
+# Nachfolger. Plantermine und Watchdog (recover_live_data.py) starten neu, falls die Kette abreißt.
+# Abschalten ohne Codeänderung: Repository-Variable LIVE_10MIN_LOOP=off (dann Einzelabrufe ohne Übergabe).
 on:
   schedule:
-    # DWD erneuert die CDC-10-Minuten-now-Dateien um :20 und :50 UTC (Messungen bis 30 min davor).
-    # GitHub startet Plantermine unzuverlässig; der Watchdog (recover_live_data.py) startet nach jeder
-    # verpassten Lieferung nach.
     - cron: "24,54 * * * *"
   push:
     branches: [main]
     paths:
       - "scripts/update_current_10min.py"
+      - "scripts/run_current_10min_loop.py"
       - "tests/test_current_10min_extremes.py"
+      - "tests/test_current_10min_loop.py"
       - ".github/workflows/update-current-10min.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: current-10min-live-data
-  # Ein laufender Abruf wird nicht mehr abgebrochen; GitHub hält höchstens einen wartenden Lauf vor.
-  cancel-in-progress: false
+  # Neuer Code löst den laufenden Dauerlauf sofort ab; Übergabe, Watchdog und Plantermine warten dagegen,
+  # bis der laufende Dauerlauf endet (GitHub hält höchstens einen wartenden Lauf vor).
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   update-current:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 355
+    env:
+      LOOP_MINUTES: ${{ vars.LIVE_10MIN_LOOP == 'off' && '0' || '330' }}
     steps:
-      # Nur Skript und Test: Der volle Checkout mit Historie dauerte im Dez. 2026 5½–13 Minuten und ließ
-      # die meisten Läufe am 15-Minuten-Limit scheitern.
+      # Nur Skripte und Tests: Der volle Checkout mit Historie dauerte im Dez. 2026 5½–13 Minuten.
       - name: Repository laden
         uses: actions/checkout@v5
         with:
@@ -36,7 +42,9 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             scripts/update_current_10min.py
+            scripts/run_current_10min_loop.py
             tests/test_current_10min_extremes.py
+            tests/test_current_10min_loop.py
 
       - name: Python einrichten
         uses: actions/setup-python@v6
@@ -46,10 +54,10 @@ jobs:
       - name: Abhängigkeiten installieren
         run: python -m pip install --upgrade requests
 
-      - name: Tatsächliche Temperaturextreme und Tagesgrenzen prüfen
+      - name: Tatsächliche Temperaturextreme, Tagesgrenzen und Dauerlauf prüfen
         run: |
-          python -m py_compile scripts/update_current_10min.py
-          python -m unittest discover -s tests -p test_current_10min_extremes.py -v
+          python -m py_compile scripts/update_current_10min.py scripts/run_current_10min_loop.py
+          python -m unittest discover -s tests -p "test_current_10min_*.py" -v
 
       - name: Vorherigen Live-Stand laden
         shell: bash
@@ -65,32 +73,18 @@ jobs:
             echo "Noch kein live-data-Branch vorhanden – erster Aufbau."
           fi
 
-      - name: DWD-now prüfen und Live-Daten bauen
-        id: current
-        run: python scripts/update_current_10min.py --output /tmp/climate-live --workers 16
-
-      - name: Live-Datenbranch veröffentlichen
-        if: steps.current.outputs.changed == 'true'
-        shell: bash
+      - name: DWD-Lieferungen abholen und veröffentlichen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          # Aus einem frischen Mini-Repository veröffentlichen; die Arbeitskopie bleibt unberührt.
-          cd /tmp/climate-live
-          rm -rf .git scripts
-          touch .nojekyll
-          git init -q -b live-data
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "DWD 10-Minuten-Livedaten aktualisiert"
-          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live-data
+          echo "Zeitbudget: ${LOOP_MINUTES} min"
+          python scripts/run_current_10min_loop.py --output /tmp/climate-live --workers 16 \
+            --budget-minutes "${LOOP_MINUTES}"
 
-          echo "Live-Daten veröffentlicht."
-          echo "Stationen: ${{ steps.current.outputs.station_count }}"
-          echo "Letzter Messzeitpunkt: ${{ steps.current.outputs.latest_measurement }}"
-
-      - name: Keine neuen DWD-Daten
-        if: steps.current.outputs.changed != 'true'
-        run: echo "DWD-now-Verzeichnis unverändert. Keine Veröffentlichung notwendig."
+      - name: Nachfolgelauf starten
+        if: success() && env.LOOP_MINUTES != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run update-current-10min.yml --repo "${GITHUB_REPOSITORY}" --ref main
+          echo "Nachfolgelauf angefordert; er startet, sobald dieser Lauf beendet ist."
