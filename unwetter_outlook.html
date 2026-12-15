@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#162c41">
+<meta name="description" content="Automatischer Unwetter-Outlook für Europa und Mitteleuropa: Gefahrenzonen Level 1–3 mit Wahrscheinlichkeiten aus ECMWF-ENS und ICON-D2-EPS für Gewitter, Sturm, Starkregen, Schnee, Glatteis und Hitze.">
+<title>Unwetter-Outlook Europa · Climate Dashboard Deutschland</title>
+<link rel="stylesheet" href="vendor/leaflet/1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="dashboard_theme.css">
+<link rel="stylesheet" href="unwetter_outlook.css?v=1">
+<script src="dashboard_theme.js" defer></script>
+<script defer src="vendor/leaflet/1.9.4/dist/leaflet.js"></script>
+<script defer src="unwetter_outlook.js?v=1"></script>
+</head>
+<body>
+<header class="uo-header">
+  <a href="index.html">← Climate Dashboard Deutschland</a>
+  <span class="uo-header-right">
+    <small>Wetter &amp; Vorhersage · Ensemble-Outlook</small>
+    <button id="dashboardThemeToggle" class="uo-theme" type="button" aria-pressed="false"><span class="header-icon" aria-hidden="true"></span><span class="action-label">Dunkel</span></button>
+  </span>
+</header>
+<main>
+  <div class="eyebrow">Probabilistische Gefahrenzonen · Level 1–3 · automatisch aus Ensemble-Vorhersagen</div>
+  <h1>Unwetter-Outlook <span id="regionTitle">Europa</span></h1>
+  <p class="lead">Wo steigt in den nächsten Tagen die Gefahr für schwere Gewitter, Sturm, Starkregen, Schnee, Glatteis oder Hitze? Die Zonen zeigen, wie viele Ensemble-Läufe ein Unwetter im Umkreis von 40&nbsp;km eines Ortes berechnen, und daraus die Stufe nach ESTOFEX-Vorbild. <strong>Keine amtliche Warnung.</strong></p>
+
+  <section class="panel uo-controls" aria-label="Auswahl">
+    <div class="uo-control-row">
+      <div class="uo-group">
+        <span class="uo-label">Gebiet</span>
+        <div class="uo-segment" id="regionButtons" role="group" aria-label="Gebiet"></div>
+      </div>
+      <div class="uo-group uo-grow">
+        <span class="uo-label">Vorhersagetag (06–06 UTC)</span>
+        <div class="uo-days" id="dayButtons" role="group" aria-label="Vorhersagetag"></div>
+      </div>
+      <div class="uo-group">
+        <label class="uo-label" for="runSelect">Modelllauf</label>
+        <select id="runSelect" aria-label="Modelllauf (Archiv)"></select>
+      </div>
+    </div>
+    <div class="uo-group">
+      <span class="uo-label">Ansicht</span>
+      <div class="uo-hazards" id="hazardButtons" role="group" aria-label="Gefahr"></div>
+    </div>
+    <div class="uo-status" id="status" role="status">Outlook wird geladen …</div>
+  </section>
+
+  <div class="uo-layout">
+    <section class="panel uo-map-panel">
+      <div class="uo-map-head">
+        <div>
+          <h2 id="mapTitle">Gesamtübersicht</h2>
+          <div class="uo-valid" id="validLabel">–</div>
+        </div>
+        <div class="uo-run" id="runLabel">–</div>
+      </div>
+      <div id="outlookMap" role="application" aria-label="Karte mit Unwetter-Gefahrenzonen"></div>
+      <div class="uo-legend" id="legend" aria-label="Legende"></div>
+    </section>
+    <aside class="panel uo-side" aria-label="Lagebericht">
+      <h2 id="summaryTitle">Lagebericht</h2>
+      <div class="uo-headline" id="headline">–</div>
+      <div id="summary"></div>
+      <p class="note" id="summaryNote">Prozentwerte: höchste Wahrscheinlichkeit im jeweiligen Gebiet, dass die Schwelle innerhalb von 40&nbsp;km um einen Ort erreicht wird.</p>
+    </aside>
+  </div>
+
+  <section class="panel">
+    <h2>Stufen &amp; Schwellen</h2>
+    <p class="note">Je Gefahr zählt der Anteil der Ensemble-Member, die die Schwelle für ein <em>schweres</em> bzw. <em>extremes</em> Ereignis im Umkreis von 40&nbsp;km überschreiten. Level 3 setzt zusätzlich die Level-2-Bedingung voraus. In der Gesamtübersicht gilt die höchste Stufe aller Gefahren.</p>
+    <div class="uo-table-wrap"><table class="uo-table" id="thresholdTable"><thead><tr><th>Gefahr</th><th>schwer</th><th>extrem</th><th>Level 1</th><th>Level 2</th><th>Level 3</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="panel uo-method">
+    <h2>So entsteht der Outlook</h2>
+    <div class="uo-cols">
+      <section>
+        <h3>1 · Ensemble statt Einzellauf</h3>
+        <p>Für <strong>Europa</strong> rechnet das ECMWF-Ensemble (IFS ENS, 0,25°) 51 leicht unterschiedliche Varianten derselben Wetterlage, für <strong>Mitteleuropa</strong> der DWD mit ICON-D2-EPS 20 Varianten mit 2,2&nbsp;km Gitterweite. Je mehr Varianten ein Unwetter zeigen, desto höher die Wahrscheinlichkeit.</p>
+      </section>
+      <section>
+        <h3>2 · 40-km-Umkreis wie bei ESTOFEX</h3>
+        <p>Ein Member „trifft“ einen Ort, wenn die Schwelle irgendwo im Umkreis von 40&nbsp;km überschritten wird. So werden auch kleinräumige Ereignisse wie Gewitter fair bewertet. Anschließend werden die Felder leicht geglättet und als Flächen gezeichnet.</p>
+      </section>
+      <section>
+        <h3>3 · Gewitter-Unwetter aus Zutaten</h3>
+        <p>Gewitter: CAPE ≥ 100&nbsp;J/kg plus Niederschlag. Schwere Gewitter: zusätzlich WMAXSHEAR (√(2·CAPE) × Scherung 10&nbsp;m–500&nbsp;hPa) ≥ 500&nbsp;m²/s², Gewitterböen ≥ 90&nbsp;km/h oder ≥ 25&nbsp;mm in 3&nbsp;h; extreme: WMAXSHEAR ≥ 1000 bei CAPE ≥ 800&nbsp;J/kg. ICON-D2-EPS nutzt zusätzlich Blitz- und Hagelparameter, sofern verfügbar.</p>
+      </section>
+      <section>
+        <h3>4 · Grenzen</h3>
+        <p>Die Stufen sind rein modellbasiert und nicht von Meteorologen geprüft. Hagel und Tornados sagen die Modelle nicht direkt vorher, sie werden über Umgebungsbedingungen abgeschätzt. Sturm, Regen, Schnee, Glatteis und Hitze werden nur über Land und bis 30&nbsp;km vor der Küste ausgewiesen. Hitze-Schwellen sind nach Breitengrad angepasst, Neuschnee ist aus dem Wasseräquivalent (10:1) geschätzt. Die Mitteleuropa-Ansicht ist experimentell.</p>
+      </section>
+    </div>
+    <p class="note"><strong>Keine amtliche Warnung.</strong> Maßgeblich sind die Warnungen der nationalen Wetterdienste, in Deutschland des <a href="https://www.dwd.de/DE/wetter/warnungen/warnWetter_node.html" target="_blank" rel="noopener">DWD</a>, europaweit über <a href="https://www.meteoalarm.org" target="_blank" rel="noopener">Meteoalarm</a>.</p>
+    <p class="note">Datenquellen: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF Open Data</a> (IFS ENS, CC BY 4.0) · <a href="https://opendata.dwd.de/weather/nwp/v1/m/icon-d2-eps/p/" target="_blank" rel="noopener">Deutscher Wetterdienst, ICON-D2-EPS Open Data</a> · Kartengrundlage Natural Earth. Stufen-Definition angelehnt an <a href="https://www.estofex.org" target="_blank" rel="noopener">ESTOFEX</a>. Eigene, automatische Auswertung.</p>
+  </section>
+</main>
+</body>
+</html>

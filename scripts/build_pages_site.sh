@@ -170,6 +170,9 @@ required_root_files=(
   wettergefahren_export.js
   wettergefahren_basemap.json
   wettergefahren_basemap_50m.json
+  unwetter_outlook.html
+  unwetter_outlook.js
+  unwetter_outlook.css
   saisonal_europa.html
   saisonal_europa.js
   saisonal_europa.css
@@ -1626,6 +1629,11 @@ for item in wettergefahren.html wettergefahren.js wettergefahren.css wettergefah
   test -s "_site/$item" || { echo "FEHLER: ICON-EU-Gefahrenmonitor-Datei $item fehlt."; exit 1; }
 done
 echo "ICON-EU-Gefahrenmonitor HTML, CSS und JavaScript im Pages-Artefakt enthalten."
+for item in unwetter_outlook.html unwetter_outlook.js unwetter_outlook.css; do
+  test -s "_site/$item" || { echo "FEHLER: Unwetter-Outlook-Datei $item fehlt."; exit 1; }
+done
+node --check _site/unwetter_outlook.js
+echo "Unwetter-Outlook HTML, CSS und JavaScript im Pages-Artefakt enthalten."
 # Historische Stationstemperaturen werden separat und nur bei Bedarf geladen.
 # Vor dem erstmaligen DWD-Backfill bleibt die Funktion mit Statusmeldung sichtbar.
 if [[ -d station_threshold_daily ]] && [[ -n "$(find station_threshold_daily -maxdepth 1 -type f -name '*.json' -print -quit)" ]]; then

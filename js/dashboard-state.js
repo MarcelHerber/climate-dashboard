@@ -61,6 +61,7 @@ function initializeMobileTabNavigation(){
     ["feiertagsextremwerte.html","Feiertags-Extreme"],
     ["stratosphaere.html","Stratosphäre (60° N)"],
     ["wettergefahren.html","Europa · ICON-EU Wettergefahren"],
+    ["unwetter_outlook.html","Europa · Unwetter-Outlook (Ensemble, Level 1–3)"],
     ["saharastaub.html","Sonstiges · Saharastaub-Monitor (ICON-ART-EU)"],
     ["gfs_f003_europe.html","Sonstiges · GFS +3 h · Anomalie 1991–2020"],
     ["gfs_weekly_europe.html","Sonstiges · GFS · 7-Tage-Abweichung"],
