@@ -17,6 +17,10 @@ import tempfile
 
 import eccodes
 from ecmwf.opendata import Client
+try:
+    from ecmwf_sources import FallbackClient
+except ImportError:  # als Paketmodul importiert (Tests)
+    from scripts.ecmwf_sources import FallbackClient
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, minimum_filter, maximum_filter
@@ -231,7 +235,8 @@ def derive(fields:dict[str,np.ndarray],hour:int) -> tuple[dict,dict,list]:
 
 def build(out:Path,hours:tuple[int,...]=HOURS) -> dict:
     out.mkdir(parents=True,exist_ok=True)
-    client=Client(source="ecmwf",model="ifs",resol="0p25")
+    # Cloud-Spiegel zuerst, das gedrosselte Portal data.ecmwf.int zuletzt (scripts/ecmwf_sources.py).
+    client=FallbackClient(model="ifs",resol="0p25")
     cycle=None
     for run in cycle_candidates():
         try:

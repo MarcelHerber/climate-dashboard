@@ -19,7 +19,10 @@ import os
 from pathlib import Path
 import tempfile
 
-from ecmwf.opendata import Client
+try:
+    from ecmwf_sources import FallbackClient
+except ImportError:  # als Paketmodul importiert (Tests)
+    from scripts.ecmwf_sources import FallbackClient
 from eccodes import (
     CODES_MISSING_DOUBLE,
     CODES_MISSING_LONG,
@@ -216,7 +219,8 @@ def candidate_runs(now: dt.datetime):
 
 
 def load_model(model, now):
-    client = Client(source="ecmwf", model=model["model"]) if model["model"] else Client(source="ecmwf")
+    # Cloud-Spiegel zuerst, das gedrosselte Portal data.ecmwf.int zuletzt (scripts/ecmwf_sources.py).
+    client = FallbackClient(model=model["model"]) if model["model"] else FallbackClient()
     failures = []
     for run in candidate_runs(now):
         with tempfile.TemporaryDirectory(prefix="cps-") as temp:

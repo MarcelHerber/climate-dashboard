@@ -24,7 +24,10 @@ import tempfile
 
 import numpy as np
 from eccodes import codes_get,codes_get_array,codes_grib_new_from_file,codes_release
-from ecmwf.opendata import Client
+try:
+    from ecmwf_sources import FallbackClient
+except ImportError:  # als Paketmodul importiert (Tests)
+    from scripts.ecmwf_sources import FallbackClient
 
 spec=importlib.util.spec_from_file_location("gfs_core",Path(__file__).resolve().with_name("update_north_atlantic_cps.py"))
 gfs=importlib.util.module_from_spec(spec)
@@ -39,7 +42,8 @@ def parse_utc(stamp):
     return dt.datetime.fromisoformat(stamp.replace("Z","+00:00"))
 
 def retrieve(run,model,parameter,target,levelist=None,steps=CPS_STEPS):
-    client=Client(source="ecmwf",model=model)
+    # Cloud-Spiegel zuerst, das gedrosselte Portal data.ecmwf.int zuletzt (scripts/ecmwf_sources.py).
+    client=FallbackClient(model=model)
     kwargs=dict(date=run.strftime("%Y-%m-%d"),time=run.hour,
                 stream="oper",type="fc",param=parameter,
                 step=list(steps),target=str(target))

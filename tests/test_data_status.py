@@ -11,6 +11,72 @@ import build_data_status as status
 
 
 class DataStatusTests(unittest.TestCase):
+    def monitoring(self, local=None, remote=None):
+        local = local or {}
+        items = []
+        with patch.object(status, "read_json", lambda rel: local.get(rel)):
+            status.add_monitoring_products(items, remote or {})
+        return {row["id"]: row for row in items}
+
+    def test_monitoring_lists_previously_unwatched_products(self):
+        rows = self.monitoring()
+        self.assertEqual(set(rows), {"live_10min", "europe_stations", "europe_anomaly", "synop_preliminary",
+                                     "dwd_annual_extremes", "nao_ao_ecmwf", "strato_height_ecmwf",
+                                     "strato_height_gefs", "monthly_precip", "ace_global"})
+        self.assertTrue(all(row["status"] == "unknown" for row in rows.values()))
+
+    def test_europe_anomaly_ready_with_stale_source_is_incomplete(self):
+        index = {"ready": True, "complete": False, "data_through": datetime.now(timezone.utc).date().isoformat(),
+                 "stale": [{"label": "ARSO Slowenien", "latest_date": "2026-11-30"}]}
+        def row():
+            return self.monitoring(local={"europe_anomaly/index.json": index})["europe_anomaly"]
+
+        self.assertEqual(row()["status"], "incomplete")
+        self.assertIn("ARSO Slowenien 2026-11-30", row()["note"])
+        index["stale"] = []
+        self.assertEqual(row()["status"], "incomplete")
+        index["complete"] = True
+        self.assertEqual(row()["status"], "current")
+
+    def test_ten_minute_data_follow_the_dwd_delivery_rhythm(self):
+        now = datetime.now(timezone.utc)
+        live = {"schema_version": 5, "station_count": 461, "failed_station_count": 4,
+                "generated_at_utc": now.isoformat(), "latest_measurement_utc": (now - timedelta(minutes=50)).isoformat()}
+        self.assertEqual(self.monitoring(remote={"live_10min": live})["live_10min"]["status"], "current")
+        live["latest_measurement_utc"] = (now - timedelta(hours=2)).isoformat()   # zwei Lieferungen verpasst
+        self.assertEqual(self.monitoring(remote={"live_10min": live})["live_10min"]["status"], "delayed")
+
+    def test_ace_with_untyped_fixes_is_incomplete_but_dated_by_ibtracs(self):
+        year = str(datetime.now(timezone.utc).year)
+        recent = (date.today() - timedelta(days=2)).isoformat()
+        ace = {"ready": True, "last_observation": f"{year}-01-05T00:00:00", "basins": {"WP": {}},
+               "untyped_observations": {year: {"GLOBAL": {"observations": 823, "ace": 499.7,
+                                                          "last_time": recent + "T00:00:00"}}}}
+        row = self.monitoring(local={"ace/global.json": ace})["ace_global"]
+        self.assertEqual((row["status"], row["latest"]), ("incomplete", recent))
+        self.assertIn("823 Termine mit 499.7 ACE noch ohne Sturmtyp", row["note"])
+
+    def test_forecast_runs_and_partial_products(self):
+        cycle = (datetime.now(timezone.utc) - timedelta(hours=30)).strftime("%Y-%m-%dT00:00:00Z")
+        days = {f"d{i}": {} for i in range(10)}
+        rows = self.monitoring(
+            local={"data/nao_ao_forecast/ecmwf_indices.json": {"ready": True, "run_utc": cycle, "expected_members": 50}},
+            remote={"strato_height_ecmwf": {"cycle": cycle, "member_count": 51, "days": days},
+                    "monthly_precip": {"observation_data_through": date.today().isoformat(),
+                                       "models_order": ["gefs", "ifs", "aifs"], "regions": {str(i): {} for i in range(17)}}})
+        self.assertEqual(rows["nao_ao_ecmwf"]["status"], "current")
+        self.assertEqual(rows["strato_height_ecmwf"]["status"], "incomplete")      # 10/16 Tage
+        self.assertEqual(rows["monthly_precip"]["status"], "incomplete")           # 3/4 Modelle
+
+    def test_europe_stations_name_the_oldest_sources(self):
+        today = date.today()
+        index = {"generated_at": datetime.now(timezone.utc).isoformat(), "station_count": 12717, "active_station_count": 5483,
+                 "source_latest_observation": {"DWD CDC": today.isoformat(), "IMGW-PIB": (today - timedelta(days=45)).isoformat(),
+                                               "ARSO": (today - timedelta(days=15)).isoformat()}}
+        row = self.monitoring(local={"europe_stations/index.json": index})["europe_stations"]
+        self.assertEqual(row["status"], "current")
+        self.assertTrue(row["note"].index("IMGW-PIB") < row["note"].index("ARSO"))
+
     def test_status_includes_threshold_for_browser_age_recalculation(self):
         row = status.result("x", "Test", "Radar", datetime.now(timezone.utc).isoformat(),
                             None, "1 Bild", cadence="hourly", allowed_delay=1.25, incomplete=True)

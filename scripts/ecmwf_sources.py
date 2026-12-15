@@ -3,8 +3,10 @@
 data.ecmwf.int drosselt Anfragen von geteilten Cloud-Adressen: Im Dezember 2026 antwortete das Portal den
 GitHub-Runnern stundenlang mit HTTP 429, und der Client wartete bis zu 500 × 120 s – die Strato-Höhe brach
 deshalb täglich nach 270 Minuten ohne einen einzigen Vorhersagetag ab. ECMWF spiegelt dieselben Dateien auf
-AWS (ca. 6 min nach dem Portal) und Google Cloud (ca. 1 h danach). Sie werden zuerst gefragt, das Portal nur
-noch zuletzt; jede Quelle bekommt nur wenige kurze Wiederholungen.
+Google Cloud und AWS. Google zuerst: Im ersten Lauf nach der Umstellung (15.12.2026) antwortete AWS schon auf die
+erste Anfrage mit HTTP 503, Google lieferte alle 16 Vorhersagetage in 20 Minuten. Google erhält die ENS-Dateien
+etwa 40 Minuten nach dem Portal, AWS etwa 6 Minuten danach. Das Portal wird nur noch zuletzt gefragt; jede Quelle
+bekommt nur wenige kurze Wiederholungen.
 
 ``FallbackClient`` hat dieselben Methoden ``retrieve`` und ``latest`` wie ``ecmwf.opendata.Client``.
 """
@@ -12,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-SOURCES = ("aws", "google", "ecmwf")
+SOURCES = ("google", "aws", "ecmwf")
 
 
 class FallbackClient:

@@ -28,6 +28,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             scripts/update_nao_ao_maps.py
+            scripts/ecmwf_sources.py
             data/nao_ao_forecast/ecmwf_maps/
       - uses: actions/setup-python@v6
         with:

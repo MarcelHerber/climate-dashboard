@@ -130,6 +130,10 @@ def external_archives():
         "strato_eps": "stratosphere-ecmwf-ens-data/data/stratosphere/ecmwf/ens_current.json",
         "strato_gefs": "stratosphere-ensemble-data/data/stratosphere/ensemble/gefs_current.json",
         "saharastaub": "saharastaub-data/data/saharastaub/current.json",
+        "live_10min": "live-data/current_index.json",
+        "strato_height_ecmwf": "strato-height-ecmwf-data/forecast.json",
+        "strato_height_gefs": "strato-height-gefs-data/forecast.json",
+        "monthly_precip": "state-monthly-precip/state_monthly_precip.json",
     }
     def fetch(item):
         name, suffix = item
@@ -646,6 +650,116 @@ def add_climate_indices(items):
         incomplete=len(mjo.get("daily") or [])<1000))
 
 
+def add_monitoring_products(items, remote):
+    """Produkte, die bisher nur der Watchdog oder niemand überwachte (Dezember 2026)."""
+    live = remote.get("live_10min")
+    if isinstance(live, dict) and live.get("schema_version") == 5:
+        count, failed = live.get("station_count"), live.get("failed_station_count")
+        count = count if isinstance(count, int) else 0
+        failed = failed if isinstance(failed, int) else 0
+        items.append(result("live_10min", "DWD 10-Minuten-Werte · Tagesextreme", "Stationen",
+            live.get("latest_measurement_utc"), live.get("generated_at_utc"),
+            f"{count} Stationen" + (f" · {failed} ohne Daten" if failed else ""),
+            "DWD CDC 10-Minuten-now: Lieferung um :20 und :50 UTC, Messungen bis 30 min davor · "
+            "Tagesextreme aus den 10-Minuten-Extremwerten TX_10/TN_10",
+            cadence="hourly", allowed_delay=1.5, incomplete=count < 300))
+    else:
+        items.append(result("live_10min", "DWD 10-Minuten-Werte · Tagesextreme", "Stationen",
+            None, None, "Live-Datenbranch nicht prüfbar", "Branch live-data, Schema 5 erwartet"))
+
+    europe = read_json("europe_stations/index.json")
+    sources = (europe or {}).get("source_latest_observation") or {}
+    dated = sorted((v, k) for k, v in sources.items() if valid_date(v)) if isinstance(sources, dict) else []
+    if dated:
+        oldest = ", ".join(f"{name} {day}" for day, name in dated[:3])
+        items.append(result("europe_stations", "Europa · Stationsrekorde und Kalender", "Europa",
+            dated[-1][0], europe.get("generated_at"),
+            f"{europe.get('active_station_count', '–')} aktive von {europe.get('station_count', '–')} Stationen · "
+            f"{len(dated)} nationale Quellen",
+            f"Neueste Quelle; älteste Quellenstände: {oldest} (teils monatliche Lieferungen)",
+            allowed_delay=4))
+    else:
+        items.append(result("europe_stations", "Europa · Stationsrekorde und Kalender", "Europa",
+            None, None, "Kein Quellenstand im Index", "europe_stations/index.json"))
+
+    anomaly = read_json("europe_anomaly/index.json") or {}
+    stale = anomaly.get("stale") or []
+    details = [
+        f"{entry.get('label') or entry.get('source') or 'Quelle'} {entry.get('latest_date') or 'ohne Datum'}"
+        for entry in stale if isinstance(entry, dict)
+    ] if isinstance(stale, list) else []
+    note = "Letzter ausgewerteter Tag; einzelne Länder können früher enden"
+    if details:
+        note += " · Ersatzstand: " + ", ".join(details)
+    items.append(result("europe_anomaly", "Europa · Stationsanomalien", "Europa",
+        anomaly.get("data_through"), anomaly.get("generated_at"),
+        f"{anomaly.get('station_count', '–')} Stationen", note,
+        allowed_delay=4, incomplete=not anomaly.get("ready") or anomaly.get("complete") is False or bool(stale)))
+
+    synop = read_json("synop_preliminary/index.json")
+    items.append(result("synop_preliminary", "SYNOP · vorläufige Stationsanomalien", "Stationen",
+        (synop or {}).get("latest_date"), (synop or {}).get("last_file_utc") or (synop or {}).get("generated_at"),
+        f"{(synop or {}).get('stations', '–')} Stationen",
+        "Vorläufige SYNOP-Meldungen, keine amtlichen Tageswerte", allowed_delay=2))
+
+    extremes = read_json("data/dwd_annual_extremes.json")
+    items.append(result("dwd_annual_extremes", "DWD · Jährliche Extremwerte", "Deutschland",
+        (extremes or {}).get("data_through"), (extremes or {}).get("generated_at"),
+        f"{len((extremes or {}).get('areas') or [])} Gebiete · {len((extremes or {}).get('metrics') or {})} Größen",
+        "Letzter eingearbeiteter Messtag", allowed_delay=5))
+
+    nao = read_json("data/nao_ao_forecast/ecmwf_indices.json")
+    members = (nao or {}).get("expected_members")
+    items.append(result("nao_ao_ecmwf", "NAO/AO · ECMWF-Ensembleprognose", "Vorhersagen",
+        (nao or {}).get("run_utc"), (nao or {}).get("generated_at"),
+        f"{members or '–'} Member · 16 Tage",
+        "Modellinitialisierung 00 UTC; ECMWF stellt den Lauf gegen 07:40 UTC bereit · Warnschwelle 48 h",
+        cadence="hourly", allowed_delay=48, incomplete=bool(nao) and nao.get("ready") is not True))
+
+    for key, label, expected_members in (("ecmwf", "ECMWF ENS", 51), ("gefs", "NOAA GEFS", 31)):
+        doc = remote.get(f"strato_height_{key}")
+        days = (doc or {}).get("days") if isinstance(doc, dict) else None
+        n_days = len(days) if isinstance(days, dict) else 0
+        items.append(result(f"strato_height_{key}", f"Stratosphäre · Höhenanomalien {label}", "Atmosphäre",
+            (doc or {}).get("cycle") if isinstance(doc, dict) else None, None,
+            f"{(doc or {}).get('member_count', '–') if isinstance(doc, dict) else '–'} Member · {n_days}/16 Tage",
+            "Modellinitialisierung 00 UTC · Warnschwelle 54 h",
+            cadence="hourly", allowed_delay=54,
+            incomplete=isinstance(doc, dict) and (n_days < 16 or doc.get("member_count") != expected_members)))
+
+    precip = remote.get("monthly_precip")
+    if isinstance(precip, dict):
+        models = precip.get("models_order") or []
+        errors = precip.get("model_errors") or {}
+        regions = precip.get("regions") or {}
+        items.append(result("monthly_precip", "Monatsausblick · Niederschlag", "Vorhersagen",
+            precip.get("observation_data_through"), precip.get("generated_at"),
+            f"{len(regions)}/17 Regionen · {len(models)}/4 Ensemblemodelle",
+            "Beobachtung: HYRAS-Niederschlag, Prognose: GEFS, ECMWF IFS/AIFS und ICON-EU"
+            + (" · Ensemblefehler gemeldet" if errors else ""),
+            allowed_delay=4, incomplete=len(models) < 4 or len(regions) < 17 or bool(errors)))
+    else:
+        items.append(result("monthly_precip", "Monatsausblick · Niederschlag", "Vorhersagen",
+            None, None, "Niederschlags-Datenbranch nicht prüfbar", "state-monthly-precip"))
+
+    ace = read_json("ace/global.json")
+    if ace and ace.get("ready") is True:
+        year = str(datetime.now(timezone.utc).year)
+        untyped = ((ace.get("untyped_observations") or {}).get(year) or {}).get("GLOBAL") or {}
+        latest = max(filter(None, [str(ace.get("last_observation") or "")[:10],
+                                   str(untyped.get("last_time") or "")[:10]]), default=None)
+        note = "Letzter IBTrACS-Termin; gezählt werden nur Termine mit Sturmtyp TS/SS"
+        if untyped.get("observations"):
+            note += (f" · {untyped['observations']} Termine mit {untyped.get('ace')} ACE noch ohne Sturmtyp,"
+                     " nicht gezählt")
+        items.append(result("ace_global", "ACE · tropische Wirbelsturmenergie", "Ozean",
+            latest, ace.get("updated_utc"), f"{len(ace.get('basins') or {})} Regionen",
+            note, allowed_delay=14, incomplete=bool(untyped.get("observations"))))
+    else:
+        items.append(result("ace_global", "ACE · tropische Wirbelsturmenergie", "Ozean",
+            None, None, "ACE-Archiv nicht verfügbar", "ace/global.json"))
+
+
 def build(remote=None):
     items = []
     dwd = read_json("update_status.json")
@@ -891,6 +1005,7 @@ def build(remote=None):
     add_climate_indices(items)
     add_external(items, remote or {})
     add_extended_products(items, remote or {})
+    add_monitoring_products(items, remote or {})
     # Ensembles are fetched per chosen location/model in the browser, not as a
     # central saved archive. No representative run date can be honestly asserted.
     items.append(result("ensembles", "Modell-Ensembles", "Vorhersagen", None, None,

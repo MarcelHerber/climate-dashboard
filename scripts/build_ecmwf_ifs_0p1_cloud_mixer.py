@@ -16,7 +16,10 @@ from pathlib import Path
 import tempfile
 
 import eccodes
-from ecmwf.opendata import Client
+try:
+    from ecmwf_sources import FallbackClient
+except ImportError:  # als Paketmodul importiert (Tests)
+    from scripts.ecmwf_sources import FallbackClient
 import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
@@ -110,7 +113,8 @@ def candidates():
 
 def build(out:Path):
     out.mkdir(parents=True,exist_ok=True)
-    client=Client(source="ecmwf",model="ifs",resol="0p1")
+    # Cloud-Spiegel zuerst, das gedrosselte Portal data.ecmwf.int zuletzt (scripts/ecmwf_sources.py).
+    client=FallbackClient(model="ifs",resol="0p1")
     cycle=None
     for candidate in candidates():
         try:

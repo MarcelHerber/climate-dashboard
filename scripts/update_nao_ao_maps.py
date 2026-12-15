@@ -30,9 +30,13 @@ BASEMAP = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master
 
 
 def fetch_maps(when: date, output: Path) -> tuple[date, dict[tuple[int, int], tuple[np.ndarray, np.ndarray, np.ndarray]]]:
-    from ecmwf.opendata import Client
+    try:
+        from ecmwf_sources import FallbackClient
+    except ImportError:  # als Paketmodul importiert (Tests)
+        from scripts.ecmwf_sources import FallbackClient
     import eccodes
-    client = Client(source="ecmwf", model="ifs", resol="0p25", maximum_retries=2, retry_after=4)
+    # Cloud-Spiegel zuerst, das gedrosselte Portal data.ecmwf.int zuletzt (scripts/ecmwf_sources.py).
+    client = FallbackClient(model="ifs", resol="0p25", maximum_retries=2, retry_after=4)
     with tempfile.TemporaryDirectory() as tmp:
         grib = Path(tmp) / "ens_gh.grib2"
         client.retrieve(
