@@ -207,7 +207,11 @@ async function load(){
       $("arcticUpdated").textContent=Object.keys(data.years).length+" Jahresreihen · DMI Originaldaten";
       ["arcticPngAnnual","arcticPngAnomaly","arcticPdf","arcticCsv"].forEach(id=>$(id).disabled=false);
       const ageDays=Math.floor((Date.now()-Date.parse(data.last_date+"T00:00:00Z"))/86400000);
-      if(ageDays>=2)
+      // updated_utc is the time of our last successful check: recent check + old data = DMI has not published.
+      const checkedHours=(Date.now()-Date.parse(data.updated_utc||""))/3600000;
+      if(ageDays>=2&&checkedHours<=30)
+        setStatus("DMI hat seit dem "+dateText(data.last_date)+" keine neuen Tageswerte veröffentlicht ("+ageDays+" Tage). Zuletzt geprüft: "+dateText(String(data.updated_utc).slice(0,10))+".",true);
+      else if(ageDays>=2)
         setStatus("DMI-Datenstand "+dateText(data.last_date)+" – möglicherweise verzögert ("+ageDays+" Tage). Bitte Datenimport prüfen.",true);
       else
         setStatus("Datenstand "+dateText(data.last_date)+" · "+Object.keys(data.years).length+" Jahresreihen · DMI-Analysen, keine Prognose.");
