@@ -9,6 +9,8 @@
 2. Vorschau-Tags: Open-Graph- und Twitter-Card-Angaben für jede Seite
    (Titel, Beschreibung, Vorschaubild social-preview.png, kanonische URL).
 3. sitemap.xml mit allen Seiten.
+4. Favicon-Verweis auf jeder Seite (bisher nur Startseite und MOSMIX; ohne
+   Verweis sucht der Browser favicon.ico außerhalb des Dashboards).
 
     python tools/prepare_site_meta.py --root _site
 """
@@ -144,6 +146,22 @@ def inject_meta(page: Path) -> bool:
     return True
 
 
+# ---------------------------------------------------------------- 4. Favicon
+ICON_RE = re.compile(r'<link\b[^>]*\brel=["\']?(?:shortcut )?icon\b', re.IGNORECASE)
+ICON_TAG = '<link rel="icon" type="image/png" href="favicon.png">'
+
+
+def add_icon(page: Path) -> bool:
+    s = page.read_text(encoding="utf-8")
+    if ICON_RE.search(s):
+        return False
+    m = re.search(r"</title>", s) or re.search(r"<head\b[^>]*>", s)
+    if not m:
+        return False
+    page.write_text(s[:m.end()] + "\n" + ICON_TAG + s[m.end():], encoding="utf-8")
+    return True
+
+
 # ---------------------------------------------------------------- 3. Sitemap
 def write_sitemap(root: Path, pages: list[Path], today: str) -> int:
     urls = []
@@ -162,8 +180,10 @@ def run(root: Path, today: str | None = None) -> dict:
     pages = sorted(p for p in root.glob("*.html") if p.name != "404.html")
     prefilled = prefill_index(root)
     tagged = sum(inject_meta(p) for p in pages)
+    icons = sum(add_icon(p) for p in pages) if (root / "favicon.png").is_file() else 0
     n = write_sitemap(root, pages, today)
-    return {"prefilled": prefilled, "tagged": tagged, "sitemap": n, "preview": (root / PREVIEW).is_file()}
+    return {"prefilled": prefilled, "tagged": tagged, "icons": icons, "sitemap": n,
+            "preview": (root / PREVIEW).is_file()}
 
 
 def main() -> int:
@@ -172,7 +192,7 @@ def main() -> int:
     args = ap.parse_args()
     r = run(args.root)
     print(f"Startseite vorbefüllt: {', '.join(r['prefilled']) or '–'}; Vorschau-Tags: {r['tagged']} Seiten; "
-          f"sitemap.xml: {r['sitemap']} URLs; Vorschaubild {'vorhanden' if r['preview'] else 'FEHLT'}")
+          f"Favicon ergänzt: {r['icons']} Seiten; sitemap.xml: {r['sitemap']} URLs; Vorschaubild {'vorhanden' if r['preview'] else 'FEHLT'}")
     if not r["preview"]:
         print(f"::warning title=Vorschaubild fehlt::{PREVIEW} ist nicht im Pages-Artefakt.")
     return 0
