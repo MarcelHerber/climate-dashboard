@@ -132,6 +132,23 @@
       .map(key=>({key,level:decoded[key][index]}))
       .sort((a,b)=>b.level-a.level);
   }
+  // Nebel aus DWD MOSMIX-L: Stationspunkte (nur Deutschland), keine Rasterfelder.
+  function fogPoints() {
+    const p=data&&data.periods[currentPeriod];
+    return p&&p.points&&Array.isArray(p.points.fog)?p.points.fog:[];
+  }
+  function showFogPoints() {
+    return currentType==="all"||currentType==="fog";
+  }
+  // MOSMIX-Nebel ohne eine einzige Stunde im Fenster: keine Aussage, keine Entwarnung.
+  function fogMissing() {
+    const p=data&&data.periods[currentPeriod];
+    if(!data||!data.fog_source||!p)return false;
+    return !(Number(p.samples&&p.samples.fog)>0)||!(p.points&&Array.isArray(p.points.fog));
+  }
+  function visibilityText(m) {
+    return m<100?"unter 100 m":m.toLocaleString("de-DE")+" m";
+  }
   function paintGlyph(ctx,type,x,y,w,h) {
     if(w<5||h<5)return;
     ctx.save();
@@ -236,6 +253,15 @@
         }
       }
       ctx.globalAlpha=1;
+      if(showFogPoints()){
+        const radius=currentType==="fog"?5:4;
+        ctx.lineWidth=1.4;ctx.strokeStyle=TYPES.fog.color;ctx.fillStyle=SEVERITY[1];
+        fogPoints().forEach(([lat,lon])=>{
+          if(!b.contains([lat,lon]))return;
+          const pt=this._map.latLngToContainerPoint([lat,lon]);
+          ctx.beginPath();ctx.arc(pt.x,pt.y,radius,0,2*Math.PI);ctx.fill();ctx.stroke();
+        });
+      }
     }
   });
   overlay=new RiskCanvas().addTo(map);
@@ -296,14 +322,22 @@
       for(let i=0;i<arr.length;i++){if(arr[i])cells++;if(arr[i]>max)max=arr[i];}
       return {key,max,cells};
     }).filter(Boolean);
+    if(!decoded.fog&&data.fog_source){
+      stat.push(fogMissing()?{key:"fog",missing:true}
+        :{key:"fog",max:p.points.fog.length?1:0,stations:p.points.fog.length});
+    }
     const displayed=currentType==="all"?stat:stat.filter(s=>s.key===currentType);
     $("metrics").replaceChildren();
     displayed.forEach(s=>{
       const box=document.createElement("div");box.className="metric";
-      const strong=document.createElement("strong");strong.textContent=NAMES[s.max];
-      strong.style.color=s.max>=3?"#b73543":"#263e55";
+      const strong=document.createElement("strong");strong.textContent=s.missing?"Keine Daten":NAMES[s.max];
+      strong.style.color=s.missing?"#8a5a00":s.max>=3?"#b73543":"#263e55";
       const small=document.createElement("span");
-      small.textContent=TYPES[s.key].name+" · "+s.cells.toLocaleString("de-DE")+" Rasterfelder";
+      small.textContent=TYPES[s.key].name+" · "+(s.missing
+        ? "keine MOSMIX-Werte für dieses Fenster"
+        : s.stations!==undefined
+        ? s.stations.toLocaleString("de-DE")+" MOSMIX-Stationen (nur Deutschland)"
+        : s.cells.toLocaleString("de-DE")+" Rasterfelder");
       box.append(strong,small);$("metrics").append(box);
     });
     if(!displayed.length){
@@ -312,8 +346,12 @@
       $("metrics").append(msg);
     }
     const available=Object.entries(p.samples).filter(([key,count])=>count>0).map(([key])=>TYPES[key].name);
+    const fogHours=Number(p.samples.fog||0);
+    const fogNote=!data.fog_source?""
+      :fogMissing()?" Nebel (MOSMIX): für dieses Fenster keine Daten."
+      :fogHours<currentDuration?" Nebel (MOSMIX) nur für "+fogHours+" von "+currentDuration+" Stunden dieses Fensters.":"";
     $("availability").textContent="Berechnet: "+(available.join(", ")||"keine")+
-      ". Fehlende Parameter bleiben transparent.";
+      ". Fehlende Parameter bleiben transparent."+fogNote;
     const counts=p.rain_intervals_available || {};
     const availableIntervals=[1,3,6,24]
       .filter(d=>d<=currentDuration && Number(counts[String(d)])>0)
@@ -458,8 +496,30 @@
       val.style.color=item.level>=3?"#c4364b":"#364c63";
       row.append(label,val);wrapper.append(row);
     });
+    if(showFogPoints()&&fogMissing()){
+      const row=document.createElement("div");row.className="popup-row";
+      const label=document.createElement("span");label.textContent=TYPES.fog.name;
+      const val=document.createElement("span");val.className="popup-risk";val.textContent="Keine Daten";
+      row.append(label,val);wrapper.append(row);
+    }else if(showFogPoints()){
+      const click=map.latLngToContainerPoint(event.latlng);
+      let nearest=null,best=12;
+      fogPoints().forEach(point=>{
+        const d=click.distanceTo(map.latLngToContainerPoint([point[0],point[1]]));
+        if(d<best){best=d;nearest=point;}
+      });
+      if(nearest){
+        const row=document.createElement("div");row.className="popup-row";
+        const label=document.createElement("span");label.textContent="Nebel · MOSMIX "+nearest[3];
+        const val=document.createElement("span");val.className="popup-risk";
+        val.textContent="Gelb · Sicht "+visibilityText(nearest[2]);
+        row.append(label,val);wrapper.append(row);
+      }
+    }
     const tip=document.createElement("p");tip.className="note";
-    tip.textContent="Rasterwerte: maximale Gefahrenstufe innerhalb des gewählten "+currentDuration+"-h-Fensters. Keine amtliche Warnung.";
+    tip.textContent="Rasterwerte: maximale Gefahrenstufe innerhalb des gewählten "+currentDuration+"-h-Fensters."+
+      (data.fog_source?" Nebel: DWD MOSMIX-L-Stationen in Deutschland, geringste Sichtweite im Fenster.":"")+
+      " Keine amtliche Warnung.";
     wrapper.append(tip);
     L.popup({maxWidth:320}).setLatLng(event.latlng).setContent(wrapper).openOn(map);
   });
@@ -477,6 +537,10 @@
     doc.periods.forEach((p,i)=>{
       if(p.start_h!==i*duration||p.end_h!==(i+1)*duration)
         throw Error("Ungültige Vorhersagezeiten");
+      const fog=p.points&&p.points.fog;
+      if(fog!==undefined&&fog!==null&&(!Array.isArray(fog)||!fog.every(x=>Array.isArray(x)&&x.length===4&&
+         Number.isFinite(x[0])&&Number.isFinite(x[1])&&Number.isFinite(x[2])&&x[2]>=0&&x[2]<500&&typeof x[3]==="string")))
+        throw Error("Ungültige Nebelstationen");
     });
   }
   async function load() {

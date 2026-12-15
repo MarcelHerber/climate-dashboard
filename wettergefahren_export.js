@@ -222,7 +222,11 @@
       top+=16;
       for(const key of Object.keys(state.TYPES)){
         roundRect(ctx,x,top,31,25,4,"#ecf1f5");
-        state.paintGlyph(ctx,key,x,top,31,25);
+        if(key==="fog"&&state.data.fog_source){
+          // Nebel aus MOSMIX: Stationspunkt wie auf der Karte.
+          ctx.save();ctx.beginPath();ctx.arc(x+15.5,top+12.5,5,0,2*Math.PI);
+          ctx.fillStyle=state.SEVERITY[1];ctx.fill();ctx.lineWidth=1.4;ctx.strokeStyle=state.TYPES.fog.color;ctx.stroke();ctx.restore();
+        }else state.paintGlyph(ctx,key,x,top,31,25);
         text(ctx,state.TYPES[key].name,x+41,top+17,"12px Arial");
         top+=40;
       }
@@ -233,6 +237,8 @@
     text(ctx,selected,x,top+50,"12px Arial",PALETTE.muted);
     text(ctx,"Fenster: "+state.currentDuration+" h",x,top+82,"12px Arial",PALETTE.muted);
     text(ctx,"Auswerteraster: "+state.data.grid.step+"°",x,top+104,"12px Arial",PALETTE.muted);
+    if(state.data.fog_source)
+      text(ctx,"Nebel: DWD-MOSMIX-Stationen, nur Deutschland",x,top+126,"12px Arial",PALETTE.muted);
   }
 
   async function renderExportCanvas() {

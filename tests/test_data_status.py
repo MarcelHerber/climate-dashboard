@@ -22,7 +22,9 @@ class DataStatusTests(unittest.TestCase):
         rows = self.monitoring()
         self.assertEqual(set(rows), {"live_10min", "europe_stations", "europe_anomaly", "synop_preliminary",
                                      "dwd_annual_extremes", "nao_ao_ecmwf", "strato_height_ecmwf",
-                                     "strato_height_gefs", "monthly_precip", "ace_global"})
+                                     "strato_height_gefs", "monthly_precip", "ace_global",
+                                     "decade_temperature", "decade_precip", "decade_pressure", "decade_snow",
+                                     "decade_extra_kl", "decade_extra_rr"})
         self.assertTrue(all(row["status"] == "unknown" for row in rows.values()))
 
     def test_europe_anomaly_ready_with_stale_source_is_incomplete(self):
@@ -37,6 +39,13 @@ class DataStatusTests(unittest.TestCase):
         self.assertEqual(row()["status"], "incomplete")
         index["complete"] = True
         self.assertEqual(row()["status"], "current")
+
+    def test_decade_records_turn_red_after_ten_days(self):
+        doc = {"data_through": (date.today() - timedelta(days=11)).isoformat(), "generated_at": "x", "source": "DWD CDC"}
+        rows = self.monitoring(local={"data/dwd_decade_records.json": doc,
+                                      "data/dwd_decade_snow_records.json": dict(doc, data_through=date.today().isoformat())})
+        self.assertEqual(rows["decade_temperature"]["status"], "delayed")
+        self.assertEqual(rows["decade_snow"]["status"], "current")
 
     def test_ten_minute_data_follow_the_dwd_delivery_rhythm(self):
         now = datetime.now(timezone.utc)

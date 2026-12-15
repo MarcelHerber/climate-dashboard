@@ -168,6 +168,31 @@ class GribTests(unittest.TestCase):
 
 
 @unittest.skipIf(eccodes is None, "ecCodes fehlt")
+def write_mosmix(root, issue, first, hours, foggy):
+    """Synthetic mosmix-data layout: manifest.json + maps/visibility/<UTC-Tag>.json, 120 stations.
+
+    foggy maps station index -> {hour offset from CYCLE: visibility in km}; all other values are 10 km.
+    """
+    root = Path(root)
+    stations = [{"id": f"{i:05d}", "name": f"S{i:03d}", "lat": 50.0 + i * 0.01, "lon": 8.0 + i * 0.01} for i in range(120)]
+    frames, days = [], {}
+    for k in range(hours):
+        valid = first + dt.timedelta(hours=k)
+        offset = int((valid - CYCLE).total_seconds() // 3600)
+        values = [foggy.get(i, {}).get(offset, 10.0) for i in range(len(stations))]
+        day = valid.strftime("%Y-%m-%d")
+        days.setdefault(day, []).append(values)
+        frames.append({"key": valid.isoformat(), "valid": valid.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                       "path": f"maps/visibility/{day}.json", "slot": len(days[day]) - 1})
+    (root / "maps" / "visibility").mkdir(parents=True)
+    for day, values in days.items():
+        (root / "maps" / "visibility" / f"{day}.json").write_text(json.dumps({"mode": "visibility", "values": values}))
+    (root / "manifest.json").write_text(json.dumps({
+        "product": "DWD MOSMIX-L", "issue_time": issue.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+        "bounds": [5.45, 47.15, 15.55, 55.15], "stations": stations, "modes": {"visibility": frames}}))
+    return root
+
+
 class HazardsV1Tests(unittest.TestCase):
     """Ganzer ICON-EU-Gefahrenlauf gegen einen nachgebildeten DWD-v1-Server."""
 
@@ -198,14 +223,14 @@ class HazardsV1Tests(unittest.TestCase):
         put("TMIN_2M", hourly, lambda h: grib(np.full(n, 270.0), stat="min", start_min=block(h) * 60, length_min=(h - block(h)) * 60))
         self.files, self.pages = files, pages
 
-    def run_build(self, out):
+    def run_build(self, out, mosmix=None):
         def get(url, retries=2, timeout=30, **_):
             return self.pages.get(url)
         with patch.object(self.mod, "request_bytes", side_effect=lambda url, retries=3: self.files.get(url)), \
              patch.object(dwd, "http_get", side_effect=get):
             now = CYCLE + dt.timedelta(hours=7)
             cycle = self.mod.choose_cycle(now)
-            self.mod.build(cycle, out / "current.json")
+            self.mod.build(cycle, out / "current.json", mosmix)
             return cycle
 
     def test_complete_run_publishes_all_windows_and_marks_missing_visibility(self):
@@ -222,6 +247,53 @@ class HazardsV1Tests(unittest.TestCase):
                 self.assertEqual(period["samples"]["wind"], 24)                    # stündliche Böen bis +120 h
             six = json.loads((out / "current_6h.json").read_text())
             self.assertEqual(six["periods"][5]["samples"]["wind"], 6)              # +30..+36
+
+    def test_mosmix_fog_points_fill_the_missing_visibility(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            mosmix = write_mosmix(out / "mosmix", issue=CYCLE - dt.timedelta(hours=3), first=CYCLE + dt.timedelta(hours=1),
+                                  hours=126, foggy={0: {3: 0.3, 30: 0.0}, 1: {3: 0.6}})
+            self.run_build(out, mosmix)
+            doc = json.loads((out / "current.json").read_text())
+            self.assertNotIn("fog", doc["unavailable"])
+            self.assertEqual(doc["fog_source"]["stations"], 120)
+            self.assertIn("nur Deutschland", doc["notes"]["fog"].replace("außerhalb Deutschlands", "nur Deutschland"))
+            first, second = doc["periods"][0], doc["periods"][1]
+            self.assertIsNone(first["layers"]["fog"])                              # Punkte statt Raster
+            self.assertEqual(first["points"]["fog"], [[50.0, 8.0, 300, "S000"]])    # 600 m zählt nicht
+            self.assertEqual(second["points"]["fog"], [[50.0, 8.0, 0, "S000"]])
+            self.assertEqual(first["samples"]["fog"], 24)
+            six = json.loads((out / "current_6h.json").read_text())
+            self.assertEqual(six["periods"][0]["points"]["fog"][0][2], 300)
+            self.assertEqual(six["periods"][1]["points"]["fog"], [])
+
+    def test_mosmix_coverage_age_and_missing_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            late = write_mosmix(Path(tmp) / "late", issue=CYCLE + dt.timedelta(hours=3),
+                                first=CYCLE + dt.timedelta(hours=4), hours=30, foggy={})
+            result, reason = self.mod.mosmix_fog_points(late, CYCLE)
+            self.assertIsNone(reason)
+            self.assertEqual(result["windows"][0]["hours"], 3)                     # +4..+6 von 0..6 h
+            none = write_mosmix(Path(tmp) / "none", issue=CYCLE + dt.timedelta(hours=7),
+                                first=CYCLE + dt.timedelta(hours=8), hours=30, foggy={})
+            result, _ = self.mod.mosmix_fog_points(none, CYCLE)
+            self.assertEqual(result["windows"][0], {"points": None, "hours": 0})   # keine Aussage statt Entwarnung
+            self.assertEqual(result["windows"][1]["points"], [])                   # +8..+12 vorhanden, kein Nebel
+            old = write_mosmix(Path(tmp) / "old", issue=CYCLE - dt.timedelta(hours=40),
+                               first=CYCLE - dt.timedelta(hours=39), hours=60, foggy={})
+            self.assertIsNone(self.mod.mosmix_fog_points(old, CYCLE)[0])
+            self.assertIn("passt nicht", self.mod.mosmix_fog_points(old, CYCLE)[1])
+            self.assertIsNone(self.mod.mosmix_fog_points(Path(tmp) / "fehlt", CYCLE)[0])
+
+    def test_without_mosmix_fog_stays_marked_unavailable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            self.run_build(out, out / "fehlt")
+            doc = json.loads((out / "current.json").read_text())
+            self.assertIn("VIS", doc["unavailable"]["fog"])
+            self.assertIn("MOSMIX-Daten nicht lesbar", doc["unavailable"]["fog"])
+            self.assertIsNone(doc["fog_source"])
+            self.assertEqual(doc["periods"][0]["points"], {})
 
     def test_gap_in_gusts_fails_instead_of_publishing(self):
         del self.files[dwd.url_for("icon-eu", "VMAX_10M", CYCLE, 100)]

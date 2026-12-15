@@ -2,6 +2,10 @@ name: DWD Dekadenrekorde · TMK Sonne Böen Regen-Summen
 
 on:
   workflow_dispatch:
+  # Wöchentlicher vollständiger Neuaufbau (Mo–Fr gestaffelt, 10–45 min). Bis Dezember 2026 nur manuell
+  # gestartet; die Daten standen dadurch seit August bzw. November still.
+  schedule:
+    - cron: "17 3 * * 5"
   push:
     branches: [main]
     paths:
@@ -28,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

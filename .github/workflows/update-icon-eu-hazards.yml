@@ -32,6 +32,7 @@ jobs:
           python -m py_compile scripts/update_icon_eu_hazards.py
           node --check wettergefahren.js
           node --check wettergefahren_export.js
+          node --test tests/test_wettergefahren_fog.cjs
           grep -q 'coverage_bounds' wettergefahren.js
           grep -q 'aspect-ratio' wettergefahren.css
           python - <<'PY'
@@ -68,10 +69,22 @@ jobs:
              for i in range(0,len(stream),3))==140000
           print("0,125°-Raster, 6/12/24-h-Fenster und verlustfreie RLE-Kodierung geprüft")
           PY
+      - name: MOSMIX-Sichtweiten für die Nebelebene laden
+        # Seit Dezember 2026 fehlt die ICON-EU-Sichtweite (VIS) in DWD Open Data v1. Nebel kommt dann aus
+        # MOSMIX-L (nur Deutschland). Fehlt der Branch, bleibt Nebel als nicht verfügbar gekennzeichnet.
+        run: |
+          rm -rf /tmp/mosmix && mkdir -p /tmp/mosmix
+          if git fetch --depth=1 origin +refs/heads/mosmix-data:refs/remotes/origin/mosmix-data; then
+            git archive origin/mosmix-data data/mosmix/manifest.json data/mosmix/maps/visibility \
+              | tar -x -C /tmp/mosmix || echo "MOSMIX-Sichtweiten nicht lesbar."
+          else
+            echo "Branch mosmix-data nicht erreichbar."
+          fi
       - name: Neuesten vollständigen ICON-EU-Lauf auswerten
         run: |
           mkdir -p /tmp/icon-hazards-build
-          python scripts/update_icon_eu_hazards.py --output /tmp/icon-hazards-build/current.json
+          python scripts/update_icon_eu_hazards.py --output /tmp/icon-hazards-build/current.json \
+            --mosmix /tmp/mosmix/data/mosmix
       - name: Erst bei plausiblen Kartendaten veröffentlichen
         run: |
           python - <<'PY'
@@ -109,6 +122,12 @@ jobs:
                       check_layer(encoded,name=="fog")
                   assert period["layers"]["wind"] and period["layers"]["rain"]
                   assert period["rain_intervals_available"][str(min(duration,6))]>=1
+                  # MOSMIX-Nebelpunkte: nur Deutschland, Sicht < 500 m.
+                  # null = keine MOSMIX-Stunde im Fenster (keine Aussage, keine Entwarnung)
+                  for lat,lon,vis_m,name in ((period.get("points") or {}).get("fog") or []):
+                      assert 47<=lat<=55.5 and 5<=lon<=16 and 0<=vis_m<500 and isinstance(name,str)
+              if doc.get("fog_source"):
+                  assert doc["fog_source"]["product"]=="DWD MOSMIX-L" and "fog" not in doc["unavailable"]
               print(f"{120//duration} x {duration} h ICON-EU Wind/Regen geprüft",
                     doc["run_utc"])
           PY
