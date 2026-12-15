@@ -340,6 +340,41 @@ def render_map(lats, lons, values, day: date, mode: str, path: Path, mean: float
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, facecolor="white", dpi=130)
     plt.close(fig)
+    compact_png(path)
+
+
+def compact_png(path: Path, max_mean_error: float = 3.0) -> bool:
+    """Store a map as 256-colour palette PNG (≈ -75 % size, visually identical for the
+    classed colour scales). Keeps the original if Pillow is missing or the error is unusual."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return False
+    try:
+        with Image.open(path) as im:
+            if im.mode == "P":
+                return False
+            rgba = im.convert("RGBA")
+        pal = rgba.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+        err = np.abs(np.asarray(rgba, dtype=np.int16)[..., :3] -
+                     np.asarray(pal.convert("RGBA"), dtype=np.int16)[..., :3]).mean()
+        if err > max_mean_error:
+            return False
+        tmp = path.with_name(path.name + ".tmp")
+        pal.save(tmp, "PNG", optimize=True)
+        if tmp.stat().st_size >= path.stat().st_size:
+            tmp.unlink()
+            return False
+        tmp.replace(path)
+        return True
+    except Exception as exc:  # never fail the map run because of the size optimisation
+        print(f"PNG-Optimierung übersprungen ({path.name}): {exc}")
+        return False
+
+
+def compact_existing_maps(output: Path) -> int:
+    """One-time catch-up: convert maps written before palette PNGs were introduced."""
+    return sum(compact_png(p) for p in sorted((output / "maps").glob("*.png")))
 
 
 def load_reference(client, month: int, output: Path, workspace: Path):
@@ -574,6 +609,9 @@ def main():
     parser.add_argument("--output",type=Path,default=OUTPUT)
     parser.add_argument("--max-new-days",type=int,default=4)
     args=parser.parse_args()
+    converted=compact_existing_maps(args.output)
+    if converted:
+        print(f"{converted} vorhandene Karten als Paletten-PNG gespeichert")
     result=build(output=args.output,max_new_days=args.max_new_days)
     print(f"Ready: {result['latest_date']} | {len(result['days'])} available real ERA5 maps")
 

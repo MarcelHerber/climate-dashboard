@@ -7,6 +7,8 @@ mkdir -p _site/data
 
 required_root_files=(
   index.html
+  favicon.png
+  social-preview.png
   js/loader.js
   js/core.js
   js/uebersicht.js
@@ -2150,9 +2152,13 @@ if [ -s data/rekordlabor/contrast/index.json ]; then
 fi
 du -sh _site
 
-# Opt-in only while the isolated performance experiment is evaluated.
-# The regular Pages deployment keeps its existing loading behavior.
-if [ -n "${DASHBOARD_LOADING_STAGE:-}" ]; then
+# Startseiten-Skripte werden standardmäßig mit defer geladen (Stufe "defer" des
+# Lighthouse-Experiments vom 20.11.2026, nachgemessen 15.12.2026: mobil erster
+# Bildaufbau ~40 % und gefüllte Übersicht ~30 % früher, alle Reiter unverändert).
+# Abschalten: DASHBOARD_LOADING_STAGE=off · andere Stufen: extract | lazy (lazy passt
+# derzeit nicht zum aktuellen Export-Code).
+DASHBOARD_LOADING_STAGE="${DASHBOARD_LOADING_STAGE:-defer}"
+if [ "$DASHBOARD_LOADING_STAGE" != "off" ]; then
   python scripts/optimize_dashboard_loading.py _site --stage "$DASHBOARD_LOADING_STAGE"
   if [[ -f _site/dashboard_main.js ]]; then
     node --check _site/dashboard_main.js
@@ -2182,6 +2188,12 @@ grep -Fq 'bundeslaender_rekord.html' _site/mobile_navigation.js
 # All runtime libraries are shipped locally; a forgotten vendor upload is a hard error.
 test -d vendor || { echo "FEHLER: vendor/ fehlt"; exit 1; }
 cp -a vendor _site/vendor
+# Große JSON-Archive vorkomprimieren (GitHub Pages erlaubt höchstens 1 GB). Läuft bewusst
+# NACH allen Datenprüfungen und VOR der Versionierung, damit json_gzip_loader.js einen
+# Cache-Hash erhält. Dateien im Hauptverzeichnis (z. B. data.json) bleiben unverändert.
+# Startseite mit echtem Datenstand vorbefüllen, Vorschau-Tags (Open Graph) und sitemap.xml.
+python tools/prepare_site_meta.py --root _site
+python tools/compress_site_json.py --root _site
 mapfile -t asset_html < <(find _site -maxdepth 1 -type f -name '*.html' -printf '%f\n' | sort)
 if (( ${#asset_html[@]} == 0 )); then
   echo "FEHLER: Keine HTML-Seiten im Pages-Build"
