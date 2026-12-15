@@ -103,7 +103,7 @@ jobs:
       - name: Repository auschecken
         uses: actions/checkout@v6
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Python einrichten
         uses: actions/setup-python@v6
@@ -362,6 +362,7 @@ jobs:
           python scripts/update_met_eireann_ireland_station_cache.py --self-test
           python scripts/update_met_eireann_ireland_current.py --self-test
           python scripts/update_europe_station_records_all_sources.py --self-test
+          python -m unittest discover -s tests -p test_europe_slovenia_fallback.py -v
 
       - name: Alle Europa-Stationsquellen aktualisieren
         shell: bash
@@ -501,7 +502,12 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add europe_stations
+          # Nur die eigenen Dateien übernehmen: europe_stations/dwd_daily_map pflegt update-dwd-daily-map.yml.
+          git add -A -- europe_stations ':(exclude)europe_stations/dwd_daily_map'
+          if ! git diff --cached --quiet -- europe_stations/dwd_daily_map; then
+            echo "::error::Europa-Lauf würde die DWD-Tageskarte verändern."
+            exit 1
+          fi
 
           if git diff --cached --quiet; then
             echo "Keine Änderungen an den Europa-Stationsdaten."
