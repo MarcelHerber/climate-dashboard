@@ -20,7 +20,11 @@ from pathlib import Path
 
 import eccodes
 import numpy as np
-from ecmwf.opendata import Client
+
+try:
+    from ecmwf_sources import FallbackClient
+except ImportError:  # als Paketmodul importiert (Tests)
+    from scripts.ecmwf_sources import FallbackClient
 
 ROOT=Path(__file__).resolve().parents[1]
 REFERENCE=ROOT/"data/nao_ao_forecast/eof_reference.json"
@@ -189,7 +193,8 @@ def build(output:Path=OUTPUT, reference_file:Path=REFERENCE, run:date|None=None,
     if doc.get("schema")!=1 or doc.get("ready") is not True:
         raise RuntimeError("No verified EOF reference basis")
     ref=precompute(doc)
-    client=client or Client(source="ecmwf",model="ifs",resol="0p25",maximum_retries=2,retry_after=4)
+    # Cloud-Spiegel zuerst, das gedrosselte Portal data.ecmwf.int zuletzt.
+    client=client or FallbackClient(maximum_retries=2,retry_after=4)
     if run is None:
         when=latest_complete_run(client)
         previous=published_run(output)

@@ -11,6 +11,7 @@ on:
     paths:
       - ".github/workflows/update-ecmwf-nao-ao-indices.yml"
       - "scripts/update_ecmwf_nao_ao_indices.py"
+      - "scripts/ecmwf_sources.py"
       - "tests/test_ecmwf_nao_ao_indices.py"
 permissions:
   contents: write
@@ -30,6 +31,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             scripts/update_ecmwf_nao_ao_indices.py
+            scripts/ecmwf_sources.py
             tests/test_ecmwf_nao_ao_indices.py
             data/nao_ao_forecast/
       - uses: actions/setup-python@v6
