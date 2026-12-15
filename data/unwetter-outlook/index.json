@@ -1,0 +1,34 @@
+{
+ "schema": 1,
+ "regions": {
+  "europe": {
+   "label": "Europa",
+   "model": "ECMWF IFS ENS (51 Member, 0,25°)",
+   "experimental": false,
+   "run": "2026-12-15T00:00Z",
+   "generated": "2026-12-15T11:33Z",
+   "max_levels": [
+    2,
+    2,
+    2
+   ],
+   "runs": [
+    "2026121500"
+   ]
+  },
+  "central": {
+   "label": "Mitteleuropa",
+   "model": "DWD ICON-D2-EPS (20 Member, 2,2 km)",
+   "experimental": true,
+   "run": "2026-12-15T09:00Z",
+   "generated": "2026-12-15T11:33Z",
+   "max_levels": [
+    3
+   ],
+   "runs": [
+    "2026121509"
+   ]
+  }
+ },
+ "updated": "2026-12-15T11:33Z"
+}
