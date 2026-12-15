@@ -56,6 +56,8 @@ class SiteMeta(unittest.TestCase):
             (root / "update_status.json").write_text(json.dumps(STATUS), encoding="utf-8")
             (root / "meereis.html").write_text("<html><head><title>Meereis &amp; mehr</title></head><body></body></html>")
             (root / psm.PREVIEW).write_bytes(b"\x89PNG")
+            (root / "favicon.png").write_bytes(b"\x89PNG")
+            (root / "mosmix.html").write_text('<html><head><title>M</title><link rel="icon" type="image/png" href="./favicon.png?v=1"></head></html>')
             r = psm.run(root, today="2026-12-15")
             idx = (root / "index.html").read_text(encoding="utf-8")
             self.assertIn('id="overviewTimestamp" class="overview-timestamp">Datenstand: 02.07.26, 00:05<', idx)
@@ -66,11 +68,16 @@ class SiteMeta(unittest.TestCase):
             other = (root / "meereis.html").read_text(encoding="utf-8")
             self.assertIn('<meta property="og:title" content="Meereis &amp; mehr">', other)
             self.assertIn('<meta name="description"', other)          # Fallback ergänzt
-            self.assertEqual(r["tagged"], 2)
-            self.assertEqual(psm.run(root, today="2026-12-15")["tagged"], 0)   # idempotent
+            self.assertEqual(r["tagged"], 3)
+            # Favicon: ergänzt, wo es fehlt; vorhandene Verweise bleiben unverändert
+            self.assertEqual(r["icons"], 2)
+            self.assertIn(psm.ICON_TAG, other)
+            self.assertEqual((root / "mosmix.html").read_text().count('rel="icon"'), 1)
+            again = psm.run(root, today="2026-12-15")
+            self.assertEqual((again["tagged"], again["icons"]), (0, 0))   # idempotent
             sitemap = (root / "sitemap.xml").read_text()
             self.assertIn("<loc>https://marcelherber.github.io/climate-dashboard/meereis.html</loc>", sitemap)
-            self.assertEqual(sitemap.count("<url>"), 2)
+            self.assertEqual(sitemap.count("<url>"), 3)
 
     def test_every_source_page_has_a_description(self):
         missing = [p.name for p in sorted(ROOT.glob("*.html")) if '<meta name="description"' not in p.read_text(encoding="utf-8")]
