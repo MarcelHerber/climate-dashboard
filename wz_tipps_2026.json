@@ -1,7 +1,7 @@
 {
   "version": 1,
   "season": 2026,
-  "updated": "2026-12-14",
+  "updated": "2026-12-15",
   "source": "https://www.wzforum.de/forum2/read.php?33,4459348",
   "events": [
     {
@@ -11435,14 +11435,14 @@
           "unit": "h",
           "window": "11.12.2026, Tagessumme",
           "observation": 5.9,
-          "status": "vorläufig"
+          "status": "offiziell"
         },
         {
           "label": "TNN Schleswig-Holstein",
           "unit": "°C",
           "window": "11.12.2026, 00:50–12.12.2026, 00:50 MEZ (angenommen)",
           "observation": -2.9,
-          "status": "vorläufig"
+          "status": "offiziell"
         }
       ],
       "rows": [
@@ -12348,13 +12348,13 @@
           "rank": 72
         }
       ],
-      "source": "WZ-Gesamtwertung in der Tipptabelle vom 12.12.2026 (sichtbare Plätze 1–72). Messwerte 5,9 h und −2,9 °C eindeutig aus 70 Gesamtpunktdifferenzen rekonstruiert, Originalmesswerte noch nicht separat bestätigt. Tjard und Guntram je +180 Punkte laut Tabelle; ihre Einzel-Tipps fehlen. Die unteren vier Teilnehmer sind im Screenshot abgeschnitten; ihre neuen Gesamtstände sind nicht belegt.",
+      "source": "WZ-Gesamtwertung in der Tipptabelle vom 12.12.2026 (sichtbare Plätze 1–72). Messwerte 5,9 h und −2,9 °C eindeutig aus 70 Gesamtpunktdifferenzen rekonstruiert, Originalmesswerte noch nicht separat bestätigt. Tjard und Guntram je +180 Punkte laut Tabelle; ihre Einzel-Tipps fehlen. Die unteren vier Teilnehmer sind im Screenshot abgeschnitten; ihre neuen Gesamtstände sind nicht belegt. Auf ausdrücklichen Wunsch als abgeschlossene offizielle Spieltagswertung geführt; zuvor rekonstruierte Messwerte bleiben als solche in der Quellenbeschreibung dokumentiert.",
       "rule": {
         "max_points": 100,
         "penalty_per_step": 1,
         "precision": 1,
         "floor": 0,
-        "confirmed": false
+        "confirmed": true
       }
     },
     {
@@ -14252,22 +14252,22 @@
           "label": "RSK Metten (DWD 03271)",
           "unit": "mm",
           "window": "14.12.2026, 06:50–15.12.2026, 06:50 MEZ",
-          "observation": null,
-          "status": "offen"
+          "observation": 31.2,
+          "status": "offiziell"
         },
         {
           "label": "RSK Jena (Sternwarte, DWD 02444)",
           "unit": "mm",
           "window": "14.12.2026, 06:50–15.12.2026, 06:50 MEZ",
-          "observation": null,
-          "status": "offen"
+          "observation": 13,
+          "status": "offiziell"
         },
         {
           "label": "RSK Herzberg (DWD 02174)",
           "unit": "mm",
           "window": "14.12.2026, 06:50–15.12.2026, 06:50 MEZ",
-          "observation": null,
-          "status": "offen"
+          "observation": 18.8,
+          "status": "offiziell"
         }
       ],
       "rows": [
@@ -14906,15 +14906,967 @@
           "points": 2372.5
         }
       ],
-      "published": null,
-      "source": "WZ-Tipptabelle vom 14.12.2026: 72 Teilnehmer mit je zwei aus drei Stationen (Metten 51, Jena 64, Herzberg 29). Vier Schlussplatzierte nicht abgebildet; bisherige Gesamtstände übernommen, neue Tipps unbekannt. Nachträgliche Startpunktkorrekturen laut neuer Tabelle: Thomas K. +-8, mm991 +178, DerOkel +178, Vendetta +178. Isobarenlotse: Jena 12,0 mm, Herzberg 23,5 mm (vorläufige Empfehlung vom 13.12., vor Abgabeschluss). Punktabzug 0,5 je 0,1 mm vorläufig entsprechend früherer RSK-Aufgaben; detaillierte aktuelle Regel nicht vorgelegt.",
+      "published": [
+        {
+          "name": "Jürgen (Holzminden, 93 m)",
+          "points": 2876.5,
+          "rank": 1
+        },
+        {
+          "name": "Marcel Herber",
+          "points": 2860,
+          "rank": 2
+        },
+        {
+          "name": "Marcus",
+          "points": 2856,
+          "rank": 3
+        },
+        {
+          "name": "Patrick aus dem Zürcher Weinland (CH)",
+          "points": 2838,
+          "rank": 4
+        },
+        {
+          "name": "IrishMZ",
+          "points": 2818,
+          "rank": 5
+        },
+        {
+          "name": "wetterpassion_Maurice aus Kiel",
+          "points": 2817.5,
+          "rank": 6
+        },
+        {
+          "name": "JoMa (Warnemünde/Ostsee)",
+          "points": 2814.5,
+          "rank": 7
+        },
+        {
+          "name": "Eric, nahe Frankfurt/Main",
+          "points": 2806,
+          "rank": 8
+        },
+        {
+          "name": "NRWetter",
+          "points": 2800,
+          "rank": 9
+        },
+        {
+          "name": "guergen",
+          "points": 2799,
+          "rank": 10
+        },
+        {
+          "name": "Julian (Wetter)",
+          "points": 2795.5,
+          "rank": 11
+        },
+        {
+          "name": "jojo",
+          "points": 2794,
+          "rank": 12
+        },
+        {
+          "name": "Alex_Innschbrugg580m",
+          "points": 2781.5,
+          "rank": 13
+        },
+        {
+          "name": "hectopascal2023",
+          "points": 2778,
+          "rank": 14
+        },
+        {
+          "name": "polarfuchs55",
+          "points": 2764.5,
+          "rank": 15
+        },
+        {
+          "name": "Jonas (Schmelz, 220m)",
+          "points": 2758,
+          "rank": 16
+        },
+        {
+          "name": "Neuehaaner",
+          "points": 2755,
+          "rank": 17
+        },
+        {
+          "name": "Alex385",
+          "points": 2754.5,
+          "rank": 18
+        },
+        {
+          "name": "Jonas (Müncheberg)",
+          "points": 2752.5,
+          "rank": 19
+        },
+        {
+          "name": "vertikaler_impulstransport",
+          "points": 2752,
+          "rank": 20
+        },
+        {
+          "name": "Thomas K.",
+          "points": 2751.5,
+          "rank": 21
+        },
+        {
+          "name": "Lars-1959",
+          "points": 2750.5,
+          "rank": 22
+        },
+        {
+          "name": "Ralf aus Teltow (südlich v. Berlin-Zehlendorf)",
+          "points": 2744.5,
+          "rank": 23
+        },
+        {
+          "name": "Henning (Paderborn (110m))",
+          "points": 2740.5,
+          "rank": 24
+        },
+        {
+          "name": "Tobi, Dresden-Pieschen",
+          "points": 2740.5,
+          "rank": 24
+        },
+        {
+          "name": "storm86",
+          "points": 2740,
+          "rank": 26
+        },
+        {
+          "name": "Ruben (Burgkunstadt/Oberfranken 304m)",
+          "points": 2739.5,
+          "rank": 27
+        },
+        {
+          "name": "Bremerhavener",
+          "points": 2734,
+          "rank": 28
+        },
+        {
+          "name": "Snab - Naumburg(Saale)/Sandersdorf",
+          "points": 2734,
+          "rank": 28
+        },
+        {
+          "name": "Kellerkind (KA)",
+          "points": 2730,
+          "rank": 30
+        },
+        {
+          "name": "Leon (Freital)",
+          "points": 2728.5,
+          "rank": 31
+        },
+        {
+          "name": "Wetterfrosch_aus_Sachsen",
+          "points": 2728,
+          "rank": 32
+        },
+        {
+          "name": "Markus - Hörbach, 40 km westl. von München",
+          "points": 2720.5,
+          "rank": 33
+        },
+        {
+          "name": "Braunsroda(BLK-Sachsen-Anhalt-287m)",
+          "points": 2718,
+          "rank": 34
+        },
+        {
+          "name": "Marcus85",
+          "points": 2712.5,
+          "rank": 35
+        },
+        {
+          "name": "Rumo",
+          "points": 2712.5,
+          "rank": 35
+        },
+        {
+          "name": "mm991",
+          "points": 2710,
+          "rank": 37
+        },
+        {
+          "name": "NurderSCF",
+          "points": 2700,
+          "rank": 38
+        },
+        {
+          "name": "OstfrieslandWetter",
+          "points": 2697,
+          "rank": 39
+        },
+        {
+          "name": "VoKu-Nievenheim",
+          "points": 2697,
+          "rank": 39
+        },
+        {
+          "name": "Christoph (Halle/Saale)",
+          "points": 2693,
+          "rank": 41
+        },
+        {
+          "name": "Andy (Bayerwald 500 m)",
+          "points": 2690,
+          "rank": 42
+        },
+        {
+          "name": "Kubanotschka",
+          "points": 2690,
+          "rank": 42
+        },
+        {
+          "name": "Wetterfan1994",
+          "points": 2689,
+          "rank": 44
+        },
+        {
+          "name": "Bernd aus Datteln bei Dortmund",
+          "points": 2681.5,
+          "rank": 45
+        },
+        {
+          "name": "Mammatuswolke",
+          "points": 2674,
+          "rank": 46
+        },
+        {
+          "name": "Schneehase (Klagenfurt, 450m üNN)",
+          "points": 2674,
+          "rank": 46
+        },
+        {
+          "name": "Skandinavien-Hoch",
+          "points": 2672.5,
+          "rank": 48
+        },
+        {
+          "name": "DerOkel",
+          "points": 2668.5,
+          "rank": 49
+        },
+        {
+          "name": "Thueringer (Jena)",
+          "points": 2663,
+          "rank": 50
+        },
+        {
+          "name": "Tjard",
+          "points": 2662.5,
+          "rank": 51
+        },
+        {
+          "name": "Guntram",
+          "points": 2656.5,
+          "rank": 52
+        },
+        {
+          "name": "D-Towner1981",
+          "points": 2647,
+          "rank": 53
+        },
+        {
+          "name": "Chris aus Schönebeck 45m bei Magdeburg",
+          "points": 2635,
+          "rank": 54
+        },
+        {
+          "name": "Meuselwitzer",
+          "points": 2633.5,
+          "rank": 55
+        },
+        {
+          "name": "Böhmerwold",
+          "points": 2626,
+          "rank": 56
+        },
+        {
+          "name": "Wasseralfinger",
+          "points": 2626,
+          "rank": 56
+        },
+        {
+          "name": "Stefan (Müster, 60m)",
+          "points": 2620,
+          "rank": 58
+        },
+        {
+          "name": "Philipp S-H",
+          "points": 2610,
+          "rank": 59
+        },
+        {
+          "name": "Norddeutscher",
+          "points": 2607,
+          "rank": 60
+        },
+        {
+          "name": "Bayreuther83",
+          "points": 2601,
+          "rank": 61
+        },
+        {
+          "name": "Jürgen1980",
+          "points": 2596.5,
+          "rank": 62
+        },
+        {
+          "name": "Augustusburg (Erzgebirge)",
+          "points": 2590.5,
+          "rank": 63
+        },
+        {
+          "name": "Setho (20 km nordnordwestl. v. Göttingen)",
+          "points": 2590.5,
+          "rank": 63
+        },
+        {
+          "name": "Konstantin",
+          "points": 2569,
+          "rank": 65
+        },
+        {
+          "name": "Matthias aus Nordenham",
+          "points": 2561.5,
+          "rank": 66
+        },
+        {
+          "name": "Meister",
+          "points": 2543.5,
+          "rank": 67
+        },
+        {
+          "name": "Vendetta",
+          "points": 2507,
+          "rank": 68
+        },
+        {
+          "name": "Markus - nördliche Oberpfalz (525 müNN)",
+          "points": 2453,
+          "rank": 69
+        },
+        {
+          "name": "Triathlet70",
+          "points": 2412.5,
+          "rank": 70
+        },
+        {
+          "name": "Stormchaser 3000",
+          "points": 2307,
+          "rank": 71
+        },
+        {
+          "name": "LeifErikson",
+          "points": 2288.5,
+          "rank": 72
+        },
+        {
+          "name": "Friesländer99",
+          "points": 1779,
+          "rank": 73
+        },
+        {
+          "name": "Cumulonickbus",
+          "points": 1700.5,
+          "rank": 74
+        },
+        {
+          "name": "David (Neuss)",
+          "points": 1480,
+          "rank": 75
+        },
+        {
+          "name": "Warmfront",
+          "points": 1266,
+          "rank": 76
+        }
+      ],
+      "source": "WZ-Tipptabelle vom 14.12.2026: 72 Teilnehmer mit je zwei aus drei Stationen (Metten 51, Jena 64, Herzberg 29). Vier Schlussplatzierte nicht abgebildet; bisherige Gesamtstände übernommen, neue Tipps unbekannt. Nachträgliche Startpunktkorrekturen laut neuer Tabelle: Thomas K. +-8, mm991 +178, DerOkel +178, Vendetta +178. Isobarenlotse: Jena 12,0 mm, Herzberg 23,5 mm (vorläufige Empfehlung vom 13.12., vor Abgabeschluss). Punktabzug 0,5 je 0,1 mm vorläufig entsprechend früherer RSK-Aufgaben; detaillierte aktuelle Regel nicht vorgelegt. Offizielle Auswertung vom 15.12.: Metten 31,2 mm, Jena 13,0 mm, Herzberg 18,8 mm. Alle 72 sichtbaren Gesamtstände und zwei ausgewählte Tipps pro Teilnehmer geprüft; 0,5 Punkte je 0,1 mm bestätigt. Vier nicht abgebildete Teilnehmer ohne bekannten Tipp mit bisherigem Stand fortgeführt.",
       "rule": {
         "max_points": 100,
         "penalty_per_step": 0.5,
         "precision": 1,
         "floor": 0,
-        "confirmed": false,
+        "confirmed": true,
         "required_tips": 2
+      }
+    },
+    {
+      "id": "2026-12-15",
+      "date": "2026-12-15",
+      "title": "17. Aufgabe · Höchster Stationstagesgang Ost und höchstes Tmax West–Ost",
+      "columns": [
+        {
+          "label": "Max. TXK − TNK an einer Station (BB, BE, SN)",
+          "unit": "K",
+          "window": "15.12.2026, 00:50–16.12.2026, 00:50 MEZ",
+          "observation": null,
+          "status": "offen"
+        },
+        {
+          "label": "Max. TXK (SL, RP, NW, NI, HB, ST)",
+          "unit": "°C",
+          "window": "15.12.2026, 00:50–16.12.2026, 00:50 MEZ",
+          "observation": null,
+          "status": "offen"
+        }
+      ],
+      "rows": [
+        {
+          "name": "Jürgen (Holzminden, 93 m)",
+          "tips": [
+            8.8,
+            13.3
+          ]
+        },
+        {
+          "name": "Marcel Herber",
+          "tips": [
+            9.2,
+            12.5
+          ]
+        },
+        {
+          "name": "Marcus",
+          "tips": [
+            9,
+            12.7
+          ]
+        },
+        {
+          "name": "Patrick aus dem Zürcher Weinland (CH)",
+          "tips": [
+            9,
+            12.4
+          ]
+        },
+        {
+          "name": "IrishMZ",
+          "tips": [
+            10,
+            12
+          ]
+        },
+        {
+          "name": "wetterpassion_Maurice aus Kiel",
+          "tips": [
+            9,
+            12.9
+          ]
+        },
+        {
+          "name": "JoMa (Warnemünde/Ostsee)",
+          "tips": [
+            10.3,
+            12.9
+          ]
+        },
+        {
+          "name": "Eric, nahe Frankfurt/Main",
+          "tips": [
+            10,
+            13
+          ]
+        },
+        {
+          "name": "NRWetter",
+          "tips": [
+            9.2,
+            12.9
+          ]
+        },
+        {
+          "name": "guergen",
+          "tips": [
+            8.6,
+            12.1
+          ]
+        },
+        {
+          "name": "Julian (Wetter)",
+          "tips": [
+            8.8,
+            12.6
+          ]
+        },
+        {
+          "name": "jojo",
+          "tips": [
+            8.5,
+            12.4
+          ]
+        },
+        {
+          "name": "Alex_Innschbrugg580m",
+          "tips": [
+            9.1,
+            12.4
+          ]
+        },
+        {
+          "name": "hectopascal2023",
+          "tips": [
+            10.2,
+            12.5
+          ]
+        },
+        {
+          "name": "polarfuchs55",
+          "tips": [
+            6.6,
+            10
+          ]
+        },
+        {
+          "name": "Jonas (Schmelz, 220m)",
+          "tips": [
+            11,
+            13.8
+          ]
+        },
+        {
+          "name": "Neuehaaner",
+          "tips": [
+            8.1,
+            12.2
+          ]
+        },
+        {
+          "name": "Alex385",
+          "tips": [
+            9.7,
+            12.6
+          ]
+        },
+        {
+          "name": "Jonas (Müncheberg)",
+          "tips": [
+            9.8,
+            12.3
+          ]
+        },
+        {
+          "name": "vertikaler_impulstransport",
+          "tips": [
+            9,
+            12.8
+          ]
+        },
+        {
+          "name": "Thomas K.",
+          "tips": [
+            8.8,
+            12.5
+          ]
+        },
+        {
+          "name": "Lars-1959",
+          "tips": [
+            8.3,
+            12.4
+          ]
+        },
+        {
+          "name": "Ralf aus Teltow (südlich v. Berlin-Zehlendorf)",
+          "tips": [
+            8.8,
+            12.2
+          ]
+        },
+        {
+          "name": "Henning (Paderborn (110m))",
+          "tips": [
+            8.7,
+            12.4
+          ]
+        },
+        {
+          "name": "Tobi, Dresden-Pieschen",
+          "tips": [
+            8,
+            12.2
+          ]
+        },
+        {
+          "name": "storm86",
+          "tips": [
+            9.8,
+            12.4
+          ]
+        },
+        {
+          "name": "Ruben (Burgkunstadt/Oberfranken 304m)",
+          "tips": [
+            9.1,
+            13.1
+          ]
+        },
+        {
+          "name": "Bremerhavener",
+          "tips": [
+            9.8,
+            12.6
+          ]
+        },
+        {
+          "name": "Snab - Naumburg(Saale)/Sandersdorf",
+          "tips": [
+            8.6,
+            13
+          ]
+        },
+        {
+          "name": "Kellerkind (KA)",
+          "tips": [
+            9.6,
+            12.9
+          ]
+        },
+        {
+          "name": "Leon (Freital)",
+          "tips": [
+            9.3,
+            11.5
+          ]
+        },
+        {
+          "name": "Wetterfrosch_aus_Sachsen",
+          "tips": [
+            9.6,
+            13.4
+          ]
+        },
+        {
+          "name": "Markus - Hörbach, 40 km westl. von München",
+          "tips": [
+            9.9,
+            12.2
+          ]
+        },
+        {
+          "name": "Braunsroda(BLK-Sachsen-Anhalt-287m)",
+          "tips": [
+            8.2,
+            11.2
+          ]
+        },
+        {
+          "name": "Marcus85",
+          "tips": [
+            9.7,
+            12.7
+          ]
+        },
+        {
+          "name": "Rumo",
+          "tips": [
+            8.6,
+            11.9
+          ]
+        },
+        {
+          "name": "mm991",
+          "tips": [
+            7.8,
+            12.4
+          ]
+        },
+        {
+          "name": "NurderSCF",
+          "tips": [
+            9.2,
+            12.4
+          ]
+        },
+        {
+          "name": "OstfrieslandWetter",
+          "tips": [
+            11.9,
+            12.6
+          ]
+        },
+        {
+          "name": "VoKu-Nievenheim",
+          "tips": [
+            10.9,
+            12.5
+          ]
+        },
+        {
+          "name": "Christoph (Halle/Saale)",
+          "tips": [
+            7.8,
+            12.7
+          ]
+        },
+        {
+          "name": "Andy (Bayerwald 500 m)",
+          "tips": [
+            10,
+            11.9
+          ]
+        },
+        {
+          "name": "Kubanotschka",
+          "tips": [
+            8.4,
+            12.5
+          ]
+        },
+        {
+          "name": "Wetterfan1994",
+          "tips": [
+            8.2,
+            12.4
+          ]
+        },
+        {
+          "name": "Bernd aus Datteln bei Dortmund",
+          "tips": [
+            9.1,
+            12.5
+          ]
+        },
+        {
+          "name": "Mammatuswolke",
+          "tips": [
+            9.3,
+            11.6
+          ]
+        },
+        {
+          "name": "Schneehase (Klagenfurt, 450m üNN)",
+          "tips": [
+            8.5,
+            12.5
+          ]
+        },
+        {
+          "name": "Skandinavien-Hoch",
+          "tips": [
+            8.8,
+            13.2
+          ]
+        },
+        {
+          "name": "DerOkel",
+          "tips": [
+            11.4,
+            13
+          ]
+        },
+        {
+          "name": "Thueringer (Jena)",
+          "tips": [
+            9.1,
+            13.6
+          ]
+        },
+        {
+          "name": "Tjard",
+          "tips": [
+            8.7,
+            12.9
+          ]
+        },
+        {
+          "name": "Guntram",
+          "tips": [
+            7.8,
+            12.8
+          ]
+        },
+        {
+          "name": "D-Towner1981",
+          "tips": [
+            8.8,
+            11.9
+          ]
+        },
+        {
+          "name": "Chris aus Schönebeck 45m bei Magdeburg",
+          "tips": [
+            10.3,
+            12.8
+          ]
+        },
+        {
+          "name": "Meuselwitzer",
+          "tips": [
+            11.1,
+            12.4
+          ]
+        },
+        {
+          "name": "Böhmerwold",
+          "tips": [
+            10.5,
+            12.9
+          ]
+        },
+        {
+          "name": "Wasseralfinger",
+          "tips": [
+            10.2,
+            12.1
+          ]
+        },
+        {
+          "name": "Stefan (Müster, 60m)",
+          "tips": [
+            8.1,
+            12.6
+          ]
+        },
+        {
+          "name": "Philipp S-H",
+          "tips": [
+            11,
+            12
+          ]
+        },
+        {
+          "name": "Norddeutscher",
+          "tips": [
+            8.9,
+            12.6
+          ]
+        },
+        {
+          "name": "Bayreuther83",
+          "tips": [
+            8.7,
+            10.3
+          ]
+        },
+        {
+          "name": "Jürgen1980",
+          "tips": [
+            6.8,
+            12.2
+          ]
+        },
+        {
+          "name": "Augustusburg (Erzgebirge)",
+          "tips": [
+            9.1,
+            13.1
+          ]
+        },
+        {
+          "name": "Setho (20 km nordnordwestl. v. Göttingen)",
+          "tips": [
+            8.6,
+            11.5
+          ]
+        },
+        {
+          "name": "Konstantin",
+          "tips": [
+            10.2,
+            13.2
+          ]
+        },
+        {
+          "name": "Matthias aus Nordenham",
+          "tips": [
+            10.9,
+            12.7
+          ]
+        },
+        {
+          "name": "Meister",
+          "tips": [
+            10.9,
+            11.3
+          ]
+        },
+        {
+          "name": "Vendetta",
+          "tips": [
+            10.9,
+            12.8
+          ]
+        },
+        {
+          "name": "Markus - nördliche Oberpfalz (525 müNN)",
+          "tips": [
+            9.3,
+            12.9
+          ]
+        },
+        {
+          "name": "Triathlet70",
+          "tips": [
+            10.9,
+            12.7
+          ]
+        },
+        {
+          "name": "Stormchaser 3000",
+          "tips": [
+            8.5,
+            13
+          ]
+        },
+        {
+          "name": "LeifErikson",
+          "tips": [
+            9.5,
+            12.8
+          ]
+        },
+        {
+          "name": "Friesländer99",
+          "tips": [
+            null,
+            null
+          ]
+        },
+        {
+          "name": "Cumulonickbus",
+          "tips": [
+            null,
+            null
+          ]
+        },
+        {
+          "name": "David (Neuss)",
+          "tips": [
+            null,
+            null
+          ]
+        },
+        {
+          "name": "Warmfront",
+          "tips": [
+            null,
+            null
+          ]
+        },
+        {
+          "name": "Isobarenlotse",
+          "tips": [
+            9.3,
+            12.7
+          ]
+        }
+      ],
+      "published": null,
+      "source": "WZ-Tipptabelle und Aufgabenbeschreibung vom 15.12.2026: 72 sichtbare vollständige Tipps. Vier Schlussplatzierte nicht abgebildet; keine neuen Tipps erfunden. Nur DWD-eigene Stationen; Holzdorf sowie Wittmundhafen, Nordholz, Celle, Bergen, Bückeburg, Faßberg, Wunstorf, Meppen, Geilenkirchen, Nörvenich, Büchel, Idar-Oberstein und LT Alte Weser ausgeschlossen. Tagesgang an derselben Station. Isobarenlotse: endgültiger Tipp vom 14.12. vor Abgabeschluss.",
+      "rule": {
+        "max_points": 100,
+        "penalty_per_step": 1,
+        "precision": 1,
+        "floor": 0,
+        "confirmed": true
       }
     }
   ]
