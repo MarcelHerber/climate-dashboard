@@ -2182,6 +2182,10 @@ grep -Fq 'bundeslaender_rekord.html' _site/mobile_navigation.js
 # All runtime libraries are shipped locally; a forgotten vendor upload is a hard error.
 test -d vendor || { echo "FEHLER: vendor/ fehlt"; exit 1; }
 cp -a vendor _site/vendor
+# Große JSON-Archive vorkomprimieren (GitHub Pages erlaubt höchstens 1 GB). Läuft bewusst
+# NACH allen Datenprüfungen und VOR der Versionierung, damit json_gzip_loader.js einen
+# Cache-Hash erhält. Dateien im Hauptverzeichnis (z. B. data.json) bleiben unverändert.
+python tools/compress_site_json.py --root _site
 mapfile -t asset_html < <(find _site -maxdepth 1 -type f -name '*.html' -printf '%f\n' | sort)
 if (( ${#asset_html[@]} == 0 )); then
   echo "FEHLER: Keine HTML-Seiten im Pages-Build"
