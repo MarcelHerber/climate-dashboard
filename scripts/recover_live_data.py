@@ -12,6 +12,8 @@ from build_data_status import fetch_archive_json, MTG_PRODUCTS, finite
 # Ordered by operational urgency. Cooldowns are minutes between starts.
 SOURCES = (
     ('fast_live', 'fast-live/fast_state.json', 'update-fast-live.yml', 25),
+    # DWD-CDC-10-Minuten-Werte (Tagesextreme): Der 10-Minuten-Plan lief im Dez. 2026 nur ~2-mal täglich.
+    ('current_10min', 'live-data/current_index.json', 'update-current-10min.yml', 25),
     ('opera', 'opera-radar-data/data/opera/current.json', 'update-opera-europe-radar.yml', 25),
     ('satellite_mtg', 'main/data/satellite_wms_times.json', 'check-satellite-wms.yml', 45),
     # GitHub startet die geplanten Läufe dieser beiden kaum (Dez. 2026: SYNOP ca. 2 von 96, Europa ca. 1,5 von 4 je Tag).
@@ -65,6 +67,11 @@ def needs_recovery(kind, manifest, now):
     if kind == 'fast_live':
         count = manifest.get('station_count')
         return type(count) is int and count > 0 and stale(manifest.get('latest_measurement_utc'), .75)
+    if kind == 'current_10min':
+        # DWD stellt die now-Dateien mit ~30 min Verzug bereit.
+        count = manifest.get('station_count')
+        return (manifest.get('schema_version') == 5 and type(count) is int and count > 0
+                and stale(manifest.get('latest_measurement_utc'), .75))
     if kind == 'opera':
         products = manifest.get('products')
         if not isinstance(products, dict):
