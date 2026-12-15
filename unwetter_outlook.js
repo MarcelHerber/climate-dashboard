@@ -3,7 +3,8 @@
   "use strict";
   const DEFAULT_DATA = "https://raw.githubusercontent.com/MarcelHerber/climate-dashboard/unwetter-outlook-data/data/unwetter-outlook";
   const params = new URLSearchParams(location.search);
-  const DATA = (params.get("data") || DEFAULT_DATA).replace(/\/$/, "");
+  const localPreview = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  const DATA = ((localPreview && params.get("data")) || DEFAULT_DATA).replace(/\/$/, "");
   const REGION_ORDER = ["europe", "central"];
   const HZ_ORDER = ["convective", "wind", "rain", "snow", "ice", "heat"];
   const HZ_COLOR = {convective: "#7c3aed", wind: "#2563eb", rain: "#0d9488", snow: "#0ea5e9", ice: "#db2777", heat: "#ea580c"};
@@ -15,7 +16,7 @@
   const RAMP_T = [0.16, 0.34, 0.54, 0.74, 0.94];
   const WEEKDAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
   const state = {
-    region: params.get("region") || "europe",
+    region: params.get("region") === "central" ? "central" : "europe",
     day: Math.max(1, parseInt(params.get("day") || "1", 10) || 1),
     hazard: params.get("hazard") || "all",
     run: "current", index: null, doc: null,
@@ -374,7 +375,7 @@
     if (state.index && !state.index.regions?.[state.region]) {
       state.region = REGION_ORDER.find((r) => state.index.regions?.[r]) || state.region;
     }
-    if (params.get("run")) state.run = params.get("run");
+    if (/^\d{10}$/.test(params.get("run"))) state.run = params.get("run");
     $("runSelect").addEventListener("change", (e) => { state.run = e.target.value; loadRegion(false); });
     document.addEventListener("keydown", (e) => {
       if (!state.doc || e.target.closest?.("select,input,textarea")) return;
