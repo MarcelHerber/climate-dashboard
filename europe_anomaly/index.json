@@ -2,7 +2,7 @@
  "version": 1,
  "ready": true,
  "year": 2026,
- "generated_at": "2026-12-16T09:33:07+00:00",
+ "generated_at": "2026-12-16T17:25:01+00:00",
  "stations_id": "5d651d30dd6d",
  "station_count": 6073,
  "default_date": "2026-12-14",
@@ -340,26 +340,26 @@
   "11-24": 5705,
   "11-25": 5721,
   "11-26": 5716,
-  "11-27": 5716,
+  "11-27": 5717,
   "11-28": 5692,
   "11-29": 5713,
   "11-30": 5712,
-  "12-01": 5573,
+  "12-01": 5574,
   "12-02": 5578,
-  "12-03": 5547,
-  "12-04": 5566,
-  "12-05": 5585,
-  "12-06": 5588,
-  "12-07": 5584,
-  "12-08": 5590,
-  "12-09": 5577,
-  "12-10": 5442,
-  "12-11": 5448,
-  "12-12": 5443,
-  "12-13": 4634,
-  "12-14": 4630,
-  "12-15": 1652,
-  "12-16": 312
+  "12-03": 5549,
+  "12-04": 5567,
+  "12-05": 5586,
+  "12-06": 5589,
+  "12-07": 5585,
+  "12-08": 5591,
+  "12-09": 5578,
+  "12-10": 5443,
+  "12-11": 5449,
+  "12-12": 5446,
+  "12-13": 5445,
+  "12-14": 4631,
+  "12-15": 2509,
+  "12-16": 311
  },
  "complete": true,
  "units": "Temperaturen in Zehntelgrad Celsius (ganzzahlig); Tmean-Mittel gerundet auf Zehntelgrad",
@@ -467,7 +467,7 @@
    "stations": 469,
    "stations_with_engine": 468,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-14",
+   "latest_date": "2026-12-15",
    "on_default_date": {
     "stations": 459,
     "with_anomaly": 337,
@@ -707,7 +707,7 @@
    "stations": 864,
    "stations_with_engine": 857,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-12",
+   "latest_date": "2026-12-13",
    "on_default_date": {
     "stations": 0,
     "with_anomaly": 0,
@@ -847,7 +847,7 @@
    "stations": 256,
    "stations_with_engine": 256,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-14",
+   "latest_date": "2026-12-15",
    "on_default_date": {
     "stations": 250,
     "with_anomaly": 0,
@@ -955,23 +955,23 @@
    "message": "160 Stationen, 160 mit Tageswertreihe, 160 mit Daten für 2026",
    "notes": [
     "Historie: ANM-Portal-Jahresdateien 1878–2025 (nur qc=0), 160 Stationen.",
-    "Laufendes Jahr: 137 Stationen aus der ANM-EDR-API (Datenstand 2026-12-14, Anschlusstest gegen das Portal bestanden), 23 aus der Portal-Jahresdatei (Datenstand 2026-12-14).",
+    "Laufendes Jahr: 137 Stationen aus der ANM-EDR-API (Datenstand 2026-12-15, Anschlusstest gegen das Portal bestanden), 23 aus der Portal-Jahresdatei (Datenstand 2026-12-14).",
     "EDR-Zeitstempel bezeichnen das Tagesende (00 UTC des Folgetags); der Anschlusstest prüft das je Station.",
     "3 EDR-Stationen ohne bestandenen Anschlusstest nutzen das Portal (Details: anm_ro_anschlusstest_2026.json)."
    ],
    "stations": 160,
    "stations_with_engine": 160,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-14",
+   "latest_date": "2026-12-15",
    "on_default_date": {
-    "stations": 159,
-    "with_anomaly": 156,
+    "stations": 160,
+    "with_anomaly": 157,
     "by_ref": {
      "1951_1980": 119,
      "1961_1990": 128,
-     "1971_2000": 140,
-     "1981_2010": 155,
-     "1991_2020": 156
+     "1971_2000": 141,
+     "1981_2010": 156,
+     "1991_2020": 157
     }
    }
   },
@@ -1078,8 +1078,8 @@
    "source": "frost_no"
   },
   "RO": {
-   "stations": 159,
-   "with_anomaly": 156,
+   "stations": 160,
+   "with_anomaly": 157,
    "source": "anm_ro"
   },
   "SE": {
@@ -1089,9 +1089,9 @@
   }
  },
  "sizes_bytes": {
-  "stations": 129345,
-  "calendar": 38002751,
-  "calendar_ref": 14180747
+  "stations": 129338,
+  "calendar": 38033067,
+  "calendar_ref": 14191660
  },
  "kenntage": {
   "history": "kenntage/history.json.gz",
