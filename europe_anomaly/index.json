@@ -2,7 +2,7 @@
  "version": 1,
  "ready": true,
  "year": 2026,
- "generated_at": "2026-12-16T06:02:05+00:00",
+ "generated_at": "2026-12-16T09:33:07+00:00",
  "stations_id": "5d651d30dd6d",
  "station_count": 6073,
  "default_date": "2026-12-14",
@@ -357,9 +357,9 @@
   "12-11": 5448,
   "12-12": 5443,
   "12-13": 4634,
-  "12-14": 2806,
-  "12-15": 1566,
-  "12-16": 311
+  "12-14": 4630,
+  "12-15": 1652,
+  "12-16": 312
  },
  "complete": true,
  "units": "Temperaturen in Zehntelgrad Celsius (ganzzahlig); Tmean-Mittel gerundet auf Zehntelgrad",
@@ -493,16 +493,16 @@
    "stations": 1976,
    "stations_with_engine": 1970,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-14",
+   "latest_date": "2026-12-15",
    "on_default_date": {
-    "stations": 47,
-    "with_anomaly": 14,
+    "stations": 1852,
+    "with_anomaly": 968,
     "by_ref": {
-     "1951_1980": 1,
-     "1961_1990": 3,
-     "1971_2000": 5,
-     "1981_2010": 10,
-     "1991_2020": 14
+     "1951_1980": 282,
+     "1961_1990": 396,
+     "1971_2000": 478,
+     "1981_2010": 727,
+     "1991_2020": 968
     }
    }
   },
@@ -653,16 +653,16 @@
    "stations": 19,
    "stations_with_engine": 19,
    "stations_without_meta": 15,
-   "latest_date": "2026-12-13",
+   "latest_date": "2026-12-14",
    "on_default_date": {
-    "stations": 0,
-    "with_anomaly": 0,
+    "stations": 19,
+    "with_anomaly": 19,
     "by_ref": {
-     "1951_1980": 0,
-     "1961_1990": 0,
-     "1971_2000": 0,
-     "1981_2010": 0,
-     "1991_2020": 0
+     "1951_1980": 11,
+     "1961_1990": 11,
+     "1971_2000": 11,
+     "1981_2010": 16,
+     "1991_2020": 19
     }
    }
   },
@@ -903,7 +903,7 @@
    "stations": 25,
    "stations_with_engine": 25,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-14",
+   "latest_date": "2026-12-15",
    "on_default_date": {
     "stations": 25,
     "with_anomaly": 23,
@@ -1053,8 +1053,8 @@
    "source": "fmi_fi"
   },
   "FR": {
-   "stations": 47,
-   "with_anomaly": 14,
+   "stations": 1852,
+   "with_anomaly": 968,
    "source": "meteofrance_fr"
   },
   "HU": {
@@ -1066,6 +1066,11 @@
    "stations": 270,
    "with_anomaly": 65,
    "source": "vedur_is"
+  },
+  "NL": {
+   "stations": 19,
+   "with_anomaly": 19,
+   "source": "knmi_nl"
   },
   "NO": {
    "stations": 259,
@@ -1084,9 +1089,9 @@
   }
  },
  "sizes_bytes": {
-  "stations": 129395,
-  "calendar": 37967344,
-  "calendar_ref": 14168698
+  "stations": 129345,
+  "calendar": 38002751,
+  "calendar_ref": 14180747
  },
  "kenntage": {
   "history": "kenntage/history.json.gz",
