@@ -9,6 +9,7 @@
 <script defer src="stratosphere_chart_visibility.js?v=20261108-profiles1"></script>
 <script defer src="stratosphere_chart_export.js?v=20261112-phase2-print-v1"></script>
 <script defer src="polar_vortex_map.js?v=20261015-v2"></script>
+<script defer src="stratosphere_s2s_maps.js?v=20261217-s2s1"></script>
 <script defer src="ssw_catalog.js?v=20261014-1"></script>
 <script defer src="stratosphere_ensemble.js?v=20261023-gefs-fresh"></script>
 <script defer src="stratosphere_ecmwf_runs.js?v=20261104-ifs-export-ready"></script>
@@ -122,7 +123,7 @@ main > section.card.method {display:grid !important;}
 .strato-view-switch button{border-radius:9px;border:1px solid #c7d4e1;background:white;color:#30465d;padding:11px 16px;font-size:14px;font-weight:700}
 .strato-view-switch button[aria-pressed="true"]{background:#155b97;color:white;border-color:#155b97}
 .strato-view-switch .view-hint{margin-left:6px;font-size:12px;color:#596f85}
-body.strato-forecast-only main > :not(.intro):not(#stratoViewSwitch):not(#stratoEnsembleCard){display:none!important}
+body.strato-forecast-only main > :not(.intro):not(#stratoViewSwitch):not(#stratoEnsembleCard):not(#s2sPolarMapsCard){display:none!important}
 body:not(.strato-forecast-only) #stratoEnsembleCard{display:none!important}
 #stratoGefsView[hidden],#stratoEcmwfView[hidden],#stratoExtendedView[hidden]{display:none!important}
 #stratoExtendedOfficialImage{width:100%;max-width:1150px;height:auto;display:block;margin:12px auto;border-radius:5px}
@@ -256,6 +257,18 @@ body:not(.strato-forecast-only) #stratoEnsembleCard{display:none!important}
 .strato-diagnostic-actions{display:flex;gap:9px;flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:1000px){.strato-diagnostic-stats{grid-template-columns:repeat(3,minmax(145px,1fr))}}
 @media(max-width:750px){.strato-diagnostic-stats{grid-template-columns:repeat(2,minmax(125px,1fr))}.strato-diagnostic-charts{grid-template-columns:1fr}.strato-diagnostic-chart{height:275px}}
+.s2s-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:12px 0 6px}
+.s2s-controls input[type=range]{flex:1 1 260px;min-width:180px;accent-color:#165c98}
+.s2s-day-label{font-weight:800;color:#15263c;min-width:150px;font-variant-numeric:tabular-nums}
+.s2s-quick{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.s2s-chip{border:1px solid #c3d0dc;background:#fff;color:#28405b;border-radius:999px;padding:4px 11px;font-weight:700;font-size:12.5px;cursor:pointer}
+.s2s-chip.active{background:#165c98;border-color:#165c98;color:#fff}
+.s2s-run{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#28405b}
+#s2sImage{max-width:100%;height:auto;border-radius:6px}
+#s2sOpen{text-decoration:none;display:inline-flex;align-items:center}
+#s2sOpen[aria-disabled=true]{opacity:.5;pointer-events:none}
+html[data-theme="dark"] .s2s-chip{background:#172438;color:#dbe7f5;border-color:#35465b}
+html[data-theme="dark"] .s2s-day-label,html[data-theme="dark"] .s2s-run{color:#dbe7f5}
 </style>
 <link rel="stylesheet" href="stratosphere_chart_visibility.css?v=20261108-wide1">
 <link rel="stylesheet" href="stratosphere_joint_comparison.css?v=20261108-joint1">
@@ -656,6 +669,33 @@ body:not(.strato-forecast-only) #stratoEnsembleCard{display:none!important}
   Vor Prognosebeginn gestartete und über das Prognoseende hinausreichende Episoden sind links- bzw. rechtszensiert.
   Eine Windumkehr bei 60°N / 10 hPa erfüllt alleine nicht alle Kriterien einer bestätigten Major SSW.</p>
  </section>
+</section>
+<section class="card" id="s2sPolarMapsCard">
+  <div class="polar-map-head">
+    <div>
+      <h2>Polarwirbel-Prognosekarten · ECMWF Sub-seasonal · 10 hPa</h2>
+      <p>Temperaturanomalie (Farbe) und Geopotenzial (Linien, dam) im Mittel der 101 Ensemble-Mitglieder für jeden Tag bis 46 Tage voraus. „T“ markiert das Wirbelzentrum, „H“ das Hoch. Anomalie gegenüber ERA5 1991–2020.</p>
+    </div>
+    <div class="polar-map-actions">
+      <label class="s2s-run">Lauf <select id="s2sRun" aria-label="ECMWF-S2S-Lauf" disabled></select></label>
+      <a class="btn" id="s2sOpen" target="_blank" rel="noopener noreferrer" aria-disabled="true">Bild in voller Größe</a>
+    </div>
+  </div>
+  <div class="s2s-controls">
+    <button class="btn" id="s2sPrev" type="button" aria-label="Einen Tag zurück" disabled>◀</button>
+    <button class="btn primary" id="s2sPlay" type="button" aria-pressed="false" disabled>▶ Abspielen</button>
+    <button class="btn" id="s2sNext" type="button" aria-label="Einen Tag vor" disabled>▶</button>
+    <input id="s2sDay" type="range" min="0" max="46" step="1" value="30" aria-label="Prognosetag" disabled>
+    <span class="s2s-day-label" id="s2sDayLabel">Tag –</span>
+  </div>
+  <div class="s2s-quick" id="s2sQuick" aria-label="Schnellauswahl Prognosetag"></div>
+  <div class="polar-map-status" id="s2sStatus" role="status" aria-live="polite">Prüfe verfügbare ECMWF-S2S-Läufe …</div>
+  <div class="polar-map-metadata" id="s2sFacts"></div>
+  <div class="polar-map-preview">
+    <div id="s2sPlaceholder" class="polar-map-wait" role="status"><strong>Prognosekarten noch nicht verfügbar</strong><span>Für die Anomalien wird einmalig eine ERA5-Tagesklimatologie 1991–2020 aufgebaut; danach erscheinen die Karten täglich.</span></div>
+    <img id="s2sImage" alt="" hidden>
+  </div>
+  <p class="polar-map-source">Quelle: ECMWF IFS Sub-seasonal im S2S-Datensatz (<a href="https://ecds.ecmwf.int/datasets/s2s-forecasts" target="_blank" rel="noopener noreferrer">ECDS</a>, CC BY 4.0), 00-UTC-Lauf, Kontrolllauf und 100 Störläufe auf 1,5°; die Daten werden nach etwa 48 Stunden freigegeben, der gezeigte Lauf ist daher zwei Tage alt. Referenz: ERA5 (Copernicus C3S) 1991–2020 um 00 UTC, Jahresgang je Gitterpunkt mit vier Harmonischen geglättet. Das Ensemblemittel glättet Strukturen mit zunehmender Vorlaufzeit; Modellfehler sind in den Anomalien enthalten. U60N: mittlerer Zonalwind bei 60° N aus demselben Lauf. Pfeiltasten wechseln den Tag.</p>
 </section>
 <section class="card" id="stratoHistoryCard">
 <h2>Verlauf des zonal gemittelten zonalen Windes</h2>

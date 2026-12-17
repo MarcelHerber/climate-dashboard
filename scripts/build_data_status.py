@@ -130,6 +130,7 @@ def external_archives():
         "strato_eps": "stratosphere-ecmwf-ens-data/data/stratosphere/ecmwf/ens_current.json",
         "strato_gefs": "stratosphere-ensemble-data/data/stratosphere/ensemble/gefs_current.json",
         "saharastaub": "saharastaub-data/data/saharastaub/current.json",
+        "strato_s2s_maps": "stratosphere-s2s-maps-data/maps/index.json",
         "live_10min": "live-data/current_index.json",
         "strato_height_ecmwf": "strato-height-ecmwf-data/forecast.json",
         "strato_height_gefs": "strato-height-gefs-data/forecast.json",
@@ -563,6 +564,14 @@ def add_extended_products(items, remote):
     good = data.get("source") == "DWD ICON-ART-EU" and len(frames)>=21 and good_frames==len(frames)
     emit("saharastaub", "Saharastaub · ICON-ART-EU", "Vorhersagen", data, data.get("run_utc"),
          f"{good_frames}/{len(frames)} vollständige Rasterzeiten", "AOD, Luftsäule und bodennahe Konzentration", good, cadence="hourly", delay=18)
+
+    # ECMWF-S2S-Polarwirbelkarten: Läufe werden erst nach etwa 48 h freigegeben (normaler Rückstand 2 Tage).
+    data = obj(remote.get("strato_s2s_maps")); runs = [r for r in arr(data.get("runs")) if isinstance(r, dict)]
+    cycle = genuine_timestamp(runs[0].get("cycle_utc")) if runs else None
+    good = cycle is not None and data.get("product") == "t10_anom" and all(r.get("days") == 47 for r in runs)
+    emit("strato_s2s_maps", "Stratosphäre · ECMWF-S2S-Polarwirbelkarten", "Atmosphäre", data,
+         cycle.date().isoformat() if cycle else None, f"{len(runs)} Läufe · Tag 0–46",
+         "10 hPa Temperaturanomalie (ERA5 1991–2020) und Geopotenzial · Lauf freigegeben nach etwa 48 h", good, delay=4)
 
 
 def add_gbi(items, legacy=None, stamp=None):
