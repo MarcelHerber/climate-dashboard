@@ -138,8 +138,12 @@ function renderer(input,width){
 async function exportGIF(input){
  const width=Math.min(480,Math.max(160,Math.round(input.width||320)));
  const {canvas,ctx,draw}=renderer(input,width),frames=[];
+ const source=window.DashboardImageSource;
+ const originalHeight=canvas.height;
+ if(source)canvas.height+=source.strip(canvas.width);
  for(let n=0;n<input.frames.length;n++){
   draw(input.frames[n],n);
+  if(source)source.draw(ctx,canvas.width,originalHeight);
   const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data;
   const indexed=new Uint8Array(canvas.width*canvas.height);
   for(let k=0,i=0;k<indexed.length;k++,i+=4)indexed[k]=rgb332(rgba[i],rgba[i+1],rgba[i+2]);

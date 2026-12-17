@@ -9,6 +9,7 @@ required_root_files=(
   index.html
   favicon.png
   social-preview.png
+  export_source.js
   js/loader.js
   js/core.js
   js/uebersicht.js

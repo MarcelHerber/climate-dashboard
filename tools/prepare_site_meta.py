@@ -151,6 +151,17 @@ ICON_RE = re.compile(r'<link\b[^>]*\brel=["\']?(?:shortcut )?icon\b', re.IGNOREC
 ICON_TAG = '<link rel="icon" type="image/png" href="favicon.png">'
 
 
+def add_export_source(page: Path) -> None:
+    html = page.read_text(encoding="utf-8")
+    if re.search(r'<script\b[^>]*src=["\'](?:\./)?export_source\.js[?"\']', html, re.I):
+        return
+    head = re.search(r'<head\b[^>]*>', html, re.I)
+    if not head:
+        raise ValueError(f"Fehlender Kopf für Bildexport in {page}")
+    tag = '<script defer src="export_source.js"></script>'
+    page.write_text(html[:head.end()] + "\n" + tag + html[head.end():], encoding="utf-8")
+
+
 def add_icon(page: Path) -> bool:
     s = page.read_text(encoding="utf-8")
     if ICON_RE.search(s):
@@ -178,6 +189,8 @@ def write_sitemap(root: Path, pages: list[Path], today: str) -> int:
 def run(root: Path, today: str | None = None) -> dict:
     today = today or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     pages = sorted(p for p in root.glob("*.html") if p.name != "404.html")
+    for page in pages:
+        add_export_source(page)
     prefilled = prefill_index(root)
     tagged = sum(inject_meta(p) for p in pages)
     icons = sum(add_icon(p) for p in pages) if (root / "favicon.png").is_file() else 0
