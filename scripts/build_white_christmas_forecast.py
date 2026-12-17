@@ -107,8 +107,19 @@ def summarize(location: dict[str, Any], year: int, days: tuple[int, ...], expect
     p24 = sum(v >= THRESHOLD_CM for v in d24) / n
     full = [m for m in per_member if len(m) == 3 and all(v is not None for v in m)]
     p3 = round(sum(all(v >= THRESHOLD_CM for v in m) for m in full) / len(full), 3) if len(days) == 3 and len(full) == n else None
+    def stats(values):
+        if len(values) != n or None in values:
+            return [None, None]
+        return [round(sum(v >= THRESHOLD_CM for v in values) / n, 3),
+                round(statistics.median(values), 1)]
+
+    day25 = stats([m[1] for m in per_member if len(m) >= 2])
+    day26 = stats([m[2] for m in per_member if len(m) >= 3])
+    any_day = stats([max(m) for m in full])
+    all_days = stats([min(m) for m in full])
     return [n, round(p24, 3), p3, round(statistics.median(d24), 1),
-            None if location.get("elevation") is None else round(location["elevation"])]
+            None if location.get("elevation") is None else round(location["elevation"]),
+            *day25, *day26, *any_day, all_days[1]]
 
 
 def run_model(key: str, stations: list[dict[str, Any]], year: int, today: date) -> dict[str, Any] | None:
@@ -201,12 +212,14 @@ def main() -> int:
         return 1
 
     payload = {
-        "version": 1,
+        "version": 2,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="minutes"),
         "target_year": year,
         "threshold_cm": THRESHOLD_CM,
         "valid_time_utc": "06:00",
-        "columns": ["members", "p24", "p_all3", "median_cm_24", "grid_elevation_m"],
+        "columns": ["members", "p24", "p_all3", "median_cm_24", "grid_elevation_m",
+                    "p25", "median_cm_25", "p26", "median_cm_26",
+                    "p_any3", "median_cm_max3", "median_cm_min3"],
         "source_note": "Open-Meteo Ensemble API (CC BY 4.0): Schneehöhe je Ensemble-Member am 24.–26.12. um 06 UTC, nächster Landgitterpunkt.",
         "models": models,
     }
@@ -223,6 +236,10 @@ if __name__ == "__main__":
         assert summarize(fixture,2026,(24,25,26),2)[:3]==[2,0.5,0.5]
         assert summarize(fixture,2026,(24,25,26),31) is None
         assert value_at(["2026-12-24T05:00"],[0.01],"2026-12-24T06:00") is None
+        assert summarize(fixture,2026,DAYS,2)[5:]==[1,2,1,2,1,2.5,0.5]
+        assert summarize(fixture,2026,(24,25),2)[5:]==[1,2,None,None,None,None,None]
+        fixture["hourly"]["snow_depth_member01"]=[0,0,0]
+        assert summarize(fixture,2026,DAYS,2)[9]==0.5
         print("White Christmas forecast self-test OK")
     else:
         sys.exit(main())
