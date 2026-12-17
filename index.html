@@ -1370,6 +1370,7 @@ html[data-theme="dark"] .overview-more-links > summary {
           <button class="tab-button" data-sub="HYRAS" data-nav-group="germany" onclick="switchTab('hyras')">Flächenkarten</button>
           <div class="nav-menu-divider"></div>
           <div class="nav-menu-heading">Extreme &amp; Rekorde</div>
+          <button class="tab-button" data-nav-group="germany" type="button" onclick="window.location.href='rekorduebersicht.html'">Rekordübersicht</button>
           <button class="tab-button" data-nav-group="germany" onclick="switchTab('daily')">Tageshöchstwerte</button>
           <button class="tab-button" data-nav-group="germany" onclick="switchTab('extremes')">Deutschland-Kenntage</button>
 <!-- ANNUAL_HOLIDAY_EXTREMES_DESKTOP_NAV_V1 -->
@@ -1601,8 +1602,12 @@ html[data-theme="dark"] .overview-more-links > summary {
         </button>
       </div>
       <details class="overview-more-links">
-        <summary>Weitere Auswertungen <span>4 Bereiche</span></summary>
+        <summary>Weitere Auswertungen <span>5 Bereiche</span></summary>
         <div class="overview-more-list">
+        <button class="overview-quicklink" type="button" onclick="window.location.href='rekorduebersicht.html'">
+          <span class="overview-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v15H4z"></path><path d="M8 2v6M16 2v6M7 12h10M7 16h7"></path></svg></span>
+          <span><span class="overview-link-title">Rekordübersicht</span><span class="overview-link-copy">Messdaten &amp; Rekorde nach Bundesland, Monat und Station</span></span>
+        </button>
 <!-- ANNUAL_HOLIDAY_EXTREMES_OVERVIEW_LINKS_V1 -->
         <button class="overview-quicklink" type="button" onclick="window.location.href='jahresextremwerte.html'">
           <span class="overview-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v15H4z"></path><path d="M8 2v6M16 2v6M7 12h10M7 16h7"></path></svg></span>
