@@ -1,0 +1,90 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rekordübersicht · Climate Dashboard Deutschland</title>
+<meta name="description" content="Rekordübersicht des laufenden Jahres: Stations-, Kalendertags-, Dekaden-, Monats- und Jahresrekorde, Gebietsmittel und Kenntage für Deutschland und alle Bundesländer – mit Textzusammenfassung zum Herunterladen.">
+<link rel="stylesheet" href="dashboard_theme.css"><link rel="stylesheet" href="stations_rekordlabor.css">
+<script defer src="dashboard_theme.js"></script><script defer src="rekorduebersicht_core.js"></script><script defer src="rekorduebersicht.js"></script>
+<style>
+.ro-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px 14px}
+.ro-filters label{display:block;font-size:12px;font-weight:760;color:#385873;margin-bottom:5px}
+.ro-filters select{width:100%;min-width:0;border:1px solid #b6c9d9;border-radius:8px;padding:10px 11px;font:inherit;font-size:13px;color:#163a56;background:var(--rl-card)}
+.ro-checks{display:flex;flex-wrap:wrap;gap:8px 20px;margin:14px 0 2px;font-size:13px}
+.ro-checks label{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-weight:650;color:#244a68}
+.ro-checks input{width:17px;height:17px;margin:0;accent-color:#195e97}
+.ro-actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:14px}
+.ro-actions button{border:1px solid #8ba9c3;background:#f5faff;color:#205072;border-radius:8px;padding:9px 13px;min-height:42px;font:700 13px system-ui;cursor:pointer}
+.ro-actions button.primary{background:#174f7a;border-color:#174f7a;color:#fff}
+.ro-actions button:disabled{opacity:.5;cursor:not-allowed}
+.ro-stand{list-style:none;padding:0;margin:8px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:4px 18px;font-size:12.5px;color:#45647d}
+.ro-src::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:#2f9e5b;vertical-align:1px}
+.ro-src.ro-pending::before{background:#c98a10}.ro-src.ro-warn::before{background:#c0392b}
+.ro-src a{color:#205b8a;font-weight:700;text-decoration:none}.ro-src small{color:#7a5b16}
+.rl-kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.ro-matrix{overflow-x:auto;border:1px solid #dde6ee;border-radius:10px}
+.ro-matrix table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:760px}
+.ro-matrix th,.ro-matrix td{padding:6px 7px;border-bottom:1px solid #e6edf3;text-align:center;font-variant-numeric:tabular-nums}
+.ro-matrix tbody th{text-align:left;font-weight:650;color:#244a68;white-space:nowrap}
+.ro-matrix thead th{background:#f0f6fb}
+.ro-mbtn{border:0;background:none;font:inherit;font-weight:750;color:#205b8a;cursor:pointer;padding:3px 5px;border-radius:6px}
+.ro-mbtn.active{background:#174f7a;color:#fff}
+.ro-cell.active{outline:2px solid #174f7a;outline-offset:-2px}
+.ro-table{max-height:560px}
+.ro-table td:nth-child(3){white-space:normal;min-width:240px}
+.ro-num{font-variant-numeric:tabular-nums;font-weight:750}
+.ro-prev{color:#4f677c;white-space:normal!important;min-width:180px}
+.ro-warm{color:#b42318}.ro-cold{color:#155eef}.ro-wet{color:#0e7490}.ro-dry{color:#92400e}.ro-sun{color:#a16207}.ro-dull{color:#57534e}.ro-snow{color:#0369a1}.ro-wind{color:#6d28d9}.ro-press{color:#374151}
+.ro-badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin:1px 4px 1px 0;background:#eef2f6;color:#3b5368;white-space:nowrap}
+.ro-b-vorlaeufig{background:#fff4d6;color:#7a5200}.ro-b-laufend{background:#e3f1ff;color:#134e86}.ro-b-gleichstand{background:#f1e8ff;color:#5b2a9b}.ro-b-platz{background:#e9f7ee;color:#1d6b3a}
+.ro-summary{font-size:13px;color:#35546e;margin:0 0 10px}
+.ro-empty{color:var(--rl-muted);font-style:italic}
+.ro-more{margin-top:10px;border:1px solid #8ba9c3;background:#f5faff;color:#205072;border-radius:8px;padding:8px 12px;font:700 13px system-ui;cursor:pointer}
+.ro-method li{margin:4px 0}
+html[data-theme="dark"] .rl-body{--rl-ink:#e6eef8;--rl-muted:#a9bacb;--rl-line:#33465c;--rl-bg:#0f1826;--rl-card:#172438}
+html[data-theme="dark"] .rl-top{background:#131f30}
+html[data-theme="dark"] .rl-brand,html[data-theme="dark"] .rl-top nav a,html[data-theme="dark"] .ro-filters label,html[data-theme="dark"] .ro-checks label,html[data-theme="dark"] .ro-matrix tbody th,html[data-theme="dark"] .ro-summary{color:#dbe7f5}
+html[data-theme="dark"] .ro-filters select{background:#0f1b2b;color:#e6eef8;border-color:#3b516b}
+html[data-theme="dark"] .rl-kpis .rl-kpi,html[data-theme="dark"] .rl-meta{background:#1c2c42;border-color:#33465c;color:#c9d7e6}
+html[data-theme="dark"] .rl-table-scroll th,html[data-theme="dark"] .ro-matrix thead th{background:#1e3047}
+html[data-theme="dark"] .rl-table-scroll tr:nth-child(even){background:#192a3e}
+html[data-theme="dark"] .rl-table-scroll tbody tr:hover{background:#21364f}
+html[data-theme="dark"] .ro-prev,html[data-theme="dark"] .ro-stand{color:#b3c3d4}
+html[data-theme="dark"] .ro-warm{color:#ff9a8f}html[data-theme="dark"] .ro-cold{color:#8fc1ff}html[data-theme="dark"] .ro-wet{color:#67d3e6}html[data-theme="dark"] .ro-dry{color:#e0a16a}html[data-theme="dark"] .ro-sun{color:#f2c94c}html[data-theme="dark"] .ro-dull,html[data-theme="dark"] .ro-press{color:#c4cbd3}html[data-theme="dark"] .ro-snow{color:#9fd6ff}html[data-theme="dark"] .ro-wind{color:#c4a6ff}
+@media(max-width:650px){.ro-table{max-height:none;overflow:visible;border:0}.ro-table table{min-width:0}.ro-table thead{display:none}.ro-table table,.ro-table tbody,.ro-table tr,.ro-table td{display:block;width:auto}.ro-table tr{border:1px solid #dde6ee;border-radius:9px;padding:8px 11px;margin:0 0 8px;background:var(--rl-card)!important}.ro-table td,.ro-table td:nth-child(3),.ro-prev{border:0;padding:2px 0;white-space:normal!important;min-width:0!important}.ro-table td::before{content:attr(data-label) ": ";font-weight:700;font-size:11px;color:#5c7187}.ro-table td.ro-none{display:none}.ro-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ro-filters select{padding:9px 8px}.ro-actions button{flex:1 1 auto}}
+</style></head>
+<body class="rl-body"><header class="rl-top"><a class="rl-brand" href="index.html">Climate Dashboard Deutschland</a><nav><a href="index.html">← Dashboard</a><a href="bundeslaender_rekord.html">Bundesländer-Rekordmonitor</a><a href="dekadenrekorde.html">Dekadenrekorde</a><a href="jahresextremwerte.html">Jahresextreme</a><a href="gebietsmittel_kenntage.html">Kenntage</a></nav></header>
+<main class="rl-main">
+<div class="rl-intro"><span class="rl-eyebrow">DWD · STATIONEN UND FLÄCHENMITTEL · ALLE BUNDESLÄNDER</span><h1 id="title">Rekordübersicht</h1>
+<p>Alle Rekorde des Jahres auf einer Seite: Gebietsmittel (wärmster Monat, nassester Februar, sonnigster Sommer …), Kenntage, Tagesrekorde der Flächenmittel, Dekaden- und Jahresrekorde der Bundesländer sowie Allzeit-, Kalendertags- und Dekadenrekorde der Stationen. Nach Bundesland und Monat filterbar, als Text oder CSV herunterladbar.</p></div>
+<section class="rl-panel" aria-label="Filter">
+<div class="ro-filters">
+<div><label for="year">Jahr</label><select id="year"></select></div>
+<div><label for="area">Bundesland</label><select id="area"><option value="">Alle Gebiete</option></select></div>
+<div><label for="month">Monat</label><select id="month"><option value="0">Alle Monate</option></select></div>
+<div><label for="level">Ebene</label><select id="level"><option value="">Gebiete und Stationen</option><option value="land">Nur Gebiete (Länder, Deutschland)</option><option value="station">Nur Stationen</option></select></div>
+<div><label for="cat">Rubrik</label><select id="cat"><option value="">Alle Rubriken</option></select></div>
+<div><label for="theme">Thema</label><select id="theme"><option value="">Alle Themen</option></select></div>
+<div><label for="minYears">Stationen · Messreihe</label><select id="minYears"><option value="10">ab 10 Jahren</option><option value="30" selected>ab 30 Jahren</option><option value="50">ab 50 Jahren</option><option value="70">ab 70 Jahren</option></select></div>
+<div><label for="sort">Sortierung</label><select id="sort"><option value="date">Neueste zuerst</option><option value="margin">Größter Abstand zum alten Rekord</option><option value="area">Gebiet / Station</option></select></div>
+</div>
+<div class="ro-checks">
+<label><input type="checkbox" id="ties" checked> Gleichstände (Rekord eingestellt)</label>
+<label><input type="checkbox" id="running" checked> Laufende Zeiträume</label>
+<label><input type="checkbox" id="prelim" checked> Vorläufige Werte</label>
+<label><input type="checkbox" id="ranks"> Plätze 2–3 der Gebietsmittel</label>
+</div>
+<div class="ro-actions"><button id="txt" class="primary" type="button" disabled>Textzusammenfassung herunterladen</button><button id="csv" type="button" disabled>CSV · gefilterte Liste</button><button id="reset" type="button">Filter zurücksetzen</button></div>
+<p id="status" class="rl-meta" role="status" aria-live="polite">Rekordübersicht wird geladen …</p>
+<details class="rl-details"><summary>Datenstand der Quellen</summary><ul id="stand" class="ro-stand"></ul></details>
+</section>
+<div id="kpis" class="rl-kpis" aria-label="Kennzahlen"></div>
+<section class="rl-panel"><div class="rl-heading"><h2>Rekorde je Monat</h2><p>Anzahl der Einträge nach Monat des Rekords bzw. des Bezugszeitraums, mit den übrigen Filtern. Monatsnamen anklicken, um nach Monat zu filtern. Jahres- und Kenntagsrekorde ohne Datum stehen unter „ohne Monat“ und erscheinen nur bei „Alle Monate“.</p></div><div class="ro-matrix"><table id="matrix"></table></div></section>
+<div id="sections"></div>
+<section class="rl-panel ro-method"><h2>Methodik</h2><ul>
+<li><strong>Rekord</strong> heißt: bester Wert gegenüber allen Jahren vor dem gewählten Jahr („Rekord zum Zeitpunkt“). Gleichstand = bisherigen Rekord eingestellt.</li>
+<li><strong>Gebietsmittel</strong>: amtliche DWD-Monatswerte seit 1881 (Sonne seit 1951). Jahreszeiten und Jahr nur vollständig; Temperatur nach Tagen gewichtet, Niederschlag und Sonne als Summe – wie im Dashboard. „Januar–November“ vergleicht den bisherigen Jahresabschnitt mit denselben Monaten früherer Jahre. Berlin, Hamburg und Bremen gibt es nur in den DWD-Kombinationen Brandenburg/Berlin und Niedersachsen/Hamburg/Bremen.</li>
+<li><strong>Kenntage</strong>: DWD-Flächenmittel erscheinen nur als Jahreswert nach Jahresende. Im laufenden Jahr zeigt die Übersicht die höchste Kenntagszahl einer Station im Gebiet (Jahresextreme); diese Zählungen können bis Jahresende nur wachsen.</li>
+<li><strong>Rekordmonitor</strong>: HYRAS-Flächenmittel (Niederschlag ab 1972, Temperatur ab 1951) wie im Bundesländer-Rekordmonitor – verglichen werden Tageswerte, keine Monatssummen.</li>
+<li><strong>Stationen</strong>: DWD-KL/RR-Tageswerte; das laufende Jahr ist vorläufig. Aufgenommen werden Stationen mit mindestens 10 Jahren seit Messbeginn; der Filter „Messreihe“ engt weiter ein (Jahre seit Messbeginn, Lücken nicht abgezogen). Kalendertagsrekorde ohne früheren Wert für diesen Tag zählen nicht.</li>
+<li><strong>Landesrekorde aus Stationswerten</strong> beruhen auf dem jeweils verfügbaren, wechselnden Messnetz; sie sind keine Flächenmittel.</li>
+</ul></section>
+<footer class="rl-footer">Quellen: <a href="https://opendata.dwd.de/climate_environment/CDC/">DWD Climate Data Center</a> (Gebietsmittel, HYRAS, DUETT, Stationsdaten KL/RR). Die Übersicht bündelt die Produkte des Dashboards und wird täglich neu berechnet.</footer>
+</main></body></html>

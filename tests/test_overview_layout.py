@@ -67,12 +67,12 @@ class OverviewLayoutTests(unittest.TestCase):
                 self.assertEqual(result[3], '#e5e7eb')
                 self.assertEqual(len(set(result)), 4)
 
-    def test_six_direct_links_and_four_disclosure_links(self):
+    def test_six_direct_links_and_five_disclosure_links(self):
         self.assertEqual(self.markup.links['overview-quicklink-grid'],
                          [f"switchTab('{tab}')" for tab in ('monthly','hyras','stationProfile','current','records','europeHub')])
         self.assertEqual(self.markup.links['overview-more-list'],
-                         [f"window.location.href='{page}.html'" for page in ('jahresextremwerte','feiertagsextremwerte','dekadenrekorde')]+["switchTab('compare')"])
-        self.assertRegex(self.html, r'<details class="overview-more-links">\s*<summary>Weitere Auswertungen <span>4 Bereiche</span></summary>')
+                         [f"window.location.href='{page}.html'" for page in ('rekorduebersicht','jahresextremwerte','feiertagsextremwerte','dekadenrekorde')]+["switchTab('compare')"])
+        self.assertRegex(self.html, r'<details class="overview-more-links">\s*<summary>Weitere Auswertungen <span>5 Bereiche</span></summary>')
 
     def test_all_tabs_and_footer_share_the_main_container(self):
         self.assertGreater(len(self.markup.tabs), 10)

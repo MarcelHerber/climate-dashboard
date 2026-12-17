@@ -33,6 +33,8 @@ SOURCES = (
     ('wind_reference', 'main/era5_stratosphere/backfill_status.json', 'update-era5-stratosphere.yml', 360),
     # ECMWF stellt den ENS-00-UTC-Lauf gegen 07:40 UTC bereit und hält drei Tage vor.
     ('ecmwf_nao_ao', 'main/data/nao_ao_forecast/ecmwf_indices.json', 'update-ecmwf-nao-ao-indices.yml', 360),
+    # Zweimal täglich geplant; bündelt bestehende Produkte, daher nur nach einem ausgefallenen Tag nachstarten.
+    ('record_overview', 'main/data/rekorduebersicht/index.json', 'build-record-overview.yml', 720),
 )
 
 
@@ -208,6 +210,10 @@ def needs_recovery(kind, manifest, now):
             return False
         age = (now.date() - run).days
         return age >= 2 or (age >= 1 and now.hour >= 10)
+    if kind == 'record_overview':
+        years = manifest.get('years')
+        return (manifest.get('version') == 1 and isinstance(years, list) and bool(years)
+                and stale(manifest.get('generated_at'), 26))
     if kind == 'wind_reference':
         ref = manifest.get('reference_1991_2020')
         if manifest.get('schema_version') != 1 or not isinstance(ref, dict):

@@ -774,6 +774,29 @@ def add_monitoring_products(items, remote):
             None, None, "ACE-Archiv nicht verfügbar", "ace/global.json"))
 
 
+def add_record_overview(items):
+    """Rekordübersicht: Stand der täglichen Eingangsdaten, übernommene Rubriken als unvollständig."""
+    index = read_json("data/rekorduebersicht/index.json") or {}
+    latest = index.get("latest")
+    doc = read_json(f"data/rekorduebersicht/{latest}.json") if isinstance(latest, int) else None
+    sources = (doc or {}).get("sources") if isinstance((doc or {}).get("sources"), dict) else {}
+    if not doc or not sources:
+        items.append(result("record_overview", "Rekordübersicht · Stationen und Bundesländer", "Deutschland",
+            None, None, "Noch keine Rekordübersicht", "data/rekorduebersicht/index.json"))
+        return
+    daily = [sources.get(key, {}).get("data_through") for key in ("hy", "abs", "cal")
+             if sources.get(key, {}).get("status") == "ok"]
+    daily = [d for d in daily if valid_date(d)]
+    behind = [s.get("label", key) for key, s in sources.items() if s.get("status") in ("carried", "missing")]
+    note = "Ältester Tagesstand der täglichen Quellen (Flächenmittel, Stationen)"
+    if behind:
+        note += " · nicht aktualisiert: " + ", ".join(behind)
+    items.append(result("record_overview", "Rekordübersicht · Stationen und Bundesländer", "Deutschland",
+        min(daily) if daily else None, doc.get("generated_at"),
+        f"{len(doc.get('rows') or [])} Einträge {latest} · {len(sources)} Quellen", note,
+        allowed_delay=4, incomplete=bool(behind) or len(daily) < 3))
+
+
 def build(remote=None):
     items = []
     dwd = read_json("update_status.json")
@@ -1020,6 +1043,7 @@ def build(remote=None):
     add_external(items, remote or {})
     add_extended_products(items, remote or {})
     add_monitoring_products(items, remote or {})
+    add_record_overview(items)
     # Ensembles are fetched per chosen location/model in the browser, not as a
     # central saved archive. No representative run date can be honestly asserted.
     items.append(result("ensembles", "Modell-Ensembles", "Vorhersagen", None, None,

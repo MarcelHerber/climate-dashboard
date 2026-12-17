@@ -49,6 +49,9 @@ required_root_files=(
   bundeslaender_rekord.html
   bundeslaender_rekord_core.js
   bundeslaender_rekord.js
+  rekorduebersicht.html
+  rekorduebersicht_core.js
+  rekorduebersicht.js
   stations_rekordlabor.html
   stations_rekordlabor.css
   stations_rekordlabor_core.js
@@ -1361,6 +1364,17 @@ if [[ -s data/dwd_regional_annual_climate_days.json ]]; then
 fi
 node --check _site/gebietsmittel_kenntage.js
 
+# Rekordübersicht: Jahresdateien aus build-record-overview.yml. Vor dem ersten Lauf
+# fehlen sie; die Seite meldet das dann selbst.
+if [[ -s data/rekorduebersicht/index.json ]]; then
+  mkdir -p _site/data/rekorduebersicht
+  cp data/rekorduebersicht/*.json _site/data/rekorduebersicht/
+else
+  echo "HINWEIS: data/rekorduebersicht/index.json ist noch nicht vorhanden."
+fi
+node --check _site/rekorduebersicht_core.js
+node --check _site/rekorduebersicht.js
+
 # Dekadenrekorde · Tagesniederschlag. Die Datenbasis wird in einem separaten
 # DWD-RR-Workflow erzeugt und nach erfolgreichem Lauf hier mit veröffentlicht.
 # Ergänzte Dekadenrekorde werden als separate, optional erzeugte Archive
@@ -2180,6 +2194,11 @@ grep -Fq 'id="annualRows"' _site/bundeslaender_rekord.html
 grep -Fq 'bundeslaender-station-data/extremes/' _site/bundeslaender_rekord.js
 grep -Fq 'bundeslaender_rekord.html' _site/index.html
 grep -Fq 'bundeslaender_rekord.html' _site/mobile_navigation.js
+
+# Rekordübersicht: Seite, Logiktests und Navigation.
+node --test tests/test_rekorduebersicht.cjs
+grep -Fq 'rekorduebersicht.html' _site/index.html
+grep -Fq 'rekorduebersicht.html' _site/mobile_navigation.js
 
 # Cache-Versionen erst NACH allen Frontend-Patches und dem optionalen
 # Performance-Build erstellen. Die Daten- und Bildkopien oben bleiben erhalten.

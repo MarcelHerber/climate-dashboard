@@ -56,6 +56,7 @@ function initializeMobileTabNavigation(){
     select.appendChild(option);
   });
   [
+    ["rekorduebersicht.html","Rekordübersicht"],
     ["jahresextremwerte.html","Jahresextreme"],
     ["dekadenrekorde.html","Dekadenrekorde"],
     ["feiertagsextremwerte.html","Feiertags-Extreme"],

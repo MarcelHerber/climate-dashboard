@@ -1,0 +1,110 @@
+name: Rekordübersicht aktualisieren
+
+# Bündelt die Rekorde des laufenden Jahres aus bestehenden Produkten (Gebietsmittel,
+# HYRAS-Rekordmonitor, Europa-Stationsrekorde, Dekadenrekorde, Jahresextreme).
+# Zeiten nach den Tagesläufen von Bundesländer-Archiv (05:25/17:25) und Europa-Stationen (05:25).
+on:
+  schedule:
+    - cron: "43 7 * * *"
+    - cron: "43 19 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/build_record_overview.py
+      - .github/workflows/build-record-overview.yml
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: record-overview
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Repository laden
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tests
+        run: |
+          set -euo pipefail
+          python -m unittest tests.test_record_overview -v
+          node --test tests/test_rekorduebersicht.cjs
+
+      - name: Bundesländer-Tagesarchive laden (HYRAS/DUETT)
+        run: |
+          set -euo pipefail
+          for p in tmax tmin tmean precipitation sunshine; do
+            mkdir -p "/tmp/bundeslaender/$p"
+            if git fetch --no-tags --depth=1 origin "bundeslaender-data-$p"; then
+              git archive FETCH_HEAD | tar -x -C "/tmp/bundeslaender/$p"
+              echo "$p: $(ls /tmp/bundeslaender/$p | wc -l) Dateien"
+            else
+              echo "::warning::bundeslaender-data-$p nicht abrufbar – letzter Stand der Rubrik bleibt erhalten"
+            fi
+          done
+
+      - name: Rekordübersicht berechnen
+        run: |
+          set -euo pipefail
+          python scripts/build_record_overview.py --bundeslaender-root /tmp/bundeslaender
+
+      - name: Ergebnis prüfen
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("data/rekorduebersicht")
+          index = json.loads((root / "index.json").read_text(encoding="utf-8"))
+          assert index["version"] == 1 and index["years"], index
+          doc = json.loads((root / f"{index['latest']}.json").read_text(encoding="utf-8"))
+          assert doc["columns"][:4] == ["cat", "src", "where", "metric"]
+          assert set(doc["sources"]) == {"gm", "gmk", "hy", "abs", "cal", "dek_st", "dek_land", "jx"}
+          usable = [k for k, s in doc["sources"].items() if s["status"] in ("ok", "pending", "carried")]
+          assert len(usable) >= 6, doc["sources"]
+          for key, s in doc["sources"].items():
+              print(f"{key:8} {s['status']:8} {s.get('data_through')}  {s.get('note', '')}")
+          print("Einträge:", len(doc["rows"]), "· Stationen:", len(doc["stations"]))
+          PY
+
+      - name: Veröffentlichen
+        id: publish
+        run: |
+          set -euo pipefail
+          git config user.name "climate-dashboard-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/rekorduebersicht
+          if git diff --cached --quiet; then
+            echo "Rekordübersicht unverändert."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "Rekordübersicht aktualisiert [skip ci]"
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then break; fi
+            if [ "$attempt" = 5 ]; then echo "Push nach 5 Versuchen nicht möglich."; exit 1; fi
+            sleep $((attempt * 6))
+          done
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Schnellen Pages-Neubau starten
+        if: steps.publish.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run deploy-pages-only.yml --ref main
