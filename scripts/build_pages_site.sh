@@ -134,6 +134,7 @@ required_root_files=(
   stratosphere_ecmwf_runs.js
   stratosphere_ecmwf_ens.js
   stratosphere_extended_range.js
+  stratosphere_s2s_maps.js
   stratosphere_run_trends.js
   stratosphere_reversal_diagnostics.js
   stratosphere_winter_stats.js
@@ -1216,6 +1217,8 @@ test -s _site/synoptic_panel_logic.js
 test -s _site/ssw_catalog.js
 grep -q 'id="sswArchiveCard"' _site/stratosphaere.html
 grep -q 'id="stratoEnsembleCard"' _site/stratosphaere.html
+grep -q 'id="s2sPolarMapsCard"' _site/stratosphaere.html
+node --test tests/test_stratosphere_s2s_maps.cjs
 test -s _site/stratosphere_chart_visibility.js
 test -s _site/stratosphere_chart_export.js
 test -s _site/stratosphere_joint_comparison.js
