@@ -74,6 +74,8 @@ class SiteMeta(unittest.TestCase):
             self.assertIn(psm.ICON_TAG, other)
             self.assertEqual((root / "mosmix.html").read_text().count('rel="icon"'), 1)
             again = psm.run(root, today="2026-12-15")
+            for page in root.glob("*.html"):
+                self.assertEqual(page.read_text().count('src="export_source.js"'), 1)
             self.assertEqual((again["tagged"], again["icons"]), (0, 0))   # idempotent
             sitemap = (root / "sitemap.xml").read_text()
             self.assertIn("<loc>https://marcelherber.github.io/climate-dashboard/meereis.html</loc>", sitemap)
