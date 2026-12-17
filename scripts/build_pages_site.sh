@@ -234,7 +234,8 @@ required_root_files=(
   update_status.json
 )
 
-if [[ ! -s weisse_weihnachten.json ]]; then
+# Rebuild legacy exports once, until the snow update stores daily columns.
+if [[ ! -s weisse_weihnachten.json ]] || grep -Eq '"version"[[:space:]]*:[[:space:]]*2,' weisse_weihnachten.json; then
   python scripts/build_white_christmas.py
 fi
 cp weisse_weihnachten.json _site/
