@@ -1,9 +1,27 @@
 /* Rekordübersicht · Oberfläche. Logik in rekorduebersicht_core.js. */
 (function(){
 "use strict";
+async function readRecordData(file){
+ const path="data/rekorduebersicht/"+file;
+ const urls=[path,path+"?retry="+Date.now(),
+  "https://raw.githubusercontent.com/MarcelHerber/climate-dashboard/main/"+path];
+ let failure;
+ for(const url of urls){
+  try{
+   const res=await fetch(url,{cache:"no-store",referrerPolicy:"no-referrer"});
+   if(!res.ok)throw new Error("HTTP "+res.status);
+   const data=await res.json();
+   if(file==="index.json" ? data?.years?.some(e=>Number.isInteger(e.year)&&e.year===data.latest)
+     : data?.year+".json"===file&&Array.isArray(data.rows))return data;
+   throw new Error("ungültige Daten");
+  }catch(err){failure=err;}
+ }
+ throw new Error(file+": "+failure.message);
+}
+if(typeof window==="undefined"){module.exports=readRecordData;return;}
 const core=window.RecordOverview;
 const $=id=>document.getElementById(id);
-const BASE="data/rekorduebersicht/";
+
 const NARROW=window.matchMedia?.("(max-width:650px)").matches;
 const PAGE=NARROW?{station:20,land:40}:{station:50,land:150};
 const THEME_CLASS={warm:"ro-warm",kalt:"ro-cold",nass:"ro-wet",trocken:"ro-dry",sonne:"ro-sun",truebe:"ro-dull",schnee:"ro-snow",wind:"ro-wind",druck:"ro-press"};
@@ -147,30 +165,33 @@ function download(text,name,type){
 }
 async function loadYear(year){
  $("status").textContent="Rekorde "+year+" werden geladen …";
- const res=await fetch(BASE+year+".json",{cache:"no-cache"});
- if(!res.ok)throw new Error("HTTP "+res.status);
- doc=await res.json();rows=core.decode(doc);shown={};
+ doc=await readRecordData(year+".json");rows=core.decode(doc);shown={};
  $("title").textContent="Rekordübersicht "+doc.year;
  document.title="Rekordübersicht "+doc.year+" · Climate Dashboard Deutschland";
  setupControls();renderStand();update(true);
 }
 async function init(){
+ $("year").replaceChildren(option("","Lädt …"));$("year").disabled=true;
  ["area","month","level","cat","theme","minYears","sort","ranks","ties","running","prelim"].forEach(id=>$(id).addEventListener("change",()=>update(true)));
  $("txt").addEventListener("click",()=>{const list=core.sortRows(doc,core.filterRows(doc,rows,filters()),"date");download(core.textSummary(doc,list,filters()),slug()+".txt","text/plain;charset=utf-8");});
  $("csv").addEventListener("click",()=>{const list=core.sortRows(doc,core.filterRows(doc,rows,filters()),"date");download(core.csv(doc,list),slug()+".csv","text/csv;charset=utf-8");});
- $("reset").addEventListener("click",()=>{history.replaceState(null,"",location.pathname+(doc&&index&&doc.year!==index.latest?"?jahr="+doc.year:""));setupControls();update(true);});
+ $("reset").addEventListener("click",()=>{if(!doc)return;history.replaceState(null,"",location.pathname+(doc&&index&&doc.year!==index.latest?"?jahr="+doc.year:""));setupControls();update(true);});
  try{
-  const res=await fetch(BASE+"index.json",{cache:"no-cache"});
-  if(!res.ok)throw new Error("HTTP "+res.status);
-  index=await res.json();
+  index=await readRecordData("index.json");
   const years=(index.years||[]).map(e=>e.year);
-  const year=$("year");year.replaceChildren(...years.map(y=>option(String(y),String(y))));
+  const year=$("year");year.disabled=false;year.replaceChildren(...years.map(y=>option(String(y),String(y))));
   const wanted=+params().get("jahr");
   year.value=String(years.includes(wanted)?wanted:index.latest);
   year.addEventListener("change",()=>{const q=new URLSearchParams(location.search);q.set("jahr",year.value);history.replaceState(null,"",location.pathname+"?"+q);loadYear(+year.value).catch(fail);});
   await loadYear(+year.value);
  }catch(err){fail(err);}
 }
-function fail(err){$("status").textContent="Die Rekordübersicht konnte nicht geladen werden ("+(err&&err.message||err)+").";}
+function fail(err){
+ if(!index)$("year").replaceChildren(option("","Nicht verfügbar"));
+ $("status").textContent="Die Rekordübersicht konnte nicht geladen werden ("+(err&&err.message||err)+"). ";
+ const retry=document.createElement("button");
+ retry.type="button";retry.textContent="Erneut versuchen";
+ retry.addEventListener("click",()=>location.reload());$("status").append(retry);
+}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();

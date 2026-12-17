@@ -146,3 +146,21 @@ test("Monatsmatrix zählt Bezugsmonate und Einträge ohne Monat",()=>{
  assert.equal(c.station,3);
  assert.equal(c.stationCount,3);
 });
+
+const readRecordData=require("../rekorduebersicht.js");
+test("Jahresliste nach 404 ohne Cache erneut laden",async t=>{
+ const urls=[], index={latest:2026,years:[{year:2026}]};
+ t.mock.method(globalThis,"fetch",async url=>{
+  urls.push(url);
+  return urls.length===1?{ok:false,status:404}:{ok:true,json:async()=>index};
+ });
+ assert.deepEqual(await readRecordData("index.json"),index);
+ assert.match(urls[1],/index\.json\?retry=/);
+});
+test("Bei fehlenden Pages-Daten Jahresdatei aus dem Repository laden",async t=>{
+ const doc={year:2026,rows:[]};
+ t.mock.method(globalThis,"fetch",async url=>url.startsWith("https://raw.githubusercontent.com/MarcelHerber/climate-dashboard/main/data/rekorduebersicht/")?
+ {ok:true,json:async()=>doc}:{ok:false,status:404});
+ assert.deepEqual(await readRecordData("2026.json"),doc);
+ await assert.rejects(readRecordData("2025.json"),/2025.json/);
+});
