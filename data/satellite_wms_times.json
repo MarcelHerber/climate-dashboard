@@ -1,18 +1,14 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-19T08:48:20Z",
+  "generated_at": "2026-12-19T09:29:05Z",
   "provider": "EUMETSAT",
   "service": "https://view.eumetsat.int/geoserver/wms",
   "capabilities_ok": true,
-  "check_mode": "fast",
+  "check_mode": "deep",
   "products": {
     "geocolour": {
       "layer": "mtg_fd:rgb_geocolour",
       "available_times": [
-        "2026-12-19T00:30:00Z",
-        "2026-12-19T00:40:00Z",
-        "2026-12-19T00:50:00Z",
-        "2026-12-19T01:00:00Z",
         "2026-12-19T01:10:00Z",
         "2026-12-19T01:20:00Z",
         "2026-12-19T01:30:00Z",
@@ -56,45 +52,46 @@
         "2026-12-19T07:50:00Z",
         "2026-12-19T08:00:00Z",
         "2026-12-19T08:10:00Z",
-        "2026-12-19T08:20:00Z"
+        "2026-12-19T08:20:00Z",
+        "2026-12-19T08:30:00Z",
+        "2026-12-19T08:40:00Z",
+        "2026-12-19T08:50:00Z",
+        "2026-12-19T09:00:00Z"
       ],
-      "latest_advertised_time": "2026-12-19T08:20:00Z",
-      "latest_verified_time": "2026-12-19T08:20:00Z",
+      "latest_advertised_time": "2026-12-19T09:00:00Z",
+      "latest_verified_time": "2026-12-19T09:00:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 440401,
+      "bytes": 428776,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 28.3,
+      "age_minutes": 29.1,
       "fresh": true,
       "verified_attempts": 1,
-      "diagnostics_checked_at": "2026-12-18T09:54:30Z",
+      "diagnostics_checked_at": "2026-12-19T09:29:05Z",
       "full_disk_ok": true,
-      "full_disk_bytes": 315116,
+      "full_disk_bytes": 314778,
       "atlantic_ok": true,
-      "atlantic_bytes": 893434,
+      "atlantic_bytes": 876639,
       "southwest_ok": true,
-      "southwest_bytes": 1607053,
+      "southwest_bytes": 1528837,
       "film_preview_ok": true,
       "film_preview_bytes": [
         {
           "width": 480,
-          "bytes": 273692
+          "bytes": 266420
         },
         {
           "width": 480,
-          "bytes": 273409
+          "bytes": 268102
         }
       ]
     },
     "dust": {
       "layer": "mtg_fd:rgb_dust",
       "available_times": [
-        "2026-12-19T00:40:00Z",
-        "2026-12-19T00:50:00Z",
-        "2026-12-19T01:00:00Z",
         "2026-12-19T01:10:00Z",
         "2026-12-19T01:20:00Z",
         "2026-12-19T01:30:00Z",
@@ -139,45 +136,45 @@
         "2026-12-19T08:00:00Z",
         "2026-12-19T08:10:00Z",
         "2026-12-19T08:20:00Z",
-        "2026-12-19T08:30:00Z"
+        "2026-12-19T08:30:00Z",
+        "2026-12-19T08:40:00Z",
+        "2026-12-19T08:50:00Z",
+        "2026-12-19T09:00:00Z"
       ],
-      "latest_advertised_time": "2026-12-19T08:30:00Z",
-      "latest_verified_time": "2026-12-19T08:30:00Z",
+      "latest_advertised_time": "2026-12-19T09:00:00Z",
+      "latest_verified_time": "2026-12-19T09:00:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 559511,
+      "bytes": 562222,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 18.3,
+      "age_minutes": 29.1,
       "fresh": true,
       "verified_attempts": 1,
-      "diagnostics_checked_at": "2026-12-18T09:54:30Z",
+      "diagnostics_checked_at": "2026-12-19T09:29:05Z",
       "full_disk_ok": true,
-      "full_disk_bytes": 267504,
+      "full_disk_bytes": 268017,
       "atlantic_ok": true,
-      "atlantic_bytes": 1080384,
+      "atlantic_bytes": 1084022,
       "southwest_ok": true,
-      "southwest_bytes": 2042146,
+      "southwest_bytes": 2040916,
       "film_preview_ok": true,
       "film_preview_bytes": [
         {
           "width": 480,
-          "bytes": 324459
+          "bytes": 325944
         },
         {
           "width": 480,
-          "bytes": 324510
+          "bytes": 326232
         }
       ]
     },
     "cloudtype": {
       "layer": "mtg_fd:rgb_cloudtype",
       "available_times": [
-        "2026-12-19T00:40:00Z",
-        "2026-12-19T00:50:00Z",
-        "2026-12-19T01:00:00Z",
         "2026-12-19T01:10:00Z",
         "2026-12-19T01:20:00Z",
         "2026-12-19T01:30:00Z",
@@ -222,46 +219,45 @@
         "2026-12-19T08:00:00Z",
         "2026-12-19T08:10:00Z",
         "2026-12-19T08:20:00Z",
-        "2026-12-19T08:30:00Z"
+        "2026-12-19T08:30:00Z",
+        "2026-12-19T08:40:00Z",
+        "2026-12-19T08:50:00Z",
+        "2026-12-19T09:00:00Z"
       ],
-      "latest_advertised_time": "2026-12-19T08:30:00Z",
-      "latest_verified_time": "2026-12-19T08:30:00Z",
+      "latest_advertised_time": "2026-12-19T09:00:00Z",
+      "latest_verified_time": "2026-12-19T09:00:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 572614,
+      "bytes": 621606,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 18.3,
+      "age_minutes": 29.1,
       "fresh": true,
       "verified_attempts": 1,
-      "diagnostics_checked_at": "2026-12-18T09:54:30Z",
+      "diagnostics_checked_at": "2026-12-19T09:29:05Z",
       "full_disk_ok": true,
-      "full_disk_bytes": 313783,
+      "full_disk_bytes": 296764,
       "atlantic_ok": true,
-      "atlantic_bytes": 609175,
+      "atlantic_bytes": 529875,
       "southwest_ok": true,
-      "southwest_bytes": 1903208,
+      "southwest_bytes": 1597561,
       "film_preview_ok": true,
       "film_preview_bytes": [
         {
           "width": 480,
-          "bytes": 290903
+          "bytes": 239476
         },
         {
           "width": 480,
-          "bytes": 303138
+          "bytes": 256150
         }
       ]
     },
     "ir105": {
       "layer": "mtg_fd:ir105_hrfi",
       "available_times": [
-        "2026-12-19T00:30:00Z",
-        "2026-12-19T00:40:00Z",
-        "2026-12-19T00:50:00Z",
-        "2026-12-19T01:00:00Z",
         "2026-12-19T01:10:00Z",
         "2026-12-19T01:20:00Z",
         "2026-12-19T01:30:00Z",
@@ -305,46 +301,46 @@
         "2026-12-19T07:50:00Z",
         "2026-12-19T08:00:00Z",
         "2026-12-19T08:10:00Z",
-        "2026-12-19T08:20:00Z"
+        "2026-12-19T08:20:00Z",
+        "2026-12-19T08:30:00Z",
+        "2026-12-19T08:40:00Z",
+        "2026-12-19T08:50:00Z",
+        "2026-12-19T09:00:00Z"
       ],
-      "latest_advertised_time": "2026-12-19T08:20:00Z",
-      "latest_verified_time": "2026-12-19T08:20:00Z",
+      "latest_advertised_time": "2026-12-19T09:00:00Z",
+      "latest_verified_time": "2026-12-19T09:00:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 80120,
+      "bytes": 116398,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 28.3,
+      "age_minutes": 29.1,
       "fresh": true,
       "verified_attempts": 1,
-      "diagnostics_checked_at": "2026-12-18T09:54:30Z",
+      "diagnostics_checked_at": "2026-12-19T09:29:05Z",
       "full_disk_ok": true,
-      "full_disk_bytes": 75283,
+      "full_disk_bytes": 74816,
       "atlantic_ok": true,
-      "atlantic_bytes": 173517,
+      "atlantic_bytes": 176930,
       "southwest_ok": true,
-      "southwest_bytes": 271441,
+      "southwest_bytes": 270275,
       "film_preview_ok": true,
       "film_preview_bytes": [
         {
           "width": 480,
-          "bytes": 57647
+          "bytes": 56806
         },
         {
           "width": 480,
-          "bytes": 68508
+          "bytes": 56885
         }
       ]
     },
     "firetemperature": {
       "layer": "mtg_fd:rgb_firetemperature",
       "available_times": [
-        "2026-12-19T00:30:00Z",
-        "2026-12-19T00:40:00Z",
-        "2026-12-19T00:50:00Z",
-        "2026-12-19T01:00:00Z",
         "2026-12-19T01:10:00Z",
         "2026-12-19T01:20:00Z",
         "2026-12-19T01:30:00Z",
@@ -388,50 +384,47 @@
         "2026-12-19T07:50:00Z",
         "2026-12-19T08:00:00Z",
         "2026-12-19T08:10:00Z",
-        "2026-12-19T08:20:00Z"
+        "2026-12-19T08:20:00Z",
+        "2026-12-19T08:30:00Z",
+        "2026-12-19T08:40:00Z",
+        "2026-12-19T08:50:00Z",
+        "2026-12-19T09:00:00Z"
       ],
-      "latest_advertised_time": "2026-12-19T08:20:00Z",
-      "latest_verified_time": "2026-12-19T08:20:00Z",
+      "latest_advertised_time": "2026-12-19T09:00:00Z",
+      "latest_verified_time": "2026-12-19T08:50:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 244652,
+      "bytes": 296622,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 28.3,
+      "age_minutes": 39.1,
       "fresh": true,
-      "verified_attempts": 1,
-      "diagnostics_checked_at": "2026-12-18T09:54:30Z",
+      "verified_attempts": 2,
+      "latest_frame_warning": "2026-12-19T09:00:00Z: HTTP Error 502: Bad Gateway",
+      "diagnostics_checked_at": "2026-12-19T09:29:05Z",
       "full_disk_ok": true,
-      "full_disk_bytes": 247087,
+      "full_disk_bytes": 234580,
       "atlantic_ok": true,
-      "atlantic_bytes": 451375,
+      "atlantic_bytes": 400589,
       "southwest_ok": true,
-      "southwest_bytes": 1139478,
+      "southwest_bytes": 882381,
       "film_preview_ok": true,
       "film_preview_bytes": [
         {
           "width": 480,
-          "bytes": 191043
+          "bytes": 156243
         },
         {
           "width": 480,
-          "bytes": 199278
+          "bytes": 165326
         }
       ]
     },
     "lightning": {
       "layer": "mtg_fd:li_afa",
       "available_times": [
-        "2026-12-19T04:40:00Z",
-        "2026-12-19T04:45:00Z",
-        "2026-12-19T04:50:00Z",
-        "2026-12-19T04:55:00Z",
-        "2026-12-19T05:00:00Z",
-        "2026-12-19T05:05:00Z",
-        "2026-12-19T05:10:00Z",
-        "2026-12-19T05:15:00Z",
         "2026-12-19T05:20:00Z",
         "2026-12-19T05:25:00Z",
         "2026-12-19T05:30:00Z",
@@ -471,10 +464,18 @@
         "2026-12-19T08:20:00Z",
         "2026-12-19T08:25:00Z",
         "2026-12-19T08:30:00Z",
-        "2026-12-19T08:35:00Z"
+        "2026-12-19T08:35:00Z",
+        "2026-12-19T08:40:00Z",
+        "2026-12-19T08:45:00Z",
+        "2026-12-19T08:50:00Z",
+        "2026-12-19T08:55:00Z",
+        "2026-12-19T09:00:00Z",
+        "2026-12-19T09:05:00Z",
+        "2026-12-19T09:10:00Z",
+        "2026-12-19T09:15:00Z"
       ],
-      "latest_advertised_time": "2026-12-19T08:35:00Z",
-      "latest_verified_time": "2026-12-19T08:35:00Z",
+      "latest_advertised_time": "2026-12-19T09:15:00Z",
+      "latest_verified_time": "2026-12-19T09:15:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
@@ -482,10 +483,10 @@
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 13.3,
+      "age_minutes": 14.1,
       "fresh": true,
       "verified_attempts": 1,
-      "diagnostics_checked_at": "2026-12-18T09:54:30Z"
+      "diagnostics_checked_at": "2026-12-19T09:29:05Z"
     }
   },
   "errors": [],
