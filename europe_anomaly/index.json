@@ -2,7 +2,7 @@
  "version": 1,
  "ready": true,
  "year": 2026,
- "generated_at": "2026-12-19T13:09:51+00:00",
+ "generated_at": "2026-12-19T17:43:18+00:00",
  "stations_id": "ae2ecbbff685",
  "station_count": 6074,
  "default_date": "2026-12-17",
@@ -358,10 +358,10 @@
   "12-12": 5449,
   "12-13": 5449,
   "12-14": 5447,
-  "12-15": 5432,
-  "12-16": 4622,
+  "12-15": 5433,
+  "12-16": 5417,
   "12-17": 4633,
-  "12-18": 2353,
+  "12-18": 2490,
   "12-19": 312
  },
  "complete": true,
@@ -710,7 +710,7 @@
    "stations": 864,
    "stations_with_engine": 857,
    "stations_without_meta": 1,
-   "latest_date": "2026-12-15",
+   "latest_date": "2026-12-16",
    "on_default_date": {
     "stations": 0,
     "with_anomaly": 0,
@@ -958,14 +958,14 @@
    "message": "160 Stationen, 160 mit Tageswertreihe, 160 mit Daten für 2026",
    "notes": [
     "Historie: ANM-Portal-Jahresdateien 1878–2025 (nur qc=0), 160 Stationen.",
-    "Laufendes Jahr: 137 Stationen aus der ANM-EDR-API (Datenstand 2026-12-17, Anschlusstest gegen das Portal bestanden), 23 aus der Portal-Jahresdatei (Datenstand 2026-12-17).",
+    "Laufendes Jahr: 137 Stationen aus der ANM-EDR-API (Datenstand 2026-12-18, Anschlusstest gegen das Portal bestanden), 23 aus der Portal-Jahresdatei (Datenstand 2026-12-17).",
     "EDR-Zeitstempel bezeichnen das Tagesende (00 UTC des Folgetags); der Anschlusstest prüft das je Station.",
     "3 EDR-Stationen ohne bestandenen Anschlusstest nutzen das Portal (Details: anm_ro_anschlusstest_2026.json)."
    ],
    "stations": 160,
    "stations_with_engine": 160,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-17",
+   "latest_date": "2026-12-18",
    "on_default_date": {
     "stations": 159,
     "with_anomaly": 156,
@@ -1092,9 +1092,9 @@
   }
  },
  "sizes_bytes": {
-  "stations": 129334,
-  "calendar": 38318847,
-  "calendar_ref": 14296777
+  "stations": 129379,
+  "calendar": 38335737,
+  "calendar_ref": 14301499
  },
  "kenntage": {
   "history": "kenntage/history.json.gz",
