@@ -1,22 +1,22 @@
 ## Diagnose der SYNOP-Tageszuordnung (nur lesend)
 
-Stand 2026-12-20 · Rohmeldungen im Archiv 2026-12-07 bis 2026-12-20 (14 UTC-Tage, lückenlos).
+Stand 2026-12-21 · Rohmeldungen im Archiv 2026-12-07 bis 2026-12-21 (15 UTC-Tage, lückenlos).
 Ausgewertet: 4940 Stationstage an 644 Stationen (Ortstage 2026-12-08 bis 2026-12-11), 19516 einzelne Extremwertmeldungen.
 
 Abweichung = SYNOP − nationaler GHCN-Wert desselben Ortstags. „= Vortag“ und „= Folgetag“: Wert weicht vom eigenen Tag ab, trifft aber den Nachbartag (±0,5 °C). Kriterien: ≥ 90 % innerhalb ±0,5 °C, mittlere Abweichung ≤ ±0,2 °C, ≥ 100 Stationstage.
 
-Nachbildung der Produktion: 100.0 % von 19099 veröffentlichten Werten (2026-12-17, 2026-12-18, 2026-12-19) identisch.
+Nachbildung der Produktion: 100.0 % von 19007 veröffentlichten Werten (2026-12-18, 2026-12-19, 2026-12-20) identisch.
 
 ### Referenzdaten je Kontinent (dieser Lauf)
 
 | Kontinent | Stationen | mit unabhängigen Werten | Median letzter Tag | mit SSOD | GHCN-Quellen (Stationen) |
 |---|---|---|---|---|---|
-| Afrika | 313 | 0 | – | 47 | 2: 47 |
+| Afrika | 311 | 0 | – | 47 | 2: 47 |
 | Antarktis | 29 | 0 | – | 26 | 2: 26 |
-| Asien | 1057 | 0 | – | 300 | 2: 300 |
-| Europa | 462 | 0 | – | 94 | 2: 94 |
-| Nord- und Mittelamerika | 932 | 636 | 2026-12-11 | 19 | C: 617, 2: 19, D: 9, d: 6, H: 3, R: 1 |
-| Ozeanien, Südwestpazifik | 324 | 5 | 2026-12-11 | 42 | 2: 42, D: 3, H: 2 |
+| Asien | 1058 | 0 | – | 300 | 2: 300 |
+| Europa | 461 | 0 | – | 94 | 2: 94 |
+| Nord- und Mittelamerika | 928 | 633 | 2026-12-11 | 19 | C: 614, 2: 19, D: 9, d: 6, H: 3, R: 1 |
+| Ozeanien, Südwestpazifik | 320 | 5 | 2026-12-11 | 41 | 2: 41, D: 3, H: 2 |
 | Südamerika | 156 | 0 | – | 13 | 2: 13 |
 
 ### Überblick: Verfahren im Vergleich mit unabhängigen Referenzwerten
@@ -28,11 +28,11 @@ Nur die Produktion ist auf der Karte; alle anderen Zeilen sind Simulationen.
 | tmax | Nord- und Mittelamerika | Produktion | 2454 | 53 % | +1.56 | +0.20 | 46 % | 0 % | 1 % | nicht erfüllt |
 | tmax | Nord- und Mittelamerika | typischer Eintrittszeitpunkt | 2454 | 74 % | +0.64 | +0.00 | 3 % | 11 % | 12 % | nicht erfüllt |
 | tmax | Nord- und Mittelamerika | Morgen-Höchstwert zum Vortag | 2454 | 90 % | +0.25 | +0.00 | 1 % | 4 % | 5 % | nicht erfüllt |
-| tmax | Nord- und Mittelamerika | gelernter Zeitraum je Meldestunde | 2454 | 97 % | +0.06 | +0.00 | 2 % | 0 % | 1 % | erfüllt |
+| tmax | Nord- und Mittelamerika | gelernter Zeitraum je Meldestunde | 2454 | 97 % | +0.07 | +0.00 | 2 % | 0 % | 1 % | erfüllt |
 | tmax | Ozeanien, Südwestpazifik | Produktion | 16 | 50 % | -0.34 | -0.50 | 6 % | 0 % | 44 % | zu wenige Daten |
 | tmax | Ozeanien, Südwestpazifik | typischer Eintrittszeitpunkt | 16 | 50 % | -0.41 | -0.50 | 0 % | 0 % | 50 % | zu wenige Daten |
 | tmax | Ozeanien, Südwestpazifik | Morgen-Höchstwert zum Vortag | 16 | 56 % | -0.45 | -0.50 | 0 % | 0 % | 44 % | zu wenige Daten |
-| tmax | Ozeanien, Südwestpazifik | gelernter Zeitraum je Meldestunde | 16 | 50 % | -0.41 | -0.50 | 0 % | 0 % | 50 % | zu wenige Daten |
+| tmax | Ozeanien, Südwestpazifik | gelernter Zeitraum je Meldestunde | 16 | 50 % | -0.52 | -0.55 | 0 % | 0 % | 50 % | zu wenige Daten |
 | tmin | Nord- und Mittelamerika | Produktion | 2454 | 66 % | -0.70 | +0.00 | 23 % | 1 % | 10 % | nicht erfüllt |
 | tmin | Nord- und Mittelamerika | typischer Eintrittszeitpunkt | 2454 | 73 % | -0.69 | +0.00 | 8 % | 3 % | 15 % | nicht erfüllt |
 | tmin | Nord- und Mittelamerika | Morgen-Höchstwert zum Vortag | 2454 | 66 % | -0.70 | +0.00 | 23 % | 1 % | 10 % | nicht erfüllt |
@@ -103,7 +103,7 @@ SSOD (GHCN-Quelle 2) leitet NOAA aus denselben SYNOP-Meldungen ab, mit eigener T
 | tmin | Asien | abgeleitet | 408 | 41 % | -0.46 | -0.10 | 22 % | 1 % | 36 % |
 | tmin | Asien | typischer Eintrittszeitpunkt | 569 | 33 % | -0.90 | -0.50 | 14 % | 1 % | 52 % |
 | tmin | Asien | Morgen-Höchstwert zum Vortag | 569 | 33 % | -0.89 | -0.50 | 14 % | 1 % | 51 % |
-| tmin | Asien | gelernter Zeitraum je Meldestunde | 536 | 34 % | -0.85 | -0.40 | 13 % | 2 % | 52 % |
+| tmin | Asien | gelernter Zeitraum je Meldestunde | 536 | 34 % | -0.85 | -0.40 | 13 % | 2 % | 51 % |
 | tmin | Europa | Produktion | 181 | 67 % | -0.32 | -0.20 | 6 % | 1 % | 25 % |
 | tmin | Europa | abgeleitet | 114 | 75 % | -0.11 | +0.00 | 5 % | 1 % | 19 % |
 | tmin | Europa | typischer Eintrittszeitpunkt | 181 | 66 % | -0.33 | -0.30 | 6 % | 2 % | 26 % |
@@ -143,62 +143,62 @@ Abweichung = gemeldetes Extrem − aus den Terminwerten desselben Ortstags abgel
 
 | Element | Kontinent | Verfahren | Stationstage | mittlere Abw. | Median | ±1 °C | Vortagssignatur | Folgetagssignatur |
 |---|---|---|---|---|---|---|---|---|
-| tmax | Afrika | Produktion | 1465 | +0.84 | +0.60 | 74 % | 5 % | 5 % |
-| tmax | Afrika | typischer Eintrittszeitpunkt | 1465 | +0.83 | +0.60 | 74 % | 4 % | 6 % |
-| tmax | Afrika | Morgen-Höchstwert zum Vortag | 1464 | +0.80 | +0.60 | 75 % | 4 % | 5 % |
-| tmax | Afrika | gelernter Zeitraum je Meldestunde | 1446 | +0.80 | +0.60 | 75 % | 4 % | 5 % |
-| tmax | Antarktis | Produktion | 98 | +0.93 | +0.60 | 69 % | 11 % | 2 % |
-| tmax | Antarktis | typischer Eintrittszeitpunkt | 96 | +1.08 | +0.90 | 57 % | 8 % | 9 % |
-| tmax | Antarktis | Morgen-Höchstwert zum Vortag | 98 | +0.96 | +0.70 | 64 % | 7 % | 6 % |
-| tmax | Antarktis | gelernter Zeitraum je Meldestunde | 98 | +0.78 | +0.45 | 76 % | 6 % | 1 % |
-| tmax | Asien | Produktion | 9029 | +0.61 | +0.40 | 82 % | 4 % | 3 % |
-| tmax | Asien | typischer Eintrittszeitpunkt | 9027 | +0.56 | +0.40 | 84 % | 2 % | 2 % |
-| tmax | Asien | Morgen-Höchstwert zum Vortag | 9029 | +0.56 | +0.40 | 84 % | 3 % | 2 % |
-| tmax | Asien | gelernter Zeitraum je Meldestunde | 8948 | +0.54 | +0.30 | 85 % | 2 % | 2 % |
-| tmax | Europa | Produktion | 4046 | +0.24 | +0.10 | 95 % | 1 % | 1 % |
-| tmax | Europa | typischer Eintrittszeitpunkt | 4046 | +0.27 | +0.10 | 94 % | 1 % | 2 % |
-| tmax | Europa | Morgen-Höchstwert zum Vortag | 4046 | +0.25 | +0.10 | 95 % | 1 % | 1 % |
-| tmax | Europa | gelernter Zeitraum je Meldestunde | 4021 | +0.22 | +0.10 | 96 % | 1 % | 0 % |
-| tmax | Nord- und Mittelamerika | Produktion | 9788 | +2.26 | +1.10 | 50 % | 37 % | 14 % |
-| tmax | Nord- und Mittelamerika | typischer Eintrittszeitpunkt | 9772 | +1.41 | +0.70 | 58 % | 9 % | 22 % |
-| tmax | Nord- und Mittelamerika | Morgen-Höchstwert zum Vortag | 9780 | +0.99 | +0.60 | 70 % | 5 % | 10 % |
-| tmax | Nord- und Mittelamerika | gelernter Zeitraum je Meldestunde | 9750 | +0.65 | +0.40 | 81 % | 4 % | 2 % |
-| tmax | Ozeanien, Südwestpazifik | Produktion | 2118 | +0.89 | +0.70 | 71 % | 4 % | 4 % |
-| tmax | Ozeanien, Südwestpazifik | typischer Eintrittszeitpunkt | 2118 | +0.88 | +0.70 | 72 % | 3 % | 4 % |
-| tmax | Ozeanien, Südwestpazifik | Morgen-Höchstwert zum Vortag | 2118 | +0.88 | +0.70 | 72 % | 3 % | 4 % |
-| tmax | Ozeanien, Südwestpazifik | gelernter Zeitraum je Meldestunde | 2118 | +0.87 | +0.70 | 72 % | 3 % | 4 % |
-| tmax | Südamerika | Produktion | 904 | +0.80 | +0.60 | 73 % | 3 % | 5 % |
-| tmax | Südamerika | typischer Eintrittszeitpunkt | 904 | +0.79 | +0.60 | 74 % | 3 % | 5 % |
-| tmax | Südamerika | Morgen-Höchstwert zum Vortag | 904 | +0.73 | +0.60 | 76 % | 3 % | 4 % |
-| tmax | Südamerika | gelernter Zeitraum je Meldestunde | 904 | +0.75 | +0.60 | 75 % | 3 % | 4 % |
-| tmin | Afrika | Produktion | 1475 | -0.56 | -0.30 | 85 % | 3 % | 3 % |
-| tmin | Afrika | typischer Eintrittszeitpunkt | 1476 | -0.60 | -0.30 | 84 % | 4 % | 4 % |
-| tmin | Afrika | Morgen-Höchstwert zum Vortag | 1475 | -0.56 | -0.30 | 85 % | 3 % | 3 % |
-| tmin | Afrika | gelernter Zeitraum je Meldestunde | 1433 | -0.52 | -0.20 | 86 % | 3 % | 3 % |
-| tmin | Antarktis | Produktion | 100 | -0.77 | -0.60 | 67 % | 6 % | 0 % |
-| tmin | Antarktis | typischer Eintrittszeitpunkt | 101 | -0.79 | -0.60 | 64 % | 6 % | 4 % |
-| tmin | Antarktis | Morgen-Höchstwert zum Vortag | 100 | -0.77 | -0.60 | 67 % | 6 % | 0 % |
-| tmin | Antarktis | gelernter Zeitraum je Meldestunde | 101 | -0.55 | -0.30 | 78 % | 3 % | 4 % |
-| tmin | Asien | Produktion | 9039 | -0.72 | -0.40 | 78 % | 5 % | 3 % |
-| tmin | Asien | typischer Eintrittszeitpunkt | 9039 | -0.73 | -0.40 | 78 % | 5 % | 3 % |
-| tmin | Asien | Morgen-Höchstwert zum Vortag | 9039 | -0.72 | -0.40 | 78 % | 5 % | 3 % |
-| tmin | Asien | gelernter Zeitraum je Meldestunde | 9004 | -0.68 | -0.30 | 79 % | 4 % | 3 % |
-| tmin | Europa | Produktion | 4041 | -0.56 | -0.10 | 82 % | 6 % | 2 % |
-| tmin | Europa | typischer Eintrittszeitpunkt | 4041 | -0.56 | -0.10 | 82 % | 7 % | 2 % |
-| tmin | Europa | Morgen-Höchstwert zum Vortag | 4041 | -0.56 | -0.10 | 82 % | 6 % | 2 % |
-| tmin | Europa | gelernter Zeitraum je Meldestunde | 4040 | -0.52 | -0.10 | 83 % | 6 % | 2 % |
-| tmin | Nord- und Mittelamerika | Produktion | 9732 | -1.73 | -0.80 | 55 % | 24 % | 13 % |
-| tmin | Nord- und Mittelamerika | typischer Eintrittszeitpunkt | 9731 | -1.56 | -1.10 | 49 % | 15 % | 15 % |
-| tmin | Nord- und Mittelamerika | Morgen-Höchstwert zum Vortag | 9732 | -1.73 | -0.80 | 55 % | 24 % | 13 % |
-| tmin | Nord- und Mittelamerika | gelernter Zeitraum je Meldestunde | 9721 | -0.89 | -0.60 | 67 % | 6 % | 6 % |
-| tmin | Ozeanien, Südwestpazifik | Produktion | 2161 | -0.44 | -0.20 | 89 % | 2 % | 2 % |
-| tmin | Ozeanien, Südwestpazifik | typischer Eintrittszeitpunkt | 2161 | -0.44 | -0.20 | 89 % | 2 % | 2 % |
-| tmin | Ozeanien, Südwestpazifik | Morgen-Höchstwert zum Vortag | 2161 | -0.44 | -0.20 | 89 % | 2 % | 2 % |
-| tmin | Ozeanien, Südwestpazifik | gelernter Zeitraum je Meldestunde | 2137 | -0.43 | -0.20 | 89 % | 2 % | 2 % |
-| tmin | Südamerika | Produktion | 919 | -0.46 | -0.30 | 88 % | 3 % | 3 % |
-| tmin | Südamerika | typischer Eintrittszeitpunkt | 919 | -0.46 | -0.30 | 88 % | 3 % | 3 % |
-| tmin | Südamerika | Morgen-Höchstwert zum Vortag | 919 | -0.46 | -0.30 | 88 % | 3 % | 3 % |
-| tmin | Südamerika | gelernter Zeitraum je Meldestunde | 884 | -0.22 | +0.00 | 93 % | 2 % | 2 % |
+| tmax | Afrika | Produktion | 1599 | +0.83 | +0.60 | 75 % | 4 % | 5 % |
+| tmax | Afrika | typischer Eintrittszeitpunkt | 1598 | +0.82 | +0.60 | 74 % | 4 % | 6 % |
+| tmax | Afrika | Morgen-Höchstwert zum Vortag | 1597 | +0.79 | +0.60 | 75 % | 4 % | 5 % |
+| tmax | Afrika | gelernter Zeitraum je Meldestunde | 1578 | +0.79 | +0.60 | 75 % | 4 % | 5 % |
+| tmax | Antarktis | Produktion | 110 | +0.88 | +0.55 | 72 % | 10 % | 2 % |
+| tmax | Antarktis | typischer Eintrittszeitpunkt | 108 | +1.02 | +0.80 | 60 % | 7 % | 9 % |
+| tmax | Antarktis | Morgen-Höchstwert zum Vortag | 110 | +0.92 | +0.70 | 66 % | 6 % | 6 % |
+| tmax | Antarktis | gelernter Zeitraum je Meldestunde | 110 | +0.75 | +0.40 | 78 % | 6 % | 1 % |
+| tmax | Asien | Produktion | 9862 | +0.60 | +0.40 | 82 % | 4 % | 3 % |
+| tmax | Asien | typischer Eintrittszeitpunkt | 9860 | +0.55 | +0.40 | 84 % | 2 % | 3 % |
+| tmax | Asien | Morgen-Höchstwert zum Vortag | 9862 | +0.55 | +0.40 | 84 % | 3 % | 2 % |
+| tmax | Asien | gelernter Zeitraum je Meldestunde | 9771 | +0.54 | +0.30 | 85 % | 2 % | 2 % |
+| tmax | Europa | Produktion | 4412 | +0.24 | +0.10 | 95 % | 1 % | 1 % |
+| tmax | Europa | typischer Eintrittszeitpunkt | 4412 | +0.27 | +0.10 | 94 % | 1 % | 2 % |
+| tmax | Europa | Morgen-Höchstwert zum Vortag | 4412 | +0.25 | +0.10 | 95 % | 1 % | 1 % |
+| tmax | Europa | gelernter Zeitraum je Meldestunde | 4384 | +0.23 | +0.10 | 96 % | 0 % | 0 % |
+| tmax | Nord- und Mittelamerika | Produktion | 10675 | +2.28 | +1.10 | 49 % | 38 % | 13 % |
+| tmax | Nord- und Mittelamerika | typischer Eintrittszeitpunkt | 10657 | +1.40 | +0.70 | 58 % | 9 % | 21 % |
+| tmax | Nord- und Mittelamerika | Morgen-Höchstwert zum Vortag | 10668 | +0.97 | +0.60 | 70 % | 5 % | 9 % |
+| tmax | Nord- und Mittelamerika | gelernter Zeitraum je Meldestunde | 10637 | +0.65 | +0.40 | 81 % | 4 % | 2 % |
+| tmax | Ozeanien, Südwestpazifik | Produktion | 2416 | +0.89 | +0.70 | 71 % | 4 % | 4 % |
+| tmax | Ozeanien, Südwestpazifik | typischer Eintrittszeitpunkt | 2416 | +0.87 | +0.70 | 72 % | 3 % | 4 % |
+| tmax | Ozeanien, Südwestpazifik | Morgen-Höchstwert zum Vortag | 2416 | +0.87 | +0.70 | 72 % | 3 % | 4 % |
+| tmax | Ozeanien, Südwestpazifik | gelernter Zeitraum je Meldestunde | 2415 | +0.87 | +0.70 | 72 % | 3 % | 4 % |
+| tmax | Südamerika | Produktion | 991 | +0.82 | +0.60 | 72 % | 4 % | 5 % |
+| tmax | Südamerika | typischer Eintrittszeitpunkt | 991 | +0.81 | +0.60 | 73 % | 3 % | 5 % |
+| tmax | Südamerika | Morgen-Höchstwert zum Vortag | 991 | +0.75 | +0.60 | 75 % | 3 % | 4 % |
+| tmax | Südamerika | gelernter Zeitraum je Meldestunde | 991 | +0.77 | +0.60 | 74 % | 3 % | 4 % |
+| tmin | Afrika | Produktion | 1618 | -0.57 | -0.30 | 84 % | 3 % | 3 % |
+| tmin | Afrika | typischer Eintrittszeitpunkt | 1619 | -0.61 | -0.30 | 83 % | 4 % | 4 % |
+| tmin | Afrika | Morgen-Höchstwert zum Vortag | 1618 | -0.57 | -0.30 | 84 % | 3 % | 3 % |
+| tmin | Afrika | gelernter Zeitraum je Meldestunde | 1571 | -0.52 | -0.20 | 86 % | 3 % | 3 % |
+| tmin | Antarktis | Produktion | 112 | -0.74 | -0.50 | 67 % | 6 % | 0 % |
+| tmin | Antarktis | typischer Eintrittszeitpunkt | 113 | -0.78 | -0.60 | 65 % | 6 % | 4 % |
+| tmin | Antarktis | Morgen-Höchstwert zum Vortag | 112 | -0.74 | -0.50 | 67 % | 6 % | 0 % |
+| tmin | Antarktis | gelernter Zeitraum je Meldestunde | 113 | -0.54 | -0.30 | 78 % | 4 % | 4 % |
+| tmin | Asien | Produktion | 9867 | -0.73 | -0.40 | 78 % | 5 % | 3 % |
+| tmin | Asien | typischer Eintrittszeitpunkt | 9867 | -0.73 | -0.40 | 77 % | 5 % | 3 % |
+| tmin | Asien | Morgen-Höchstwert zum Vortag | 9867 | -0.73 | -0.40 | 78 % | 5 % | 3 % |
+| tmin | Asien | gelernter Zeitraum je Meldestunde | 9827 | -0.68 | -0.30 | 79 % | 5 % | 3 % |
+| tmin | Europa | Produktion | 4407 | -0.58 | -0.10 | 82 % | 6 % | 2 % |
+| tmin | Europa | typischer Eintrittszeitpunkt | 4407 | -0.58 | -0.10 | 81 % | 6 % | 2 % |
+| tmin | Europa | Morgen-Höchstwert zum Vortag | 4407 | -0.58 | -0.10 | 82 % | 6 % | 2 % |
+| tmin | Europa | gelernter Zeitraum je Meldestunde | 4405 | -0.54 | -0.10 | 83 % | 6 % | 2 % |
+| tmin | Nord- und Mittelamerika | Produktion | 10615 | -1.68 | -0.80 | 55 % | 23 % | 13 % |
+| tmin | Nord- und Mittelamerika | typischer Eintrittszeitpunkt | 10614 | -1.56 | -1.10 | 48 % | 15 % | 15 % |
+| tmin | Nord- und Mittelamerika | Morgen-Höchstwert zum Vortag | 10615 | -1.68 | -0.80 | 55 % | 23 % | 13 % |
+| tmin | Nord- und Mittelamerika | gelernter Zeitraum je Meldestunde | 10607 | -0.90 | -0.60 | 67 % | 5 % | 6 % |
+| tmin | Ozeanien, Südwestpazifik | Produktion | 2460 | -0.43 | -0.20 | 89 % | 2 % | 2 % |
+| tmin | Ozeanien, Südwestpazifik | typischer Eintrittszeitpunkt | 2460 | -0.44 | -0.20 | 89 % | 2 % | 2 % |
+| tmin | Ozeanien, Südwestpazifik | Morgen-Höchstwert zum Vortag | 2460 | -0.43 | -0.20 | 89 % | 2 % | 2 % |
+| tmin | Ozeanien, Südwestpazifik | gelernter Zeitraum je Meldestunde | 2431 | -0.43 | -0.20 | 90 % | 2 % | 2 % |
+| tmin | Südamerika | Produktion | 1007 | -0.47 | -0.30 | 88 % | 3 % | 3 % |
+| tmin | Südamerika | typischer Eintrittszeitpunkt | 1007 | -0.47 | -0.30 | 88 % | 3 % | 3 % |
+| tmin | Südamerika | Morgen-Höchstwert zum Vortag | 1007 | -0.47 | -0.30 | 88 % | 3 % | 3 % |
+| tmin | Südamerika | gelernter Zeitraum je Meldestunde | 968 | -0.22 | +0.00 | 93 % | 2 % | 2 % |
 
 ### Produktion: gemeldete und abgeleitete Extreme
 
@@ -276,19 +276,19 @@ Zeitraum je Station und Meldestunde aus den Terminwerten des Archivs (Grundlage 
 
 | Element | Kontinent | Meldestunde | Zeitraum | Meldungen | ±0,5 °C | mittlere Abw. | Median | = Vortag | = Folgetag | keiner | Kriterium |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| tmax | Nord- und Mittelamerika | 00 UTC | 12 h | 1884 | 72 % | -0.64 | +0.00 | 2 % | 1 % | 25 % | nicht erfüllt |
-| tmax | Nord- und Mittelamerika | 00 UTC | 18 h | 521 | 82 % | -0.33 | +0.00 | 1 % | 3 % | 15 % | nicht erfüllt |
+| tmax | Nord- und Mittelamerika | 00 UTC | 12 h | 1913 | 72 % | -0.64 | +0.00 | 2 % | 1 % | 25 % | nicht erfüllt |
+| tmax | Nord- und Mittelamerika | 00 UTC | 18 h | 492 | 82 % | -0.32 | +0.00 | 0 % | 3 % | 14 % | nicht erfüllt |
 | tmax | Nord- und Mittelamerika | 06 UTC | 24 h | 2389 | 59 % | +0.45 | +0.00 | 41 % | 0 % | 0 % | nicht erfüllt |
-| tmax | Nord- und Mittelamerika | 12 UTC | 24 h | 361 | 18 % | +0.85 | +0.60 | 82 % | 0 % | 0 % | nicht erfüllt |
-| tmax | Nord- und Mittelamerika | 12 UTC | 3 h | 104 | 19 % | +0.62 | -0.05 | 81 % | 0 % | 0 % | nicht erfüllt |
-| tmax | Nord- und Mittelamerika | 12 UTC | nicht bestimmbar | 1901 | 15 % | +0.48 | +0.30 | 85 % | 0 % | 0 % | nicht erfüllt |
-| tmax | Nord- und Mittelamerika | 18 UTC | 12 h | 2229 | 59 % | -0.99 | -0.30 | 5 % | 2 % | 34 % | nicht erfüllt |
-| tmax | Nord- und Mittelamerika | 18 UTC | 18 h | 190 | 60 % | -0.74 | -0.10 | 8 % | 3 % | 28 % | nicht erfüllt |
-| tmin | Nord- und Mittelamerika | 00 UTC | 18 h | 1757 | 65 % | +0.81 | +0.00 | 5 % | 1 % | 29 % | nicht erfüllt |
-| tmin | Nord- und Mittelamerika | 00 UTC | 24 h | 656 | 67 % | +0.77 | +0.00 | 6 % | 1 % | 27 % | nicht erfüllt |
+| tmax | Nord- und Mittelamerika | 12 UTC | 24 h | 329 | 18 % | +0.82 | +0.70 | 82 % | 0 % | 0 % | nicht erfüllt |
+| tmax | Nord- und Mittelamerika | 12 UTC | 3 h | 108 | 20 % | +0.60 | -0.10 | 80 % | 0 % | 0 % | nicht erfüllt |
+| tmax | Nord- und Mittelamerika | 12 UTC | nicht bestimmbar | 1929 | 15 % | +0.49 | +0.30 | 85 % | 0 % | 0 % | nicht erfüllt |
+| tmax | Nord- und Mittelamerika | 18 UTC | 12 h | 2239 | 59 % | -0.99 | -0.30 | 5 % | 2 % | 34 % | nicht erfüllt |
+| tmax | Nord- und Mittelamerika | 18 UTC | 18 h | 184 | 61 % | -0.71 | -0.10 | 8 % | 3 % | 28 % | nicht erfüllt |
+| tmin | Nord- und Mittelamerika | 00 UTC | 18 h | 1815 | 66 % | +0.80 | +0.00 | 5 % | 1 % | 28 % | nicht erfüllt |
+| tmin | Nord- und Mittelamerika | 00 UTC | 24 h | 598 | 66 % | +0.81 | +0.00 | 6 % | 1 % | 28 % | nicht erfüllt |
 | tmin | Nord- und Mittelamerika | 06 UTC | 24 h | 2385 | 60 % | +0.04 | +0.00 | 39 % | 0 % | 0 % | nicht erfüllt |
-| tmin | Nord- und Mittelamerika | 12 UTC | 12 h | 1350 | 38 % | +1.29 | +0.50 | 17 % | 2 % | 43 % | nicht erfüllt |
-| tmin | Nord- und Mittelamerika | 12 UTC | 18 h | 1041 | 42 % | +1.22 | +0.30 | 13 % | 2 % | 43 % | nicht erfüllt |
+| tmin | Nord- und Mittelamerika | 12 UTC | 12 h | 1362 | 38 % | +1.29 | +0.50 | 17 % | 2 % | 43 % | nicht erfüllt |
+| tmin | Nord- und Mittelamerika | 12 UTC | 18 h | 1033 | 42 % | +1.22 | +0.30 | 13 % | 2 % | 43 % | nicht erfüllt |
 | tmin | Nord- und Mittelamerika | 18 UTC | 24 h | 2374 | 51 % | +0.58 | +0.00 | 15 % | 2 % | 33 % | nicht erfüllt |
 
 ### Einzelmeldungen nach Ortszeit
