@@ -80,6 +80,14 @@ html[data-theme="dark"] .uo-badge.l0{background:#26374d;color:#a6b6c9}
 .uo-map-head h2{margin:0 0 2px}
 .uo-valid{font-weight:800;font-size:13px;color:var(--muted)}
 .uo-run{font-size:12px;color:var(--muted);text-align:right}
+.uo-map-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.uo-export{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:9px;padding:8px 13px;font:800 13px system-ui;cursor:pointer;white-space:nowrap}
+html[data-theme="dark"] .uo-export{color:#08182a}
+.uo-export:hover:not(:disabled){filter:brightness(1.08)}
+.uo-export:disabled{opacity:.5;cursor:progress}
+.uo-export-status{margin:0 18px 12px;font-size:12px;padding:8px 11px;border-radius:9px;background:var(--soft);border:1px solid var(--line)}
+.uo-export-status.error{background:#fff1ef;border-color:#e8b0ab;color:#7c2a22}
+html[data-theme="dark"] .uo-export-status.error{background:#3b1c1b;border-color:#6d3431;color:#f4c2bd}
 #outlookMap{width:100%;aspect-ratio:1.45;background:#dbe7ef}
 html[data-theme="dark"] #outlookMap{background:#0d1a2a}
 .leaflet-container{font:inherit}

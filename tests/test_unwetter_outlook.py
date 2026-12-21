@@ -115,6 +115,19 @@ class Geometry(unittest.TestCase):
         names = describe(np.array([52.5, 52.6, 52.4]), np.array([13.3, 13.5, 13.4]))
         self.assertEqual(names, ["Nordostdeutschland"])
 
+    def test_place_names_read_naturally_in_lists(self):
+        from places import _NAMES, plain_name
+        self.assertEqual(plain_name("das Ionische Meer"), "Ionisches Meer")
+        self.assertEqual(plain_name("den Bottnischen Meerbusen"), "Bottnischer Meerbusen")
+        self.assertEqual(plain_name("die südliche Nordsee"), "südliche Nordsee")
+        self.assertEqual(plain_name("den Atlantik westlich Irlands"), "Atlantik westlich Irlands")
+        # keine Artikel und kein "und" innerhalb eines Namens (Aufzählungen bleiben lesbar)
+        for name in _NAMES:
+            self.assertNotRegex(name, r"^(die|den|das|der) |\bund das\b", name)
+        self.assertNotIn("Burgund und das Rhonetal", _NAMES)
+        # Ostgrönland liegt im Europa-Gebiet und braucht einen Namen
+        self.assertEqual(describe(np.array([69.0, 69.3]), np.array([-23.5, -23.0])), ["Ostgrönland"])
+
 
 class SyntheticEndToEnd(unittest.TestCase):
     def test_europe_document_is_publishable(self):
