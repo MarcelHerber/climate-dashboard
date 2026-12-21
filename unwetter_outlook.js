@@ -336,8 +336,18 @@
     if (state.hazard !== "all" && !day?.hazards?.[state.hazard]) state.hazard = "all";
     renderDayButtons(); renderHazardButtons(); renderLegend(); renderHeader(); renderSummary(); render();
     updateURL();
+    document.dispatchEvent(new CustomEvent("unwetteroutlookchange"));
   }
   function selectDay(i) { state.day = i; updateAll(); }
+
+  // Lesezugriff für den PNG-Export (unwetter_outlook_export.js)
+  window.UnwetterOutlook = Object.freeze({
+    get state() { return state; },
+    get map() { return map; },
+    get basemap() { return basemapData; },
+    currentDay: () => currentDay(),
+    LEVEL, HZ_COLOR, HZ_ORDER, RAMP_T, fmtRun, dayShort,
+  });
 
   // ------------------------------------------------------------------ loading
   async function loadRegion(fit) {

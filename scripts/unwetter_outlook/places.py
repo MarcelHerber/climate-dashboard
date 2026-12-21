@@ -22,9 +22,9 @@ ANCHORS = [
     ("die Niederlande", 52.3, 5.6, 0), ("Belgien", 50.6, 4.6, 0), ("Luxemburg", 49.7, 6.1, 0),
     ("Nordfrankreich", 49.7, 2.6, 0), ("die Bretagne", 48.1, -3.0, 0),
     ("Westfrankreich", 46.6, -0.6, 0), ("Zentralfrankreich", 46.8, 2.5, 0),
-    ("Ostfrankreich", 48.3, 6.2, 0), ("Burgund und das Rhonetal", 46.0, 4.8, 0),
+    ("Ostfrankreich", 48.3, 6.2, 0), ("Burgund/Rhonetal", 46.0, 4.8, 0),
     ("Südwestfrankreich", 44.0, 0.2, 0), ("Südfrankreich", 43.6, 3.5, 0),
-    ("die Provence und Côte d'Azur", 43.8, 6.3, 0), ("Korsika", 42.1, 9.0, 0),
+    ("Provence/Côte d'Azur", 43.8, 6.3, 0), ("Korsika", 42.1, 9.0, 0),
     # Britische Inseln
     ("Südengland", 51.2, -1.0, 0), ("Südwestengland", 50.6, -4.0, 0), ("Mittelengland", 52.6, -1.5, 0),
     ("Nordengland", 54.3, -2.0, 0), ("Wales", 52.3, -3.7, 0), ("Schottland", 56.8, -4.2, 0),
@@ -65,7 +65,7 @@ ANCHORS = [
     ("Estland", 58.7, 25.5, 0), ("das Baltikum", 56.5, 24.0, 0),
     ("Westrussland", 55.5, 34.0, 0), ("den Raum Moskau", 55.8, 37.6, 0),
     ("Südwestrussland", 51.5, 39.5, 0), ("Südrussland", 46.5, 41.0, 0), ("den Nordkaukasus", 43.8, 43.5, 0),
-    ("Georgien", 42.2, 43.5, 0), ("Armenien und Aserbaidschan", 40.3, 45.5, 0),
+    ("Georgien", 42.2, 43.5, 0), ("Armenien/Aserbaidschan", 40.3, 45.5, 0),
     ("Nordwestrussland", 59.8, 31.0, 0), ("den Raum Wolga", 53.5, 45.0, 0),
     # Skandinavien
     ("Dänemark", 56.0, 9.5, 0), ("Südnorwegen", 60.5, 8.5, 0), ("Westnorwegen", 61.5, 6.0, 0),
@@ -73,6 +73,7 @@ ANCHORS = [
     ("Südschweden", 56.8, 14.2, 0), ("Mittelschweden", 60.0, 15.5, 0), ("Nordschweden", 65.5, 19.0, 0),
     ("Südfinnland", 61.0, 25.0, 0), ("Mittelfinnland", 64.0, 26.5, 0), ("Lappland", 68.0, 26.0, 0),
     ("Island", 64.9, -18.5, 0), ("die Färöer", 62.0, -6.9, 0),
+    ("Ostgrönland", 69.5, -24.0, 0), ("die Dänemarkstraße", 66.8, -25.0, 1),
     # Nordafrika (Rand)
     ("Nordmarokko", 34.5, -5.0, 0), ("Nordalgerien", 36.0, 3.5, 0), ("Tunesien", 35.5, 9.5, 0),
     ("Nordlibyen", 32.5, 15.0, 0),
@@ -89,7 +90,18 @@ ANCHORS = [
     ("die Straße von Sizilien", 36.5, 12.5, 1), ("das Alboranmeer", 36.0, -3.5, 1),
 ]
 
-_NAMES = [re.sub(r"^(die|den|das|der) ", "", a[0]) for a in ANCHORS]
+def plain_name(name: str) -> str:
+    """Name ohne Artikel, mit passender Adjektivendung für Aufzählungen:
+    'das Ionische Meer' -> 'Ionisches Meer', 'den Bottnischen Meerbusen' -> 'Bottnischer Meerbusen'."""
+    words = name.split(" ")
+    if len(words) >= 3 and words[0] == "das" and words[1].endswith("e"):
+        return " ".join([words[1] + "s"] + words[2:])
+    if len(words) >= 3 and words[0] == "den" and words[1].endswith("en"):
+        return " ".join([words[1][:-1] + "r"] + words[2:])
+    return re.sub(r"^(die|den|das|der) ", "", name)
+
+
+_NAMES = [plain_name(a[0]) for a in ANCHORS]
 _LAT = np.array([a[1] for a in ANCHORS])
 _LON = np.array([a[2] for a in ANCHORS])
 _SEA = np.array([a[3] for a in ANCHORS], dtype=bool)

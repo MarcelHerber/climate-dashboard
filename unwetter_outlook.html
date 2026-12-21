@@ -12,6 +12,7 @@
 <script src="dashboard_theme.js" defer></script>
 <script defer src="vendor/leaflet/1.9.4/dist/leaflet.js"></script>
 <script defer src="unwetter_outlook.js?v=1"></script>
+<script defer src="unwetter_outlook_export.js?v=1"></script>
 </head>
 <body>
 <header class="uo-header">
@@ -55,8 +56,12 @@
           <h2 id="mapTitle">Gesamtübersicht</h2>
           <div class="uo-valid" id="validLabel">–</div>
         </div>
-        <div class="uo-run" id="runLabel">–</div>
+        <div class="uo-map-actions">
+          <div class="uo-run" id="runLabel">–</div>
+          <button id="exportPng" type="button" class="uo-export" disabled title="Aktuelle Ansicht als hochauflösendes Bild speichern">Karte als PNG ↓</button>
+        </div>
       </div>
+      <div id="exportStatus" class="uo-export-status" role="status" hidden></div>
       <div id="outlookMap" role="application" aria-label="Karte mit Unwetter-Gefahrenzonen"></div>
       <div class="uo-legend" id="legend" aria-label="Legende"></div>
     </section>
