@@ -1,16 +1,90 @@
 {
   "schema_version": 1,
-  "checked_utc": "2026-12-21T07:30:50+00:00",
+  "checked_utc": "2026-12-21T21:45:59+00:00",
   "publisher": "Icelandic Meteorological Office (IMO)",
   "provider_terms": "https://en.vedur.is/about-imo/the-web/conditions/",
   "product": "ECMWF-based North Atlantic pressure/isobar forecast, no analysed fronts",
   "pages": [
     {
       "page": "https://en.vedur.is/weather/shipping/atlantic/",
-      "state": "unreachable",
-      "image_count": 0,
-      "script_count": 0,
-      "error": "HTTPError: HTTP Error 503: Service Unavailable"
+      "state": "inspected",
+      "image_count": 4,
+      "script_count": 9,
+      "inline_image_or_endpoint_hints": [
+        "/photos/sjo_atlant_spa/261221_1200_3.png",
+        "/photos/sjo_atlant_spa/261221_1200_6.png",
+        "/photos/sjo_atlant_spa/261221_1200_9.png",
+        "/photos/sjo_atlant_spa/261221_1200_12.png",
+        "/photos/sjo_atlant_spa/261221_1200_15.png",
+        "/photos/sjo_atlant_spa/261221_1200_18.png",
+        "/photos/sjo_atlant_spa/261221_1200_21.png",
+        "/photos/sjo_atlant_spa/261221_1200_24.png",
+        "/photos/sjo_atlant_spa/261221_1200_27.png",
+        "/photos/sjo_atlant_spa/261221_1200_30.png",
+        "/photos/sjo_atlant_spa/261221_1200_33.png",
+        "/photos/sjo_atlant_spa/261221_1200_36.png"
+      ],
+      "provider_script_urls": [
+        "https://en.vedur.is/skin/basic/js/noflicker.js",
+        "https://en.vedur.is/skin/basic/js/jQuery-1.6.js",
+        "https://en.vedur.is/js/vi-base.js?v=541",
+        "https://en.vedur.is/js/vi-res_en.js?v=541",
+        "https://en.vedur.is/jslib/history.js?v=541",
+        "https://en.vedur.is/jslib/jquery-ui.js?v=541",
+        "https://en.vedur.is/web2/js/app.min.js?v=541",
+        "https://en.vedur.is/skin/basic/js/eplica_jqpub.js?v5",
+        "https://en.vedur.is/skin/basic/js/init.js?v17"
+      ],
+      "script_hints": [
+        {
+          "url": "https://en.vedur.is/skin/basic/js/noflicker.js",
+          "image_or_endpoint_strings": []
+        },
+        {
+          "url": "https://en.vedur.is/skin/basic/js/jQuery-1.6.js",
+          "image_or_endpoint_strings": []
+        },
+        {
+          "url": "https://en.vedur.is/js/vi-base.js?v=541",
+          "image_or_endpoint_strings": [
+            "icon/wnone.gif",
+            "invalid.gif",
+            "icon/ydotsel.gif",
+            "icon/ydot.gif",
+            "+VI.r.forecasttime+"
+          ]
+        },
+        {
+          "url": "https://en.vedur.is/js/vi-res_en.js?v=541",
+          "image_or_endpoint_strings": [
+            "weather/forecasts/areas/",
+            "weather/forecasts/elements/",
+            "auto_forecast"
+          ]
+        },
+        {
+          "url": "https://en.vedur.is/jslib/history.js?v=541",
+          "image_or_endpoint_strings": []
+        },
+        {
+          "url": "https://en.vedur.is/jslib/jquery-ui.js?v=541",
+          "image_or_endpoint_strings": []
+        },
+        {
+          "url": "https://en.vedur.is/web2/js/app.min.js?v=541",
+          "image_or_endpoint_strings": [
+            "i/island-waters.png"
+          ]
+        },
+        {
+          "url": "https://en.vedur.is/skin/basic/js/eplica_jqpub.js?v5",
+          "image_or_endpoint_strings": []
+        },
+        {
+          "url": "https://en.vedur.is/skin/basic/js/init.js?v17",
+          "image_or_endpoint_strings": []
+        }
+      ]
     },
     {
       "page": "https://www.vedur.is/vedur/sjovedur/atlantshafskort/",
@@ -20,12 +94,299 @@
       "error": "HTTPError: HTTP Error 404: Not Found"
     }
   ],
-  "image_candidates": [],
-  "forecast_filename_candidates": [],
-  "sample_forecast_image": null,
+  "image_candidates": [
+    {
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "url": "https://en.vedur.is/media/cssmedia/app-v2.png",
+      "valid_hint_utc": null,
+      "filename_utc": null,
+      "strong_timestamp_match": false,
+      "alt": ""
+    },
+    {
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "url": "https://en.vedur.is/media/cssmedia/facebook-v2.png",
+      "valid_hint_utc": null,
+      "filename_utc": null,
+      "strong_timestamp_match": false,
+      "alt": ""
+    },
+    {
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "url": "https://en.vedur.is/media/cssmedia/twitter-logo-v2.png",
+      "valid_hint_utc": null,
+      "filename_utc": null,
+      "strong_timestamp_match": false,
+      "alt": ""
+    },
+    {
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "url": "https://en.vedur.is/media/cssmedia/multilogo-en-v3.jpg",
+      "valid_hint_utc": null,
+      "filename_utc": null,
+      "strong_timestamp_match": false,
+      "alt": ""
+    }
+  ],
+  "forecast_filename_candidates": [
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_3.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 3,
+      "calculated_valid_utc": "2026-12-21T15:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_6.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 6,
+      "calculated_valid_utc": "2026-12-21T18:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_9.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 9,
+      "calculated_valid_utc": "2026-12-21T21:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_12.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 12,
+      "calculated_valid_utc": "2026-12-22T00:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_15.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 15,
+      "calculated_valid_utc": "2026-12-22T03:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_18.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 18,
+      "calculated_valid_utc": "2026-12-22T06:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_21.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 21,
+      "calculated_valid_utc": "2026-12-22T09:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_24.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 24,
+      "calculated_valid_utc": "2026-12-22T12:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_27.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 27,
+      "calculated_valid_utc": "2026-12-22T15:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_30.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 30,
+      "calculated_valid_utc": "2026-12-22T18:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_33.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 33,
+      "calculated_valid_utc": "2026-12-22T21:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_36.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 36,
+      "calculated_valid_utc": "2026-12-23T00:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_39.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 39,
+      "calculated_valid_utc": "2026-12-23T03:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_42.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 42,
+      "calculated_valid_utc": "2026-12-23T06:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_45.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 45,
+      "calculated_valid_utc": "2026-12-23T09:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_48.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 48,
+      "calculated_valid_utc": "2026-12-23T12:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_51.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 51,
+      "calculated_valid_utc": "2026-12-23T15:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_54.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 54,
+      "calculated_valid_utc": "2026-12-23T18:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_57.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 57,
+      "calculated_valid_utc": "2026-12-23T21:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_60.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 60,
+      "calculated_valid_utc": "2026-12-24T00:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_66.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 66,
+      "calculated_valid_utc": "2026-12-24T06:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_72.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 72,
+      "calculated_valid_utc": "2026-12-24T12:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_78.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 78,
+      "calculated_valid_utc": "2026-12-24T18:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_84.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 84,
+      "calculated_valid_utc": "2026-12-25T00:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_90.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 90,
+      "calculated_valid_utc": "2026-12-25T06:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_96.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 96,
+      "calculated_valid_utc": "2026-12-25T12:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_102.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 102,
+      "calculated_valid_utc": "2026-12-25T18:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_108.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 108,
+      "calculated_valid_utc": "2026-12-26T00:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_114.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 114,
+      "calculated_valid_utc": "2026-12-26T06:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_120.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 120,
+      "calculated_valid_utc": "2026-12-26T12:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_126.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-21T12:00+00:00",
+      "forecast_hours": 126,
+      "calculated_valid_utc": "2026-12-26T18:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    }
+  ],
+  "sample_forecast_image": {
+    "url": "https://en.vedur.is/photos/sjo_atlant_spa/261221_1200_9.png",
+    "expected_valid_utc": "2026-12-21T21:00+00:00",
+    "forecast_hours": 9,
+    "printed_caption_ocr": "> BOW. NY Sp | a coe? Man. 21. des. kl. 21:00 a¥r Vedurstofa islands\nQ ts et | We x  , G12 fot; we —— 9907 .\n\nSaw S~ 7 7 > SSR SS\n"
+  },
   "sample_error": null,
   "matching_metadata_candidates": 0,
   "ready_for_automated_chart_ingestion": false,
-  "state": "source_unreachable",
+  "state": "requires_image_and_utc_verification",
   "reason": "Actual map image and its printed Gildistími/UTC time must be independently verified. Never use crawl time or slider position."
 }
