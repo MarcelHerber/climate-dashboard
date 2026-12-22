@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-12-21T21:50:32+00:00",
+  "generated_utc": "2026-12-22T07:45:38+00:00",
   "russia": {
     "source_page": "https://meteoinfo.ru/mapsynop",
     "copyright": "© Hydrometcenter Russia; reuse not verified",
@@ -15,7 +15,7 @@
           1556,
           1024
         ],
-        "footer_excerpt": "=’ a a — a SG 2 BN ap : 70 485 “So 419 52464 | x 3 178 Ag 6 №. bogs >. — 884267 a `® вала ОИ А и в x Ma хе pists “29 13\\306 44 289 ay — Гидрометцентр России | т 2 AS. 99 203! 56 АНАЛИЗ ПРИЗЕМНЫЙ [5.555 ие от 21.12.2026 004 ВСВ 0 oor = 902505 fe Meteoinfo.ru 60",
+        "footer_excerpt": "105 2237 /Х | ve / ^ > ` 2262 ° 2 © 504 `© Apa = ssn “TF ©-08 KS) 640 236 x р м 0260 И 55. fay) | , 4 © Ze. 68-05) к ern Гидрометцентр России ee Non bod 0253 56 260_ 40| АНАЛИЗ ПРИЗЕМНЫЙ sod; (зака op ea aes от 22.12.2026 004 ВСВ coeds, / 73 | \\ Ne 9 5g Meteoi",
         "reason": "ValueError: Complete printed DD.MM.YYYY HH UTC not found in chart footer"
       },
       {
@@ -27,7 +27,7 @@
           1556,
           1024
         ],
-        "footer_excerpt": "eal eS У. о Зо ЗА. 9 lacy ” 55 вт № rae vt СА ip №. RX} : | -30 В и я “А A + . =) 70 @94- Ly = `2{ Гидрометцентр России a 3 “ ra о и | S СР 1139374 404 90 009 10| АНАЛИЗ ПРИЗЕМНЫЙ прай sage, ce of от 21.12.2026 064 ВСВ 20, 990 № JooG 181 M ' {12 29 { 09 1 eteo",
+        "footer_excerpt": "ЕЕ Sa 2 a) BR Або Ри 70 ded 66 51231 , 70 6-LA iMate af 7 64 140 75 0 fof : ау. у 177% Мл 09.53 | - aN Гидрометцентр России . > 130 107 }07 289 7. 00¢, 70| АНАЛИЗ ПРИЗЕМНЫЙ 3 / ~SSGUeATo.GuRy, t 710 о 16 от 22.12.2026 064 ВСВ fo [2 М №. 1 Meteoinfo.ru ae AE Ho",
         "reason": "ValueError: Complete printed DD.MM.YYYY HH UTC not found in chart footer"
       },
       {
@@ -57,38 +57,11 @@
     ]
   },
   "kazakhstan": {
-    "state": "viewer_html_inspected",
+    "state": "unverified",
     "page": "https://www.kazhydromet.kz/en/weather/sinopticheskie-karty-pogody",
     "chart_image_utc_verified": false,
     "image_reuse_permitted": false,
-    "same_host_image_reference_count": 9,
-    "same_host_script_reference_count": 3,
-    "script_urls": [
-      "https://www.kazhydromet.kz/js/synoptic-maps.js?ver=1",
-      "https://www.kazhydromet.kz/libs/fancybox/jquery.fancybox.min.js",
-      "https://www.kazhydromet.kz/js/scripts.min.js"
-    ],
-    "javascript_clues": [
-      "nds\":\"sec\",\"timeZone\":\"UTC\",\"previous\":\"Previous\",\"next\":\"Next\",\"sourceFile\":\"Source file:\",\"loading\":\"Loading synoptic maps…\",\"imageLoading\":\"Loading map…\",\"unavailable\":\"Synoptic maps are temporarily unavailable.\"",
-      "us\",\"next\":\"Next\",\"sourceFile\":\"Source file:\",\"loading\":\"Loading synoptic maps…\",\"imageLoading\":\"Loading map…\",\"unavailable\":\"Synoptic maps are temporarily unavailable.\",\"empty\":\"No synoptic maps have been published",
-      "ing synoptic maps…\",\"imageLoading\":\"Loading map…\",\"unavailable\":\"Synoptic maps are temporarily unavailable.\",\"empty\":\"No synoptic maps have been published yet.\",\"imageError\":\"The selected map could not be loaded.\",\"",
-      "ilable\":\"Synoptic maps are temporarily unavailable.\",\"empty\":\"No synoptic maps have been published yet.\",\"imageError\":\"The selected map could not be loaded.\",\"dateAria\":\"Select a map date\",\"termAria\":\"Select a UTC t",
-      "elect a map date\",\"termAria\":\"Select a UTC time\",\"timelineAria\":\"Synoptic map time\",\"playAria\":\"Start automatic playback\",\"pauseAria\":\"Pause automatic playback\",\"imageAlt\":\"Synoptic ring map\",\"noScript\":\"JavaScript ",
-      "tic playback\",\"pauseAria\":\"Pause automatic playback\",\"imageAlt\":\"Synoptic ring map\",\"noScript\":\"JavaScript is required to control the maps.\"}"
-    ],
-    "embedded_full_utc_candidates": [],
-    "script_inspection_hints": [
-      " var copyNode = root.querySelector('[data-synoptic-copy]'); var copy = {}; try { copy = JSON.parse(copyNode ? c",
-      "ot.querySelector('[data-map-title]'), mapFilename: root.querySelector('[data-map-filename]'), mapStage: root.querySelector(",
-      " mapFilename: root.querySelector('[data-map-filename]'), mapStage: root.querySelector('[data-map-stage]'), imageLo",
-      "e = 'button'; button.className = 'synoptic-term'; button.textContent = map.time; button.setAttribute",
-      " + (copy.timeZone || 'СГВ'); elements.mapFilename.textContent = map.filename; elements.previousButton.disabled = state.mapI",
-      " elements.image.alt = (copy.imageAlt || 'Synoptic map') + ': ' + date.date + ', ' + map.time + ' ' + (copy.timeZone || 'СГВ'); ",
-      " elements.catalogStatus.classList.toggle('synoptic-status--error', Boolean(isError)); elements.catalogMessage.textContent = mess",
-      " spinner = elements.catalogStatus.querySelector('.synoptic-spinner'); if (spinner) { spinner.hidden = true; ",
-      " showCatalogueError(copy.unavailable || 'Synoptic maps are temporarily unavailable.', true); }); } function initialise",
-      "ype.forEach.call(document.querySelectorAll('[data-synoptic-viewer]'), initialiseViewer); } if (document.readyState === 'loading') { "
-    ]
+    "reason": "TimeoutError: The read operation timed out"
   },
   "no_images_persisted": true,
   "ready_for_automatic_image_reuse": false,
