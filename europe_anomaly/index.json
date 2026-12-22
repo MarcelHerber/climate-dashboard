@@ -2,11 +2,11 @@
  "version": 1,
  "ready": true,
  "year": 2026,
- "generated_at": "2026-12-22T00:27:53+00:00",
+ "generated_at": "2026-12-22T01:25:10+00:00",
  "stations_id": "ae2ecbbff685",
  "station_count": 6074,
- "default_date": "2026-12-19",
- "data_through": "2026-12-19",
+ "default_date": "2026-12-20",
+ "data_through": "2026-12-20",
  "latest_date_any": "2026-12-22",
  "day_count": 356,
  "day_station_counts": {
@@ -161,36 +161,36 @@
   "05-29": 5839,
   "05-30": 5841,
   "05-31": 5843,
-  "06-01": 5830,
-  "06-02": 5836,
-  "06-03": 5840,
-  "06-04": 5847,
-  "06-05": 5842,
-  "06-06": 5844,
-  "06-07": 5848,
-  "06-08": 5842,
-  "06-09": 5841,
-  "06-10": 5844,
-  "06-11": 5844,
-  "06-12": 5851,
-  "06-13": 5850,
-  "06-14": 5840,
-  "06-15": 5831,
-  "06-16": 5834,
-  "06-17": 5810,
-  "06-18": 5828,
-  "06-19": 5826,
-  "06-20": 5824,
-  "06-21": 5821,
-  "06-22": 5822,
-  "06-23": 5839,
-  "06-24": 5836,
-  "06-25": 5825,
-  "06-26": 5834,
-  "06-27": 5829,
-  "06-28": 5819,
-  "06-29": 5817,
-  "06-30": 5826,
+  "06-01": 5831,
+  "06-02": 5837,
+  "06-03": 5841,
+  "06-04": 5848,
+  "06-05": 5843,
+  "06-06": 5845,
+  "06-07": 5849,
+  "06-08": 5843,
+  "06-09": 5842,
+  "06-10": 5845,
+  "06-11": 5845,
+  "06-12": 5852,
+  "06-13": 5851,
+  "06-14": 5841,
+  "06-15": 5833,
+  "06-16": 5835,
+  "06-17": 5811,
+  "06-18": 5829,
+  "06-19": 5827,
+  "06-20": 5825,
+  "06-21": 5822,
+  "06-22": 5823,
+  "06-23": 5840,
+  "06-24": 5837,
+  "06-25": 5826,
+  "06-26": 5835,
+  "06-27": 5830,
+  "06-28": 5820,
+  "06-29": 5818,
+  "06-30": 5827,
   "07-01": 5834,
   "07-02": 5828,
   "07-03": 5830,
@@ -363,11 +363,11 @@
   "12-17": 5434,
   "12-18": 5451,
   "12-19": 4639,
-  "12-20": 2543,
+  "12-20": 2810,
   "12-21": 1431,
-  "12-22": 253
+  "12-22": 311
  },
- "complete": true,
+ "complete": false,
  "units": "Temperaturen in Zehntelgrad Celsius (ganzzahlig); Tmean-Mittel gerundet auf Zehntelgrad",
  "references": [
   {
@@ -466,8 +466,9 @@
     "DE"
    ],
    "status": "ok",
-   "message": "1386 Stationen, 1142 mit Tageswertreihe, 469 mit Daten für 2026",
+   "message": "Aktueller Abruf fehlgeschlagen (RuntimeError: Download fehlgeschlagen: https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/historical/KL_Tageswerte_Beschreibung_Stationen.txt: <urlopen error [Errno 110] Connection timed out>). Gezeigt wird der letzte gültige Stand dieser Quelle bis 2026-12-20 (erfolgreicher Abruf 2026-12-21 23:53 UTC); 469 Stationen.",
    "notes": [
+    "Letzter gültiger Stand: Abruf fehlgeschlagen, Werte bis 2026-12-20 aus früheren Abrufen derselben Quelle; keine andere Quelle eingesetzt.",
     "Tmean = (Tmax+Tmin)/2 aus DWD TXK/TNK, einheitlich zu allen anderen Ländern (nicht der offizielle DWD-TMK)."
    ],
    "stations": 469,
@@ -475,15 +476,19 @@
    "stations_without_meta": 0,
    "latest_date": "2026-12-20",
    "on_default_date": {
-    "stations": 463,
-    "with_anomaly": 339,
+    "stations": 462,
+    "with_anomaly": 338,
     "by_ref": {
      "1951_1980": 215,
-     "1961_1990": 226,
-     "1971_2000": 248,
-     "1981_2010": 279,
-     "1991_2020": 339
+     "1961_1990": 225,
+     "1971_2000": 247,
+     "1981_2010": 278,
+     "1991_2020": 338
     }
+   },
+   "stale": {
+    "reason": "RuntimeError: Download fehlgeschlagen: https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/historical/KL_Tageswerte_Beschreibung_Stationen.txt: <urlopen error [Errno 110] Connection timed out>",
+    "last_success_at": "2026-12-21T23:53:16+00:00"
    }
   },
   {
@@ -501,14 +506,14 @@
    "stations_without_meta": 0,
    "latest_date": "2026-12-20",
    "on_default_date": {
-    "stations": 1854,
-    "with_anomaly": 968,
+    "stations": 47,
+    "with_anomaly": 9,
     "by_ref": {
-     "1951_1980": 278,
-     "1961_1990": 390,
-     "1971_2000": 478,
-     "1981_2010": 729,
-     "1991_2020": 968
+     "1951_1980": 0,
+     "1961_1990": 0,
+     "1971_2000": 3,
+     "1981_2010": 6,
+     "1991_2020": 9
     }
    }
   },
@@ -525,16 +530,16 @@
    "stations": 270,
    "stations_with_engine": 257,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-19",
+   "latest_date": "2026-12-20",
    "on_default_date": {
-    "stations": 266,
-    "with_anomaly": 169,
+    "stations": 267,
+    "with_anomaly": 170,
     "by_ref": {
-     "1951_1980": 100,
-     "1961_1990": 113,
-     "1971_2000": 132,
-     "1981_2010": 149,
-     "1991_2020": 169
+     "1951_1980": 101,
+     "1961_1990": 114,
+     "1971_2000": 133,
+     "1981_2010": 150,
+     "1991_2020": 170
     }
    }
   },
@@ -574,14 +579,16 @@
     "AT"
    ],
    "status": "ok",
-   "message": "1063 Stationen, 1063 mit Tageswertreihe, 469 mit Daten für 2026",
-   "notes": [],
+   "message": "Aktueller Abruf fehlgeschlagen (RuntimeError: GeoSphere-Anfrage fehlgeschlagen: https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1d/metadata: <urlopen error [Errno 110] Connection timed out>). Gezeigt wird der letzte gültige Stand dieser Quelle bis 2026-12-21 (erfolgreicher Abruf 2026-12-21 23:54 UTC); 469 Stationen.",
+   "notes": [
+    "Letzter gültiger Stand: Abruf fehlgeschlagen, Werte bis 2026-12-21 aus früheren Abrufen derselben Quelle; keine andere Quelle eingesetzt."
+   ],
    "stations": 469,
    "stations_with_engine": 469,
    "stations_without_meta": 0,
    "latest_date": "2026-12-21",
    "on_default_date": {
-    "stations": 452,
+    "stations": 451,
     "with_anomaly": 283,
     "by_ref": {
      "1951_1980": 111,
@@ -590,6 +597,10 @@
      "1981_2010": 202,
      "1991_2020": 283
     }
+   },
+   "stale": {
+    "reason": "RuntimeError: GeoSphere-Anfrage fehlgeschlagen: https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1d/metadata: <urlopen error [Errno 110] Connection timed out>",
+    "last_success_at": "2026-12-21T23:54:03+00:00"
    }
   },
   {
@@ -661,14 +672,14 @@
    "stations_without_meta": 15,
    "latest_date": "2026-12-19",
    "on_default_date": {
-    "stations": 19,
-    "with_anomaly": 19,
+    "stations": 0,
+    "with_anomaly": 0,
     "by_ref": {
-     "1951_1980": 10,
-     "1961_1990": 11,
-     "1971_2000": 11,
-     "1981_2010": 16,
-     "1991_2020": 19
+     "1951_1980": 0,
+     "1961_1990": 0,
+     "1971_2000": 0,
+     "1981_2010": 0,
+     "1991_2020": 0
     }
    }
   },
@@ -690,13 +701,13 @@
    "latest_date": "2026-12-21",
    "on_default_date": {
     "stations": 14,
-    "with_anomaly": 3,
+    "with_anomaly": 4,
     "by_ref": {
      "1951_1980": 1,
      "1961_1990": 1,
      "1971_2000": 1,
      "1981_2010": 1,
-     "1991_2020": 3
+     "1991_2020": 4
     }
    }
   },
@@ -741,7 +752,7 @@
    "stations": 65,
    "stations_with_engine": 63,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-21",
+   "latest_date": "2026-12-22",
    "on_default_date": {
     "stations": 64,
     "with_anomaly": 1,
@@ -771,13 +782,13 @@
    "stations_without_meta": 0,
    "latest_date": "2026-12-21",
    "on_default_date": {
-    "stations": 217,
+    "stations": 216,
     "with_anomaly": 55,
     "by_ref": {
-     "1951_1980": 45,
-     "1961_1990": 58,
+     "1951_1980": 46,
+     "1961_1990": 59,
      "1971_2000": 63,
-     "1981_2010": 69,
+     "1981_2010": 70,
      "1991_2020": 55
     }
    }
@@ -800,13 +811,13 @@
    "latest_date": "2026-12-22",
    "on_default_date": {
     "stations": 254,
-    "with_anomaly": 71,
+    "with_anomaly": 72,
     "by_ref": {
-     "1951_1980": 38,
-     "1961_1990": 45,
-     "1971_2000": 51,
-     "1981_2010": 59,
-     "1991_2020": 71
+     "1951_1980": 39,
+     "1961_1990": 46,
+     "1971_2000": 52,
+     "1981_2010": 60,
+     "1991_2020": 72
     }
    }
   },
@@ -930,8 +941,9 @@
     "SI"
    ],
    "status": "ok",
-   "message": "73 Stationen, 73 mit Tageswertreihe, 46 mit Daten für 2026",
+   "message": "Aktueller Abruf fehlgeschlagen (RuntimeError: ARSO-Abruf fehlgeschlagen: https://meteo.arso.gov.si/met/sl/agromet/data/month/: <urlopen error timed out>). Gezeigt wird der letzte gültige Stand dieser Quelle bis 2026-11-30 (erfolgreicher Abruf 2026-12-22 00:13 UTC); 46 Stationen.",
    "notes": [
+    "Letzter gültiger Stand: Abruf fehlgeschlagen, Werte bis 2026-11-30 aus früheren Abrufen derselben Quelle; keine andere Quelle eingesetzt.",
     "73 von 74 ARSO-Stationen: ID 346 (Turški Vrh) ist wegen fehlender verifizierter Koordinate ausgeschlossen."
    ],
    "stations": 46,
@@ -948,6 +960,10 @@
      "1981_2010": 0,
      "1991_2020": 0
     }
+   },
+   "stale": {
+    "reason": "RuntimeError: ARSO-Abruf fehlgeschlagen: https://meteo.arso.gov.si/met/sl/agromet/data/month/: <urlopen error timed out>",
+    "last_success_at": "2026-12-22T00:13:57+00:00"
    }
   },
   {
@@ -1003,7 +1019,7 @@
    "stations_without_meta": 0,
    "latest_date": "2026-12-21",
    "on_default_date": {
-    "stations": 268,
+    "stations": 267,
     "with_anomaly": 65,
     "by_ref": {
      "1951_1980": 5,
@@ -1016,16 +1032,50 @@
   }
  ],
  "missing": [],
- "stale": [],
+ "stale": [
+  {
+   "source": "dwd_de",
+   "label": "DWD CDC Deutschland",
+   "countries": [
+    "DE"
+   ],
+   "stage": "A",
+   "latest_date": "2026-12-20",
+   "last_success_at": "2026-12-21T23:53:16+00:00",
+   "reason": "RuntimeError: Download fehlgeschlagen: https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/historical/KL_Tageswerte_Beschreibung_Stationen.txt: <urlopen error [Errno 110] Connection timed out>"
+  },
+  {
+   "source": "geosphere_at",
+   "label": "GeoSphere Austria",
+   "countries": [
+    "AT"
+   ],
+   "stage": "B1",
+   "latest_date": "2026-12-21",
+   "last_success_at": "2026-12-21T23:54:03+00:00",
+   "reason": "RuntimeError: GeoSphere-Anfrage fehlgeschlagen: https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1d/metadata: <urlopen error [Errno 110] Connection timed out>"
+  },
+  {
+   "source": "arso_si",
+   "label": "ARSO Slowenien",
+   "countries": [
+    "SI"
+   ],
+   "stage": "B2.3",
+   "latest_date": "2026-11-30",
+   "last_success_at": "2026-12-22T00:13:57+00:00",
+   "reason": "RuntimeError: ARSO-Abruf fehlgeschlagen: https://meteo.arso.gov.si/met/sl/agromet/data/month/: <urlopen error timed out>"
+  }
+ ],
  "by_country_default_date": {
   "AU": {
-   "stations": 452,
+   "stations": 451,
    "with_anomaly": 283,
    "source": "geosphere_at"
   },
   "BE": {
    "stations": 14,
-   "with_anomaly": 3,
+   "with_anomaly": 4,
    "source": "rmi_be"
   },
   "CH": {
@@ -1034,13 +1084,13 @@
    "source": "meteoswiss_ch"
   },
   "CZ": {
-   "stations": 266,
-   "with_anomaly": 169,
+   "stations": 267,
+   "with_anomaly": 170,
    "source": "chmi_cz"
   },
   "DE": {
-   "stations": 463,
-   "with_anomaly": 339,
+   "stations": 462,
+   "with_anomaly": 338,
    "source": "dwd_de"
   },
   "DK": {
@@ -1059,8 +1109,8 @@
    "source": "fmi_fi"
   },
   "FR": {
-   "stations": 1854,
-   "with_anomaly": 968,
+   "stations": 47,
+   "with_anomaly": 9,
    "source": "meteofrance_fr"
   },
   "HU": {
@@ -1069,18 +1119,13 @@
    "source": "hungaromet_hu"
   },
   "IC": {
-   "stations": 268,
+   "stations": 267,
    "with_anomaly": 65,
    "source": "vedur_is"
   },
-  "NL": {
-   "stations": 19,
-   "with_anomaly": 19,
-   "source": "knmi_nl"
-  },
   "NO": {
    "stations": 254,
-   "with_anomaly": 71,
+   "with_anomaly": 72,
    "source": "frost_no"
   },
   "RO": {
@@ -1089,15 +1134,15 @@
    "source": "anm_ro"
   },
   "SE": {
-   "stations": 217,
+   "stations": 216,
    "with_anomaly": 55,
    "source": "smhi_se"
   }
  },
  "sizes_bytes": {
-  "stations": 129338,
-  "calendar": 38581631,
-  "calendar_ref": 14389904
+  "stations": 129345,
+  "calendar": 38588101,
+  "calendar_ref": 14393098
  },
  "kenntage": {
   "history": "kenntage/history.json.gz",
