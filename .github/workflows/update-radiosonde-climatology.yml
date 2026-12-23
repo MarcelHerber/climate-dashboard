@@ -1,0 +1,81 @@
+name: Update radiosonde climatology
+
+on:
+  workflow_dispatch:
+    inputs:
+      alle:
+        description: "Alle Stationen neu laden, auch ohne neue IGRA-Daten"
+        type: boolean
+        default: false
+  schedule:
+    # Zweimal täglich nach den 00- und 12-UTC-Aufstiegen: DWD-Meldungen (wenige MB) einlesen
+    # und bei IGRA nachsehen; IGRA wird nur geladen, wenn dort neue Dateien liegen.
+    - cron: "35 2,14 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: radiosonde-climatology
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Repository laden
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 1
+          sparse-checkout: |
+            /scripts/build_radiosonde_climatology.py
+            /tests/test_radiosonde_climatology.py
+            /radiosonden/
+          sparse-checkout-cone-mode: false
+
+      - name: Python einrichten
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Abhängigkeiten
+        run: pip install "numpy>=2,<3"
+
+      - name: TEMP und IGRA testen
+        run: python -m unittest discover -s tests -p test_radiosonde_climatology.py -v
+
+      - name: Radiosonden auswerten
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARGS=""
+          if [ "${{ inputs.alle }}" = "true" ]; then
+            ARGS="--alle"
+          fi
+          python -u scripts/build_radiosonde_climatology.py $ARGS
+
+      - name: Ergebnisse versionieren
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "climate-dashboard-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add radiosonden
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen."
+            exit 0
+          fi
+          git commit -m "Radiosonden-Klimatologie aktualisiert [skip ci]"
+          for ATTEMPT in 1 2 3; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((ATTEMPT * 5))
+          done
+          echo "FEHLER: Push nach drei Versuchen nicht möglich."
+          exit 1
