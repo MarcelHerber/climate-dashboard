@@ -2,7 +2,7 @@
  "version": 1,
  "ready": true,
  "year": 2026,
- "generated_at": "2026-12-23T06:47:22+00:00",
+ "generated_at": "2026-12-23T14:21:44+00:00",
  "stations_id": "1298911b49c7",
  "station_count": 6075,
  "default_date": "2026-12-21",
@@ -351,8 +351,8 @@
   "12-05": 5585,
   "12-06": 5588,
   "12-07": 5586,
-  "12-08": 5592,
-  "12-09": 5584,
+  "12-08": 5591,
+  "12-09": 5583,
   "12-10": 5561,
   "12-11": 5584,
   "12-12": 5599,
@@ -363,10 +363,10 @@
   "12-17": 5440,
   "12-18": 5453,
   "12-19": 5446,
-  "12-20": 4636,
-  "12-21": 2815,
-  "12-22": 1594,
-  "12-23": 316
+  "12-20": 4638,
+  "12-21": 4636,
+  "12-22": 2404,
+  "12-23": 312
  },
  "complete": true,
  "units": "Temperaturen in Zehntelgrad Celsius (ganzzahlig); Tmean-Mittel gerundet auf Zehntelgrad",
@@ -474,16 +474,16 @@
    "stations": 469,
    "stations_with_engine": 468,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-21",
+   "latest_date": "2026-12-22",
    "on_default_date": {
-    "stations": 460,
-    "with_anomaly": 336,
+    "stations": 462,
+    "with_anomaly": 338,
     "by_ref": {
-     "1951_1980": 214,
-     "1961_1990": 224,
-     "1971_2000": 246,
-     "1981_2010": 277,
-     "1991_2020": 336
+     "1951_1980": 215,
+     "1961_1990": 225,
+     "1971_2000": 247,
+     "1981_2010": 278,
+     "1991_2020": 338
     }
    }
   },
@@ -500,16 +500,16 @@
    "stations": 1978,
    "stations_with_engine": 1972,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-21",
+   "latest_date": "2026-12-22",
    "on_default_date": {
-    "stations": 58,
-    "with_anomaly": 19,
+    "stations": 1859,
+    "with_anomaly": 970,
     "by_ref": {
-     "1951_1980": 1,
-     "1961_1990": 5,
-     "1971_2000": 7,
-     "1981_2010": 15,
-     "1991_2020": 19
+     "1951_1980": 277,
+     "1961_1990": 390,
+     "1971_2000": 478,
+     "1981_2010": 729,
+     "1991_2020": 970
     }
    }
   },
@@ -660,16 +660,16 @@
    "stations": 19,
    "stations_with_engine": 19,
    "stations_without_meta": 15,
-   "latest_date": "2026-12-20",
+   "latest_date": "2026-12-21",
    "on_default_date": {
-    "stations": 0,
-    "with_anomaly": 0,
+    "stations": 18,
+    "with_anomaly": 18,
     "by_ref": {
-     "1951_1980": 0,
-     "1961_1990": 0,
-     "1971_2000": 0,
-     "1981_2010": 0,
-     "1991_2020": 0
+     "1951_1980": 10,
+     "1961_1990": 11,
+     "1971_2000": 11,
+     "1981_2010": 16,
+     "1991_2020": 18
     }
    }
   },
@@ -854,7 +854,7 @@
    "stations": 256,
    "stations_with_engine": 256,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-21",
+   "latest_date": "2026-12-22",
    "on_default_date": {
     "stations": 248,
     "with_anomaly": 0,
@@ -910,7 +910,7 @@
    "stations": 25,
    "stations_with_engine": 25,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-21",
+   "latest_date": "2026-12-22",
    "on_default_date": {
     "stations": 25,
     "with_anomaly": 23,
@@ -1040,8 +1040,8 @@
    "source": "chmi_cz"
   },
   "DE": {
-   "stations": 460,
-   "with_anomaly": 336,
+   "stations": 462,
+   "with_anomaly": 338,
    "source": "dwd_de"
   },
   "DK": {
@@ -1060,8 +1060,8 @@
    "source": "fmi_fi"
   },
   "FR": {
-   "stations": 58,
-   "with_anomaly": 19,
+   "stations": 1859,
+   "with_anomaly": 970,
    "source": "meteofrance_fr"
   },
   "HU": {
@@ -1073,6 +1073,11 @@
    "stations": 268,
    "with_anomaly": 65,
    "source": "vedur_is"
+  },
+  "NL": {
+   "stations": 18,
+   "with_anomaly": 18,
+   "source": "knmi_nl"
   },
   "NO": {
    "stations": 256,
@@ -1091,9 +1096,9 @@
   }
  },
  "sizes_bytes": {
-  "stations": 129393,
-  "calendar": 38689135,
-  "calendar_ref": 14423898
+  "stations": 129342,
+  "calendar": 38736552,
+  "calendar_ref": 14441366
  },
  "kenntage": {
   "history": "kenntage/history.json.gz",
