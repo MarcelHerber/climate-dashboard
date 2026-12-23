@@ -1,0 +1,65 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Radiosonden-Klimatologie · Deutschland</title>
+<meta name="description" content="Klimatologie der Radiosondenaufstiege an den deutschen Aufstiegsstationen: Perzentile, Tagesrekorde und aktuelle Werte für ausfällbares Wasser, Gefrierniveau, Temperaturen, Labilitätsindizes und Windscherung."><link rel="stylesheet" href="climate_indices.css?v=1">
+<style>
+.seg{display:inline-flex;gap:0}.seg .btn{border-radius:0}.seg .btn:first-child{border-radius:7px 0 0 7px}.seg .btn:last-child{border-radius:0 7px 7px 0}.seg .btn+.btn{margin-left:-1px}
+.legend-row{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:10px}
+.legend-row i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.legend-row i.dot{width:8px;height:8px;border-radius:50%}
+.kpi b.hot{color:var(--red)}.kpi b.cold{color:var(--blue)}
+td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.date{white-space:nowrap}
+.chart-box.tall{height:460px}
+.table-scroll.full{max-height:none}
+@media(max-width:700px){.grid-two{grid-template-columns:minmax(0,1fr)}.panel{padding:14px}.chart-box.tall{height:360px}.toolbar label{flex:1 1 115px;min-width:0}.toolbar label:nth-child(-n+2){flex-basis:260px}select{min-width:0;width:100%}}
+</style>
+<script defer src="vendor/chart.js/4.4.1/dist/chart.umd.min.js"></script>
+<script defer src="radiosonden_klima.js?v=20261223"></script></head>
+<body><header><strong>Climate Dashboard · Deutschland &amp; Europa</strong><nav><a href="index.html">Startseite</a><a href="stratosphaere.html">Stratosphäre</a><a href="unwetter_outlook.html">Unwetter-Outlook</a><a href="radiosonden_klima.html">Radiosonden</a></nav></header>
+<main>
+<h1>Radiosonden-Klimatologie</h1>
+<p class="intro">Wie ungewöhnlich ist der aktuelle Aufstieg? Für 13 deutsche Radiosondenstationen zeigt die Seite den Jahresverlauf eines Kennwerts über den ganzen Messzeitraum: die üblichen Bereiche (Perzentile), den Mittelwert und die Tagesrekorde. Die orangefarbenen Punkte und die Rauten zeigen die Aufstiege im gewählten Jahr. Darunter folgen die höchsten und tiefsten Werte seit Messbeginn und die Monatsrekorde.</p>
+
+<section class="panel">
+  <div class="toolbar">
+    <label>Station<select id="station"></select></label>
+    <label>Kennwert<select id="param"></select></label>
+    <label>Jahr<select id="year"></select></label>
+    <div><div class="small" style="font-weight:650;color:#445570;margin-bottom:5px">Termin</div><div class="seg" id="hour"><button class="btn active" data-h="12">12 UTC</button><button class="btn" data-h="00">00 UTC</button></div></div>
+    <div class="right"><div class="seg" id="zoom"><button class="btn active" data-z="year">Ganzes Jahr</button><button class="btn" data-z="near">±6 Wochen</button></div></div>
+  </div>
+  <p class="status" id="status">Lade Daten …</p>
+  <div class="kpis" id="kpis"></div>
+  <div class="chart-box tall"><canvas id="chart" aria-label="Jahresverlauf des Kennwerts mit Perzentilen, Tagesrekorden und aktuellen Aufstiegen"></canvas></div>
+  <div class="legend-row">
+    <span><i style="background:#d9e6f3"></i>10.–90. Perzentil</span>
+    <span><i style="background:#9fbfdf"></i>25.–75. Perzentil</span>
+    <span><i style="background:#17365b;height:3px"></i>Mittel</span>
+    <span><i class="dot" style="background:#bf423f"></i>Tagesrekord hoch</span>
+    <span><i class="dot" style="background:#236ab4"></i>Tagesrekord tief</span>
+    <span><i class="dot" style="background:#f08a24"></i>Aufstiege im gewählten Jahr (IGRA)</span>
+    <span><i class="dot" style="background:#fff;border:1.6px solid #8a3b00;border-radius:1px;transform:rotate(45deg)"></i>Neueste Aufstiege (DWD-Meldung, vorläufig)</span>
+  </div>
+  <p class="small" id="paramInfo"></p>
+</section>
+
+<div class="grid-two">
+  <section class="panel"><h2 id="topTitle">Höchste und tiefste Werte</h2>
+    <div class="table-scroll full"><table><thead><tr><th>#</th><th>Höchste</th><th class="num">Wert</th><th>Tiefste</th><th class="num">Wert</th></tr></thead><tbody id="topTable"></tbody></table></div>
+  </section>
+  <section class="panel"><h2>Monatsrekorde</h2>
+    <div class="table-scroll full"><table><thead><tr><th>Monat</th><th class="num">Tiefster</th><th>am</th><th class="num">Höchster</th><th>am</th></tr></thead><tbody id="monthTable"></tbody></table></div>
+  </section>
+</div>
+
+<section class="panel"><h2>Stationen</h2>
+  <div class="table-scroll"><table><thead><tr><th>Station</th><th>WMO</th><th class="num">Höhe</th><th>Daten seit</th><th>Letzter Aufstieg IGRA</th><th>Letzte DWD-Meldung</th><th class="num">Aufstiege 00/12 UTC</th></tr></thead><tbody id="stationTable"></tbody></table></div>
+</section>
+
+<section class="panel"><h2>So ist gerechnet</h2>
+  <p class="small">Grundlage sind die abgeleiteten Parameter des Integrated Global Radiosonde Archive (IGRA 2.2) der NOAA, je Aufstieg und Station. Gezählt werden die Termine 00 und 12 UTC; Aufstiege zwischen 22 und 02 UTC werden 00 UTC zugeordnet, die zwischen 10 und 14 UTC dem 12-UTC-Termin. Perzentile und Mittel stammen aus allen Jahren und einem gleitenden Fenster von ±7 Kalendertagen, so dass die Bänder nicht von Tag zu Tag springen. Die Tagesrekorde gelten dagegen genau für das jeweilige Kalenderdatum. Die Temperaturen gelten für die Druckflächen, das Gefrierniveau für die Höhe über der Station, die Windscherung für den Unterschied zwischen dem bodennächsten Wind und dem Wind 6 km über Grund. Für die historischen Reihen stammen CAPE und CIN aus IGRA. Fehlen diese Werte und das freie Konvektionsniveau bei vorhandenem Lifted Index, setzt die Auswertung sie auf 0.</p>
+  <p class="small">Die Messreihen sind nicht homogenisiert: Sondenwechsel, vor allem bei der Feuchte, und Verlegungen können Sprünge verursachen. Rekorde und Perzentile beziehen sich auf qualitätsgeprüfte IGRA-Werte. Die Jahresauswahl umfasst die letzten rund 400 Tage, das älteste Jahr ist nur teilweise verfügbar. IGRA ergänzt neue Aufstiege mit einigen Tagen Verzug. Klimatologie und IGRA-Werte werden neu berechnet, sobald IGRA neue Daten bereitstellt.</p>
+  <p class="small">Die jüngsten Aufstiege (Rauten) stammen aus den TEMP-Meldungen des DWD und sind vorläufig. Die Berechnung nutzt das gemeldete Profil. Das ausfällbare Wasser bezieht sich auf die Schicht vom Boden bis 500 hPa, der Lifted Index auf ein Bodenpaket. Für CAPE und CIN wird zusätzlich die virtuelle Temperatur berücksichtigt. Gegen 392 IGRA-Aufstiege in Lindenberg (Juni–Dezember 2026) weichen die eigenen Werte im Mittel um 0,06 mm (ausfällbares Wasser), höchstens 0,1 (850-hPa-Temperatur in K, K-Index, Total Totals), 0,7 K (Lifted Index), 44 m (Gefrierniveau), 1,0 m/s (Scherung) und 42 J/kg (CAPE) ab. Sobald IGRA einen Termin enthält, ersetzt der IGRA-Wert die DWD-Meldung. Für Bergen, Meppen, Idar-Oberstein, Kümmersbruck und Altenstadt veröffentlicht der DWD keine TEMP-Meldungen; dort gibt es nur IGRA-Werte.</p>
+</section>
+</main>
+<footer id="footer">Quelle: <a href="https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive">NOAA NCEI, Integrated Global Radiosonde Archive (IGRA 2.2)</a></footer>
+</body></html>

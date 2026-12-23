@@ -21,7 +21,7 @@
       ["era5Europe","ERA5-Land Europa"],["temperatur_anomalie_europa.html","Aktuelle Temperaturabweichung · NOAA CPC"],["era5Atmosphere","ERA5 Atmosphäre"],["era5Synoptic","ERA5 Tageskarten & Ereignisse"],
       ["sst-europe","Meere / SST"],["t850-ensembles","Ensembleprognosen"],
       ["state-monthly-ensemble","Monatsausblick"],["saisonal_europa.html","Saisonale Prognose (SEAS5)"],
-      ["wettergefahren.html","ICON-EU Wettergefahren"],["unwetter_outlook.html","Unwetter-Outlook"],["stratosphaere.html","Stratosphäre"],
+      ["wettergefahren.html","ICON-EU Wettergefahren"],["unwetter_outlook.html","Unwetter-Outlook"],["stratosphaere.html","Stratosphäre"],["radiosonden_klima.html","Radiosonden-Klimatologie"],
       ["mosmix.html","MOSMIX"]]},
     {id:"synoptic",name:"Synoptik & Karten",items:[
       ["isobaren_original.html","Europa-Isobaren & Fronten"],
