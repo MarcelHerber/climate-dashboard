@@ -164,7 +164,15 @@
       },
       scales: {
         x: { type: "linear", min: xmin, max: xmax, grid: { color: (ctx) => (DAYS[ctx.tick && ctx.tick.value] || {}).d === 1 ? "#e3e9f0" : "transparent" },
-             ticks: { stepSize: 1, autoSkip: false, maxRotation: 0, callback: (v) => (DAYS[v] && DAYS[v].d === 1 ? MON[DAYS[v].m] : (S.zoom === "near" && DAYS[v] && DAYS[v].d % 7 === 1 && DAYS[v].d !== 1 ? String(DAYS[v].d) : "")) } },
+             ticks: { stepSize: 1, autoSkip: false, maxRotation: 0, callback(v) {
+               const day = DAYS[v];
+               if (!day) return "";
+               const near = S.zoom === "near";
+               const compact = this.chart.width < 460;
+               if (day.d === 1) return near || !compact || day.m % 2 === 0 ? MON[day.m] : "";
+               if (!near || day.d > 22) return "";
+               return (day.d - 1) % (compact ? 14 : 7) === 0 ? String(day.d) : "";
+             } } },
         y: { title: { display: !!m.unit, text: m.unit }, grid: { color: "#eef2f6" } },
       },
     };
