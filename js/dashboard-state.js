@@ -61,6 +61,7 @@ function initializeMobileTabNavigation(){
     ["dekadenrekorde.html","Dekadenrekorde"],
     ["feiertagsextremwerte.html","Feiertags-Extreme"],
     ["stratosphaere.html","Stratosphäre (60° N)"],
+    ["radiosonden_klima.html","Radiosonden-Klimatologie"],
     ["wettergefahren.html","Europa · ICON-EU Wettergefahren"],
     ["unwetter_outlook.html","Europa · Unwetter-Outlook (Ensemble, Level 1–3)"],
     ["saharastaub.html","Sonstiges · Saharastaub-Monitor (ICON-ART-EU)"],

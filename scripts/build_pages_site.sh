@@ -90,6 +90,8 @@ required_root_files=(
   dwd_forecast_panel.js
   enso.html
   qbo.html
+  radiosonden_klima.html
+  radiosonden_klima.js
   mjo.html
   meereis.html
   meereis.js
@@ -1657,6 +1659,28 @@ done
 node --check _site/unwetter_outlook.js
 node --check _site/unwetter_outlook_export.js
 echo "Unwetter-Outlook HTML, CSS und JavaScript im Pages-Artefakt enthalten."
+# Radiosonden: das erste Archiv entsteht im separaten Datenlauf.
+node --check _site/radiosonden_klima.js
+if [[ -s radiosonden/index.json ]]; then
+  mkdir -p _site/radiosonden
+  cp radiosonden/index.json radiosonden/aktuell.json radiosonden/klima_*.json _site/radiosonden/
+  if [[ -s radiosonden/aktuell_dwd.json ]]; then
+    cp radiosonden/aktuell_dwd.json _site/radiosonden/
+  fi
+  python - <<'PYTHON'
+import json
+from pathlib import Path
+root = Path("_site/radiosonden")
+stations = json.loads((root / "index.json").read_text())["stations"]
+current = json.loads((root / "aktuell.json").read_text())["stations"]
+assert stations
+for station in stations:
+    wmo = station["wmo"]
+    assert wmo in current and json.loads((root / f"klima_{wmo}.json").read_text())["wmo"] == wmo
+print(f"Radiosonden: {len(stations)} Stationen im Pages-Artefakt.")
+PYTHON
+fi
+
 # Historische Stationstemperaturen werden separat und nur bei Bedarf geladen.
 # Vor dem erstmaligen DWD-Backfill bleibt die Funktion mit Statusmeldung sichtbar.
 if [[ -d station_threshold_daily ]] && [[ -n "$(find station_threshold_daily -maxdepth 1 -type f -name '*.json' -print -quit)" ]]; then
