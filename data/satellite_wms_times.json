@@ -1,18 +1,14 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-23T09:58:04Z",
+  "generated_at": "2026-12-23T10:35:03Z",
   "provider": "EUMETSAT",
   "service": "https://view.eumetsat.int/geoserver/wms",
   "capabilities_ok": true,
-  "check_mode": "fast",
+  "check_mode": "deep",
   "products": {
     "geocolour": {
       "layer": "mtg_fd:rgb_geocolour",
       "available_times": [
-        "2026-12-23T01:40:00Z",
-        "2026-12-23T01:50:00Z",
-        "2026-12-23T02:00:00Z",
-        "2026-12-23T02:10:00Z",
         "2026-12-23T02:20:00Z",
         "2026-12-23T02:30:00Z",
         "2026-12-23T02:40:00Z",
@@ -56,46 +52,46 @@
         "2026-12-23T09:00:00Z",
         "2026-12-23T09:10:00Z",
         "2026-12-23T09:20:00Z",
-        "2026-12-23T09:30:00Z"
+        "2026-12-23T09:30:00Z",
+        "2026-12-23T09:40:00Z",
+        "2026-12-23T09:50:00Z",
+        "2026-12-23T10:00:00Z",
+        "2026-12-23T10:10:00Z"
       ],
-      "latest_advertised_time": "2026-12-23T09:30:00Z",
-      "latest_verified_time": "2026-12-23T09:30:00Z",
+      "latest_advertised_time": "2026-12-23T10:10:00Z",
+      "latest_verified_time": "2026-12-23T10:10:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 385305,
+      "bytes": 380418,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 28.1,
+      "age_minutes": 25.1,
       "fresh": true,
       "verified_attempts": 1,
-      "diagnostics_checked_at": "2026-12-22T10:34:14Z",
+      "diagnostics_checked_at": "2026-12-23T10:35:03Z",
       "full_disk_ok": true,
-      "full_disk_bytes": 315079,
+      "full_disk_bytes": 317022,
       "atlantic_ok": true,
-      "atlantic_bytes": 891663,
+      "atlantic_bytes": 905852,
       "southwest_ok": true,
-      "southwest_bytes": 1498838,
+      "southwest_bytes": 1579804,
       "film_preview_ok": true,
       "film_preview_bytes": [
         {
           "width": 480,
-          "bytes": 265073
+          "bytes": 273298
         },
         {
           "width": 480,
-          "bytes": 264085
+          "bytes": 272720
         }
       ]
     },
     "dust": {
       "layer": "mtg_fd:rgb_dust",
       "available_times": [
-        "2026-12-23T01:40:00Z",
-        "2026-12-23T01:50:00Z",
-        "2026-12-23T02:00:00Z",
-        "2026-12-23T02:10:00Z",
         "2026-12-23T02:20:00Z",
         "2026-12-23T02:30:00Z",
         "2026-12-23T02:40:00Z",
@@ -139,45 +135,46 @@
         "2026-12-23T09:00:00Z",
         "2026-12-23T09:10:00Z",
         "2026-12-23T09:20:00Z",
-        "2026-12-23T09:30:00Z"
+        "2026-12-23T09:30:00Z",
+        "2026-12-23T09:40:00Z",
+        "2026-12-23T09:50:00Z",
+        "2026-12-23T10:00:00Z",
+        "2026-12-23T10:10:00Z"
       ],
-      "latest_advertised_time": "2026-12-23T09:30:00Z",
-      "latest_verified_time": "2026-12-23T09:30:00Z",
+      "latest_advertised_time": "2026-12-23T10:10:00Z",
+      "latest_verified_time": "2026-12-23T10:10:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 555570,
+      "bytes": 556696,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 28.1,
+      "age_minutes": 25.1,
       "fresh": true,
       "verified_attempts": 1,
-      "diagnostics_checked_at": "2026-12-22T10:34:14Z",
+      "diagnostics_checked_at": "2026-12-23T10:35:03Z",
       "full_disk_ok": true,
-      "full_disk_bytes": 267114,
+      "full_disk_bytes": 269865,
       "atlantic_ok": true,
-      "atlantic_bytes": 1050025,
+      "atlantic_bytes": 1058892,
       "southwest_ok": true,
-      "southwest_bytes": 1964364,
+      "southwest_bytes": 1977378,
       "film_preview_ok": true,
       "film_preview_bytes": [
         {
           "width": 480,
-          "bytes": 312078
+          "bytes": 314521
         },
         {
           "width": 480,
-          "bytes": 311626
+          "bytes": 313990
         }
       ]
     },
     "cloudtype": {
       "layer": "mtg_fd:rgb_cloudtype",
       "available_times": [
-        "2026-12-23T01:50:00Z",
-        "2026-12-23T02:00:00Z",
-        "2026-12-23T02:10:00Z",
         "2026-12-23T02:20:00Z",
         "2026-12-23T02:30:00Z",
         "2026-12-23T02:40:00Z",
@@ -222,45 +219,45 @@
         "2026-12-23T09:10:00Z",
         "2026-12-23T09:20:00Z",
         "2026-12-23T09:30:00Z",
-        "2026-12-23T09:40:00Z"
+        "2026-12-23T09:40:00Z",
+        "2026-12-23T09:50:00Z",
+        "2026-12-23T10:00:00Z",
+        "2026-12-23T10:10:00Z"
       ],
-      "latest_advertised_time": "2026-12-23T09:40:00Z",
-      "latest_verified_time": "2026-12-23T09:40:00Z",
+      "latest_advertised_time": "2026-12-23T10:10:00Z",
+      "latest_verified_time": "2026-12-23T10:10:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 630921,
+      "bytes": 629827,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 18.1,
+      "age_minutes": 25.1,
       "fresh": true,
       "verified_attempts": 1,
-      "diagnostics_checked_at": "2026-12-22T10:34:14Z",
+      "diagnostics_checked_at": "2026-12-23T10:35:03Z",
       "full_disk_ok": true,
-      "full_disk_bytes": 330048,
+      "full_disk_bytes": 333344,
       "atlantic_ok": true,
-      "atlantic_bytes": 699587,
+      "atlantic_bytes": 699458,
       "southwest_ok": true,
-      "southwest_bytes": 2074940,
+      "southwest_bytes": 2049447,
       "film_preview_ok": true,
       "film_preview_bytes": [
         {
           "width": 480,
-          "bytes": 324195
+          "bytes": 318900
         },
         {
           "width": 480,
-          "bytes": 328370
+          "bytes": 323220
         }
       ]
     },
     "ir105": {
       "layer": "mtg_fd:ir105_hrfi",
       "available_times": [
-        "2026-12-23T01:50:00Z",
-        "2026-12-23T02:00:00Z",
-        "2026-12-23T02:10:00Z",
         "2026-12-23T02:20:00Z",
         "2026-12-23T02:30:00Z",
         "2026-12-23T02:40:00Z",
@@ -305,46 +302,45 @@
         "2026-12-23T09:10:00Z",
         "2026-12-23T09:20:00Z",
         "2026-12-23T09:30:00Z",
-        "2026-12-23T09:40:00Z"
+        "2026-12-23T09:40:00Z",
+        "2026-12-23T09:50:00Z",
+        "2026-12-23T10:00:00Z",
+        "2026-12-23T10:10:00Z"
       ],
-      "latest_advertised_time": "2026-12-23T09:40:00Z",
-      "latest_verified_time": "2026-12-23T09:40:00Z",
+      "latest_advertised_time": "2026-12-23T10:10:00Z",
+      "latest_verified_time": "2026-12-23T10:10:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 72856,
+      "bytes": 73048,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 18.1,
+      "age_minutes": 25.1,
       "fresh": true,
       "verified_attempts": 1,
-      "diagnostics_checked_at": "2026-12-22T10:34:14Z",
+      "diagnostics_checked_at": "2026-12-23T10:35:03Z",
       "full_disk_ok": true,
-      "full_disk_bytes": 80671,
+      "full_disk_bytes": 75609,
       "atlantic_ok": true,
-      "atlantic_bytes": 170634,
+      "atlantic_bytes": 201407,
       "southwest_ok": true,
-      "southwest_bytes": 260779,
+      "southwest_bytes": 255407,
       "film_preview_ok": true,
       "film_preview_bytes": [
         {
           "width": 480,
-          "bytes": 55409
+          "bytes": 54227
         },
         {
           "width": 480,
-          "bytes": 55607
+          "bytes": 54257
         }
       ]
     },
     "firetemperature": {
       "layer": "mtg_fd:rgb_firetemperature",
       "available_times": [
-        "2026-12-23T01:40:00Z",
-        "2026-12-23T01:50:00Z",
-        "2026-12-23T02:00:00Z",
-        "2026-12-23T02:10:00Z",
         "2026-12-23T02:20:00Z",
         "2026-12-23T02:30:00Z",
         "2026-12-23T02:40:00Z",
@@ -388,49 +384,46 @@
         "2026-12-23T09:00:00Z",
         "2026-12-23T09:10:00Z",
         "2026-12-23T09:20:00Z",
-        "2026-12-23T09:30:00Z"
+        "2026-12-23T09:30:00Z",
+        "2026-12-23T09:40:00Z",
+        "2026-12-23T09:50:00Z",
+        "2026-12-23T10:00:00Z",
+        "2026-12-23T10:10:00Z"
       ],
-      "latest_advertised_time": "2026-12-23T09:30:00Z",
-      "latest_verified_time": "2026-12-23T09:30:00Z",
+      "latest_advertised_time": "2026-12-23T10:10:00Z",
+      "latest_verified_time": "2026-12-23T10:10:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 310877,
+      "bytes": 325656,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 28.1,
+      "age_minutes": 25.1,
       "fresh": true,
       "verified_attempts": 1,
-      "diagnostics_checked_at": "2026-12-22T10:34:14Z",
+      "diagnostics_checked_at": "2026-12-23T10:35:03Z",
       "full_disk_ok": true,
-      "full_disk_bytes": 259339,
+      "full_disk_bytes": 259512,
       "atlantic_ok": true,
-      "atlantic_bytes": 508109,
+      "atlantic_bytes": 507294,
       "southwest_ok": true,
-      "southwest_bytes": 1260749,
+      "southwest_bytes": 1220535,
       "film_preview_ok": true,
       "film_preview_bytes": [
         {
           "width": 480,
-          "bytes": 215339
+          "bytes": 209559
         },
         {
           "width": 480,
-          "bytes": 220817
+          "bytes": 215228
         }
       ]
     },
     "lightning": {
       "layer": "mtg_fd:li_afa",
       "available_times": [
-        "2026-12-23T05:50:00Z",
-        "2026-12-23T05:55:00Z",
-        "2026-12-23T06:00:00Z",
-        "2026-12-23T06:05:00Z",
-        "2026-12-23T06:10:00Z",
-        "2026-12-23T06:15:00Z",
-        "2026-12-23T06:20:00Z",
         "2026-12-23T06:25:00Z",
         "2026-12-23T06:30:00Z",
         "2026-12-23T06:35:00Z",
@@ -471,10 +464,17 @@
         "2026-12-23T09:30:00Z",
         "2026-12-23T09:35:00Z",
         "2026-12-23T09:40:00Z",
-        "2026-12-23T09:45:00Z"
+        "2026-12-23T09:45:00Z",
+        "2026-12-23T09:50:00Z",
+        "2026-12-23T09:55:00Z",
+        "2026-12-23T10:00:00Z",
+        "2026-12-23T10:05:00Z",
+        "2026-12-23T10:10:00Z",
+        "2026-12-23T10:15:00Z",
+        "2026-12-23T10:20:00Z"
       ],
-      "latest_advertised_time": "2026-12-23T09:45:00Z",
-      "latest_verified_time": "2026-12-23T09:45:00Z",
+      "latest_advertised_time": "2026-12-23T10:20:00Z",
+      "latest_verified_time": "2026-12-23T10:20:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
@@ -482,10 +482,10 @@
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 13.1,
+      "age_minutes": 15.1,
       "fresh": true,
       "verified_attempts": 1,
-      "diagnostics_checked_at": "2026-12-22T10:34:14Z"
+      "diagnostics_checked_at": "2026-12-23T10:35:03Z"
     }
   },
   "errors": [],
