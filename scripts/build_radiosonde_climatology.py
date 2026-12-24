@@ -19,6 +19,7 @@ Ausgabe:
   radiosonden/index.json            Stationen, Kennwerte, Datenstand
   radiosonden/klima_<WMO>.json      Klimatologie je Station
   radiosonden/aktuell.json          letzte 400 Tage aller Stationen
+  radiosonden/profile.json          die jüngsten Aufstiege als Profil für das Diagramm
 
 Aktuelle Werte: Weil IGRA einige Tage hinterherhinkt, liest das Skript zusätzlich
 die TEMP-Meldungen des DWD (wenige MB) und berechnet daraus dieselben Kennwerte
@@ -104,17 +105,17 @@ def iv(s: str):
 
 
 # --------------------------------------------------------------- Download
-def fetch(url: str, retries: int = 4) -> bytes:
+def fetch(url: str, retries: int = 4, timeout: int = 300, pause: int = 10) -> bytes:
     last = None
     for attempt in range(retries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(req, timeout=300) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception as exc:  # Netzwerk, 5xx
             last = exc
             if attempt + 1 < retries:
-                time.sleep(10 * (attempt + 1))
+                time.sleep(pause * (attempt + 1))
     raise RuntimeError(f"{url}: {last}")
 
 
@@ -199,9 +200,12 @@ def evaluate(hdr: dict, levels: list[list[int]]) -> dict:
     return out
 
 
-def read_station(sid: str, cache: Path | None) -> dict:
-    """{(datum, termin): werte} – pro Termin der Aufstieg mit kleinster Zeitabweichung und meisten Schichten."""
+def read_station(sid: str, cache: Path | None):
+    """({(datum, termin): werte}, letzte Aufstiege) – pro Termin der Aufstieg mit kleinster
+    Zeitabweichung und meisten Schichten; dazu die Rohschichten der letzten Termine für das Diagramm."""
+    from collections import deque
     best: dict = {}
+    tail: deque = deque(maxlen=PROFILE_KEEP * 3)
     fh = open_station(sid, cache)
     hdr = key = None
     levels: list = []
@@ -213,6 +217,10 @@ def read_station(sid: str, cache: Path | None) -> dict:
         old = best.get(key[:2])
         if old is None or score < old[0]:
             best[key[:2]] = (score, evaluate(hdr, levels))
+            if levels:
+                if tail and tail[-1][0] == key[:2]:
+                    tail.pop()
+                tail.append((key[:2], levels))
 
     for line in fh:
         if line.startswith("#"):
@@ -228,7 +236,7 @@ def read_station(sid: str, cache: Path | None) -> dict:
             except ValueError:
                 pass
     flush()
-    return {k: v[1] for k, v in best.items() if v[1]}
+    return {k: v[1] for k, v in best.items() if v[1]}, list(tail)
 
 
 # --------------------------------------------------------------- Plausibilitätsprüfung
@@ -462,7 +470,7 @@ def _profile(levels, elev):
     okz[0] = False
     if okz.any():  # an die gemeldeten Höhen der Hauptdruckflächen anlehnen
         z = z + np.interp(-lp, -np.concatenate([[lp[0]], lp[okz]]), np.concatenate([[0.0], (zr - z)[okz]]))
-    return dict(p=p, t=t_i, td=td_i, z=z, zr=zr, t_raw=t, wd=arr("wd"), ws=arr("ws"), elev=elev)
+    return dict(p=p, t=t_i, td=td_i, z=z, zr=zr, t_raw=t, td_raw=td, wd=arr("wd"), ws=arr("ws"), elev=elev)
 
 
 def _kennwerte(pr) -> dict:
@@ -557,39 +565,61 @@ def update_dwd(covered: dict) -> None:
     path = OUT / DWD_FILE
     state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"stations": {}}
     before = json.dumps(state["stations"], sort_keys=True)
-    html = fetch(DWD_TXT).decode("utf-8", "replace")
+    html = fetch(DWD_TXT, retries=3, timeout=30, pause=3).decode("utf-8", "replace")
     files = sorted(set(re.findall(r'href="(gda01-temp-(\d{12})\.txt)"', html)))
     if not files:
         raise RuntimeError("Keine TEMP-Dateien im DWD-Verzeichnis gefunden")
     msgs = defaultdict(lambda: {"A": [], "B": []})
     elev = {s[1]: s[5] for s in STATIONS}
-    for name, stamp in files:
+    from concurrent.futures import ThreadPoolExecutor
+
+    def get(item):
         try:
-            raw = fetch(DWD_TXT + name, retries=2)
-        except RuntimeError as exc:
-            print(f"::warning::TEMP-Datei übersprungen: {exc}")
+            return item, fetch(DWD_TXT + item[0], retries=3, timeout=30, pause=3)
+        except Exception as exc:
+            print(f"::warning::DWD: {item[0]} nicht geladen ({exc})")
+            return item, None
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        loaded = list(pool.map(get, files))
+    for (name, stamp), raw in loaded:
+        if raw is None:
             continue
         text = raw.decode("latin-1").replace("\r", " ").replace("\n", " ")
         fdate = date(int(stamp[:4]), int(stamp[4:6]), int(stamp[6:8]))
         for part, tag in (("A", "TTAA"), ("B", "TTBB")):
             for m in re.findall(tag + r"\s+([0-9/]{5}\s+10\d{3}[^=]*)=", text):
                 r = _parse_temp(m, part)
-                if not r or r["wmo"] not in elev or r["hour"] not in (0, 12):
+                if not r or r["wmo"] not in elev or r["hour"] not in (0, 6, 12, 18):
                     continue
                 d = temp_date(fdate, r["day"])
                 if d is None:
                     continue
                 msgs[(r["wmo"], d, r["hour"])][part].append(r["lv"])
     added = 0
+    profiles = defaultdict(dict)
     for (wmo, d, hour), parts in msgs.items():
         if not parts["A"]:
             continue
         lv = max(parts["A"], key=len) + (max(parts["B"], key=len) if parts["B"] else [])
-        pr = _profile(lv, elev[wmo])
-        vals = _kennwerte(pr) if pr else {}
-        if vals:
-            state["stations"].setdefault(wmo, {})[f"{d.isoformat()}T{hour:02d}"] = vals
+        try:
+            pr = _profile(lv, elev[wmo])
+            vals = _kennwerte(pr) if pr else {}
+        except (ValueError, ArithmeticError, IndexError) as exc:
+            print(f"::warning::Unvollständiger TEMP-Aufstieg {wmo} {d} {hour:02d} UTC: {exc}")
+            continue
+        if not vals:
+            continue
+        key = f"{d.isoformat()}T{hour:02d}"
+        if hour in (0, 12):
             added += 1
+        if key in covered.get(wmo, ()):
+            continue
+        profiles[wmo][key] = {"lev": temp_profile(pr), "vals": vals}
+        if hour in (0, 12):
+            state["stations"].setdefault(wmo, {})[key] = vals
+    if merge_profiles(profiles, "DWD"):
+        print("DWD: Profile für das Diagramm aktualisiert")
     if not added:
         print("::warning::Keine 00/12-UTC-Profile aus TEMP ausgewertet")
     # aufräumen: alt oder inzwischen von IGRA abgedeckt
@@ -607,6 +637,71 @@ def update_dwd(covered: dict) -> None:
     path.write_text(json.dumps(state, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"DWD: {len(files)} Dateien, {added} Aufstiege ausgewertet, "
           f"{sum(len(r) for r in state['stations'].values())} gespeichert")
+
+
+# --------------------------------------------------------------- Profile für das Diagramm
+PROFILE_FILE = "profile.json"
+PROFILE_KEEP = 6
+
+
+def _r(x, nd=1):
+    return None if x is None or not math.isfinite(x) else round(float(x), nd)
+
+
+def igra_profile(levels: list[list[int]]) -> dict | None:
+    """Schichten aus der IGRA-Derived-Datei in Druck, Höhe, Temperatur, Taupunkt und Wind umrechnen."""
+    rows = []
+    for lv in levels:
+        if len(lv) < 18 or lv[0] <= 0 or lv[0] in MISSING:
+            continue
+        p = lv[0] / 100
+        z = lv[2] if lv[2] not in MISSING else (lv[1] if lv[1] not in MISSING else None)
+        t = None if lv[3] in MISSING else lv[3] / 10 - 273.15
+        td = None
+        if lv[9] not in MISSING and lv[9] > 0:
+            e = lv[9] / 1000                               # hPa
+            a = math.log(e / 6.112)
+            td = 243.5 * a / (17.67 - a)
+        wd = ws = None
+        if lv[14] not in MISSING and lv[16] not in MISSING:
+            u, v = lv[14] / 10, lv[16] / 10
+            ws = math.hypot(u, v)
+            wd = (math.degrees(math.atan2(-u, -v)) + 360) % 360 if ws > 0 else 0.0
+        rows.append((p, z, t, td, wd, ws))
+    rows.sort(key=lambda r: -r[0])
+    if sum(100 <= r[0] <= 1050 and r[2] is not None for r in rows) < 5:
+        return None
+    return {"p": [_r(r[0]) for r in rows], "z": [None if r[1] is None else int(r[1]) for r in rows],
+            "t": [_r(r[2]) for r in rows], "td": [_r(r[3]) for r in rows],
+            "wd": [None if r[4] is None else int(round(r[4])) for r in rows], "ws": [_r(r[5]) for r in rows]}
+
+
+def temp_profile(pr: dict) -> dict:
+    nn = lambda a, nd=1: [_r(x, nd) for x in a]
+    return {"p": nn(pr["p"]), "z": [None if math.isnan(x) else int(round(x)) for x in pr["z"]],
+            "t": nn(pr["t_raw"]), "td": nn(pr["td_raw"]),
+            "wd": [None if math.isnan(x) else int(x) for x in pr["wd"]], "ws": nn(pr["ws"])}
+
+
+def merge_profiles(new: dict, source: str) -> bool:
+    """new = {wmo: {"2026-12-22T12": {"lev": ..., "vals": ...}}}; behält je Station die jüngsten Aufstiege.
+    Für denselben Termin hat IGRA (qualitätsgeprüft) Vorrang vor der DWD-Meldung."""
+    path = OUT / PROFILE_FILE
+    state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"stations": {}}
+    before = json.dumps(state["stations"], sort_keys=True)
+    for wmo, rows in new.items():
+        cur = {r["time"]: r for r in state["stations"].get(wmo, [])}
+        for t, row in rows.items():
+            old = cur.get(t)
+            if old and old["source"] == "IGRA" and source == "DWD":
+                continue
+            cur[t] = {"time": t, "source": source, **row}
+        state["stations"][wmo] = sorted(cur.values(), key=lambda r: r["time"], reverse=True)[:PROFILE_KEEP]
+    if json.dumps(state["stations"], sort_keys=True) == before:
+        return False
+    state["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="minutes")
+    path.write_text(json.dumps(state, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return True
 
 
 # --------------------------------------------------------------- Klimatologie
@@ -708,7 +803,7 @@ def main() -> int:
             continue
         t0 = time.time()
         try:
-            obs = read_station(sid, cache)
+            obs, tail = read_station(sid, cache)
         except Exception as exc:
             print(f"::warning::{wmo} {name}: fehlgeschlagen: {exc}")
             if old:
@@ -759,6 +854,19 @@ def main() -> int:
         aktuell["stations"][wmo] = rec
         index["stations"].append(st_meta)
         processed += 1
+        igra_prof = {}
+        for (d, h), levels in reversed(tail):
+            lev = igra_profile(levels)
+            if lev and (d, h) in obs:
+                vals = {k: (round(v, PARAMS[k]["dec"]) if PARAMS[k]["dec"] else int(round(v)))
+                        for k, v in obs[(d, h)].items()}
+                igra_prof[f"{d.isoformat()}T{h:02d}"] = {"lev": lev, "vals": vals}
+                if len(igra_prof) >= PROFILE_KEEP:
+                    break
+        if igra_prof:
+            merge_profiles({wmo: igra_prof}, "IGRA")
+        else:
+            print(f"::warning::{wmo} {name}: kein darstellbares IGRA-Profil")
         print(f"{wmo} {name}: {len(keys)} Termine {first[0]}–{last[0]} {last[1]:02d} UTC, {time.time() - t0:.0f} s")
 
     if processed == 0:
