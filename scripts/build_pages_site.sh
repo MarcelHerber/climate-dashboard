@@ -92,6 +92,7 @@ required_root_files=(
   qbo.html
   radiosonden_klima.html
   radiosonden_klima.js
+  radiosonden_skewt.js
   mjo.html
   meereis.html
   meereis.js
@@ -1673,12 +1674,15 @@ node --check _site/unwetter_outlook_export.js
 echo "Unwetter-Outlook HTML, CSS und JavaScript im Pages-Artefakt enthalten."
 # Radiosonden: das erste Archiv entsteht im separaten Datenlauf.
 node --check _site/radiosonden_klima.js
+node --check _site/radiosonden_skewt.js
 if [[ -s radiosonden/index.json ]]; then
   mkdir -p _site/radiosonden
   cp radiosonden/index.json radiosonden/aktuell.json radiosonden/klima_*.json _site/radiosonden/
-  if [[ -s radiosonden/aktuell_dwd.json ]]; then
-    cp radiosonden/aktuell_dwd.json _site/radiosonden/
-  fi
+  for file in aktuell_dwd.json profile.json; do
+    if [[ -s "radiosonden/$file" ]]; then
+      cp "radiosonden/$file" _site/radiosonden/
+    fi
+  done
   python - <<'PYTHON'
 import json
 from pathlib import Path
@@ -1689,6 +1693,16 @@ assert stations
 for station in stations:
     wmo = station["wmo"]
     assert wmo in current and json.loads((root / f"klima_{wmo}.json").read_text())["wmo"] == wmo
+if (root / "profile.json").is_file():
+    profiles = json.loads((root / "profile.json").read_text())["stations"]
+    for wmo, rows in profiles.items():
+        times = [r["time"] for r in rows]
+        assert len(rows) <= 6 and times == sorted(set(times), reverse=True)
+        for row in rows:
+            lev = row["lev"]
+            assert row["source"] in ("DWD", "IGRA") and lev["p"] and row["vals"]
+            assert all(len(lev[k]) == len(lev["p"]) for k in ("z", "t", "td", "wd", "ws"))
+    print(f"Skew-T: {sum(len(rows) for rows in profiles.values())} Profile im Pages-Artefakt.")
 print(f"Radiosonden: {len(stations)} Stationen im Pages-Artefakt.")
 PYTHON
 fi
