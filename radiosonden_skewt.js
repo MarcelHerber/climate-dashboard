@@ -24,14 +24,29 @@
     return pts;
   }
   /* Bodenpaket: trockenadiabatisch bis zum Kondensationsniveau (Bolton), dann feuchtadiabatisch */
-  function parcel(t0, td0, p0) {
+  function parcel(t0, td0, p0, reported) {
     const T0 = t0 + 273.15, Td0 = td0 + 273.15;
     const tl = 1 / (1 / (Td0 - 56) + Math.log(T0 / Td0) / 800) + 56;
     const pl = p0 * Math.pow(tl / T0, 1 / KAPPA);
-    const pts = [];
-    for (let p = p0; p > pl; p -= 10) pts.push([p, T0 * Math.pow(p / p0, KAPPA)]);
-    pts.push([pl, tl]);
-    return { pts: pts.concat(moistAdiabat(tl, pl, PTOP).slice(1)), plcl: pl };
+    // Dasselbe 5-hPa-Raster und dieselben Integrationsschritte wie in _parcel.
+    const pts = [], w0 = mixr(td0, p0);
+    let tm = tl, pm = pl;
+    const grid = new Set();
+    for (let p = p0; p >= PTOP; p -= 5) grid.add(p);
+    if (reported) {
+      if (pl >= PTOP) grid.add(pl);
+      for (const r of reported) grid.add(r.p);
+    }
+    for (const p of [...grid].sort((a, b) => b - a)) {
+      if (p >= pl) {
+        pts.push([p, T0 * Math.pow(p / p0, KAPPA), w0]);
+      } else {
+        tm = moistAdiabat(tm, pm, p).at(-1)[1];
+        pm = p;
+        pts.push([p, tm, mixr(tm - 273.15, p)]);
+      }
+    }
+    return {pts, pl};
   }
 
   const NS = "http://www.w3.org/2000/svg";
@@ -107,26 +122,55 @@
     }));
     const seg = (data, key) => data.length > 1 ? path(data.map(r => [r.p, r[key]])) : "";
     const sfc = rows[0];
+    const shaded = new Set();
     // Paket mit CAPE (rot) und CIN (blau) schattiert
     if (sfc && sfc.t != null && sfc.td != null) {
-      const par = parcel(sfc.t, Math.min(sfc.td, sfc.t), sfc.p);
-      const tAt = (p) => interpolate(ts, p, "t");
-      const pp = par.pts.map(([p, tk]) => [p, tk - 273.15]).filter(([p]) => tAt(p) != null);
-      const lfcPt = pp.find(([p, tc]) => p < par.plcl + 1 && tc > tAt(p));
-      const pLfc = lfcPt ? lfcPt[0] : null;
-      for (const [sign, color] of [[1, "rgba(214,69,65,.22)"], [-1, "rgba(52,120,198,.14)"]]) {
-        if (sign < 0 && pLfc == null) continue;
+      const pp = [], layers = [];
+      // IGRA 2.2 Product Description Supplement, 4.3.4.2–3: LCL bis LFC bzw. LFC bis EL.
+      const igra = opts.source === "IGRA";
+      const {pts, pl} = parcel(sfc.t, Math.min(sfc.td, sfc.t), sfc.p, igra ? ts : null);
+      for (const [p, tk, w] of pts) {
+        const te = interpolate(ts, p, "t");
+        if (te == null) break;
+        pp.push([p, tk - 273.15]);
+        const td = interpolate(tds, p, "td");
+        const tve = (te + 273.15) * (1 + 0.61 * (td == null ? 0 : mixr(td, p)));
+        if (igra && p > pl) continue;
+        const delta = igra ? tk - 273.15 - te : tk * (1 + 0.61 * w) - tve;
+        // Schnittpunkte in log(p) einfügen, damit auch dünne Schichten Dreiecke ergeben.
+        const prev = layers.at(-1);
+        if (prev && prev.delta * delta < 0) {
+          const f = prev.delta / (prev.delta - delta);
+          layers.push({p: prev.p * Math.pow(p / prev.p, f), te: prev.te + f * (te - prev.te), delta: 0});
+        }
+        layers.push({p, te, delta});
+      }
+      const lfcIndex = layers.findIndex(q => q.delta > 0);
+      // Für DWD wie in _kennwerte die virtuelle Temperaturdifferenz ab der Umgebungskurve auftragen.
+      const elIndex = igra ? layers.findIndex((q, i) => i > lfcIndex && q.delta < 0) : -1;
+      // Für fehlende oder auf null gerundete Energiewerte keine Fläche vortäuschen.
+      const shade = (sign, color) => {
+        if (lfcIndex < 0) return;
         let run = [];
-        const flushRun = () => {
-          if (run.length > 1) {
-            const back = run.slice().reverse().map(([p]) => [p, tAt(p)]);
-            el("path", { d: path(run) + path(back).replace("M", "L") + "Z", fill: color, stroke: "none" }, bg);
+        const flush = () => {
+          if (run.length > 1 && run.some(q => q.delta !== 0)) {
+            const edge = run.map(q => [q.p, q.te + q.delta]);
+            const back = run.reverse().map(q => [q.p, q.te]);
+            shaded.add(sign > 0 ? "cape" : "cin");
+            el("path", {d: path(edge.concat(back)) + "Z", fill: color, stroke: "none"}, bg);
           }
           run = [];
         };
-        for (const [p, tc] of pp) { const te = tAt(p); if ((tc - te) * sign > 0 && (sign > 0 ? pLfc != null && p <= pLfc : p > pLfc)) run.push([p, tc]); else flushRun(); }
-        flushRun();
-      }
+        for (let i = 0; i < layers.length; i++) {
+          if (elIndex >= 0 && i >= elIndex) break;
+          const q = layers[i];
+          if (q.delta * sign >= 0 && (sign > 0 || i < lfcIndex)) run.push(q);
+          else flush();
+        }
+        flush();
+      };
+      if (!opts.vals || opts.vals.cape > 0) shade(1, "rgba(214,69,65,.32)");
+      if (!opts.vals || opts.vals.cin < 0) shade(-1, "rgba(52,120,198,.27)");
       el("path", { d: path(pp), fill: "none", stroke: "#3b3b3b", "stroke-width": 1.3, "stroke-dasharray": "5 3" }, bg);
     }
     el("path", { d: seg(tds, "td"), fill: "none", stroke: "#1f8a4c", "stroke-width": 2.4, "stroke-linejoin": "round" }, bg);
@@ -181,6 +225,7 @@
     ov.addEventListener("pointercancel", clear);
     // Auf dem Handy bleibt die zuletzt angetippte Höhe nach dem Loslassen lesbar.
     ov.addEventListener("pointerleave", ev => { if (ev.pointerType !== "touch") clear(); });
+    return shaded;
   }
 
   function barb(svg, cx, cy, dir, kn, len) {

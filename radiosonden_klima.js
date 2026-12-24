@@ -229,9 +229,11 @@
     $("skewt").setAttribute("aria-label", `Skew-T für ${st.name}, ${dateDe(r.time)} um ${r.time.slice(11, 13)} UTC`);
     $("sndSource").textContent = r.source === "DWD" ? "DWD · TEMP-Meldung, vorläufig" : "NOAA · IGRA";
     const fmtS = (v, d, u) => (v == null ? "–" : fmt(v, d) + u);
-    window.SkewT.draw($("skewt"), r.lev, {
+    const shaded = window.SkewT.draw($("skewt"), r.lev, {
       id: "1",
       selectedPressure: S.pickedPressure,
+      vals: r.vals,
+      source: r.source,
       onHover: (row) => {
         S.pickedPressure = row ? row.p : null;
         $("sndReadout").textContent = row
@@ -239,6 +241,11 @@
           : sndHint;
       },
     });
+    const missing = ["cape", "cin"].filter(k => r.vals[k] && !shaded.has(k));
+    $("sndNote").hidden = !missing.length;
+    $("sndNote").textContent = missing.length
+      ? `Für ${missing.join(" und ").toUpperCase()} lässt sich aus diesem Profil keine eindeutige Fläche bestimmen. Die Werte stehen in der Tabelle.`
+      : "";
     const clim = await loadClim(st.wmo).catch(() => null);
     if (st.wmo !== S.wmo || r !== sndRows()[S.snd]) return;
     const hh = r.time.slice(11, 13), di = doyIdx(+r.time.slice(5, 7) - 1, +r.time.slice(8, 10));
