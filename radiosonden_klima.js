@@ -11,7 +11,7 @@
   const doyIdx = (m, d) => Math.round((Date.UTC(2000, m, d) - Date.UTC(2000, 0, 1)) / 864e5);
   const dayLabel = (i) => `${DAYS[i].d}. ${MON[DAYS[i].m]}`;
   const dateDe = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "–");
-  const S = { idx: null, akt: null, dwd: null, clim: {}, wmo: null, p: "pw", h: "12", year: null, zoom: "year" };
+  const S = { idx: null, akt: null, dwd: null, prof: null, snd: null, pickedPressure: null, clim: {}, wmo: null, p: "pw", h: "12", year: null, zoom: "year" };
   let chart = null;
 
   const store = { get(k) { try { return localStorage.getItem("rs_" + k); } catch (e) { return null; } },
@@ -33,7 +33,13 @@
   function station() { return S.idx.stations.find((s) => s.wmo === S.wmo); }
 
   async function loadClim(wmo) {
-    if (!S.clim[wmo]) S.clim[wmo] = await getJSON(`radiosonden/klima_${wmo}.json`);
+    // Beide Ansichten teilen auch die laufende Anfrage.
+    if (!S.clim[wmo]) {
+      S.clim[wmo] = getJSON(`radiosonden/klima_${wmo}.json`).catch((err) => {
+        delete S.clim[wmo];
+        throw err;
+      });
+    }
     return S.clim[wmo];
   }
 
@@ -200,6 +206,57 @@
     $("monthTable").innerHTML = mh;
   }
 
+  /* ---------- Aufstieg im Detail (Skew-T) ---------- */
+  const sndHint = $("sndReadout").textContent;
+  function sndRows() { return ((S.prof || {}).stations || {})[S.wmo] || []; }
+  function fillSndTimes() {
+    const rows = sndRows();
+    $("sndTitle").textContent = "Aufstieg im Detail · " + station().name;
+    $("sndContent").hidden = !rows.length;
+    $("sndEmpty").hidden = !!rows.length;
+    $("sndEmpty").textContent = "Für diese Station ist derzeit kein Profil verfügbar.";
+    $("sndTime").innerHTML = rows.map((r, i) => `<option value="${i}">${esc(dateDe(r.time.slice(0, 10)))} ${esc(r.time.slice(11, 13))} UTC</option>`).join("");
+    S.pickedPressure = null;
+    S.snd = rows.length ? 0 : null;
+    if (S.snd != null) $("sndTime").value = String(S.snd);
+  }
+  async function renderSnd() {
+    const rows = sndRows();
+    if (S.snd == null || !rows[S.snd]) return;
+    const r = rows[S.snd], st = station();
+    $("sndReadout").textContent = sndHint;
+    $("sndVals").replaceChildren();
+    $("skewt").setAttribute("aria-label", `Skew-T für ${st.name}, ${dateDe(r.time)} um ${r.time.slice(11, 13)} UTC`);
+    $("sndSource").textContent = r.source === "DWD" ? "DWD · TEMP-Meldung, vorläufig" : "NOAA · IGRA";
+    const fmtS = (v, d, u) => (v == null ? "–" : fmt(v, d) + u);
+    const shaded = window.SkewT.draw($("skewt"), r.lev, {
+      id: "1",
+      selectedPressure: S.pickedPressure,
+      vals: r.vals,
+      source: r.source,
+      onHover: (row) => {
+        S.pickedPressure = row ? row.p : null;
+        $("sndReadout").textContent = row
+          ? `${fmt(row.p, 0)} hPa · ${row.z == null ? "–" : fmt(row.z, 0) + " m"} · T ${fmtS(row.t, 1, " °C")} · Td ${fmtS(row.td, 1, " °C")} · Wind ${row.wd == null || row.ws == null ? "–" : row.wd + "° / " + fmt(row.ws, 1) + " m/s (" + fmt(row.ws / 0.514444, 0) + " kn)"}`
+          : sndHint;
+      },
+    });
+    const missing = ["cape", "cin"].filter(k => r.vals[k] && !shaded.has(k));
+    $("sndNote").hidden = !missing.length;
+    $("sndNote").textContent = missing.length
+      ? `Für ${missing.join(" und ").toUpperCase()} lässt sich aus diesem Profil keine eindeutige Fläche bestimmen. Die Werte stehen in der Tabelle.`
+      : "";
+    const clim = await loadClim(st.wmo).catch(() => null);
+    if (st.wmo !== S.wmo || r !== sndRows()[S.snd]) return;
+    const hh = r.time.slice(11, 13), di = doyIdx(+r.time.slice(5, 7) - 1, +r.time.slice(8, 10));
+    $("sndVals").innerHTML = Object.entries(S.idx.params).map(([k, m]) => {
+      const v = r.vals[k];
+      const c = clim && (clim.params[k] || {})[hh];
+      const cl = c && v != null ? classify(v, c, di) : { txt: "–", cls: "" };
+      return `<tr><td>${esc(m.label)}</td><td class="num">${esc(v == null ? "–" : fmt(v, m.dec) + (m.unit ? " " + m.unit : ""))}</td><td class="${cl.cls === "hot" ? "hot" : cl.cls === "cold" ? "cold" : ""}">${esc(cl.txt)}</td></tr>`;
+    }).join("");
+  }
+
   function renderStations() {
     const lastDwd = (wmo) => {
       const keys = Object.keys(((S.dwd || {}).stations || {})[wmo] || {}).sort();
@@ -220,8 +277,11 @@
 
   async function init() {
     try {
-      [S.idx, S.akt] = await Promise.all([getJSON("radiosonden/index.json"), getJSON("radiosonden/aktuell.json")]);
-      S.dwd = await getJSON("radiosonden/aktuell_dwd.json").catch(() => null);
+      [S.idx, S.akt, S.dwd, S.prof] = await Promise.all([
+        getJSON("radiosonden/index.json"), getJSON("radiosonden/aktuell.json"),
+        getJSON("radiosonden/aktuell_dwd.json").catch(() => null),
+        getJSON("radiosonden/profile.json").catch(() => null),
+      ]);
     } catch (e) { $("status").textContent = "Daten konnten nicht geladen werden: " + e.message; return; }
     const sts = S.idx.stations.slice().sort((a, b) => a.name.localeCompare(b.name, "de"));
     $("station").innerHTML = sts.map((s) => `<option value="${esc(s.wmo)}">${esc(s.name)} (${esc(s.wmo)})</option>`).join("");
@@ -236,12 +296,17 @@
     S.year = nowY;
     $("station").value = S.wmo; $("param").value = S.p; $("year").value = S.year;
     for (const x of $("hour").children) x.classList.toggle("active", x.dataset.h === S.h);
-    $("station").addEventListener("change", (e) => { S.wmo = e.target.value; store.set("wmo", S.wmo); render(); });
+    $("station").addEventListener("change", (e) => { S.wmo = e.target.value; store.set("wmo", S.wmo); render(); fillSndTimes(); renderSnd(); });
+    $("sndTime").addEventListener("change", (e) => { S.snd = +e.target.value; S.pickedPressure = null; renderSnd(); });
+    let skewW = $("skewt").clientWidth;
+    const skewObs = new ResizeObserver(() => { const w = $("skewt").clientWidth; if (Math.abs(w - skewW) > 4) { skewW = w; renderSnd(); } });
+    skewObs.observe($("skewt"));
     $("param").addEventListener("change", (e) => { S.p = e.target.value; store.set("p", S.p); render(); });
     $("year").addEventListener("change", (e) => { S.year = +e.target.value; render(); });
     bindSeg("hour", "h", "h");
     bindSeg("zoom", "zoom", "z");
     renderStations();
+    fillSndTimes(); renderSnd();
     $("footer").innerHTML = `Quelle: <a href="https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive">NOAA NCEI, Integrated Global Radiosonde Archive (IGRA 2.2)</a> · aktuelle Werte berechnet ${esc(dateDe(S.akt.generated_at.slice(0, 10)))}${S.dwd ? ` · <a href="https://opendata.dwd.de/weather/weather_reports/radiosonde/">DWD Open Data, TEMP-Meldungen</a>, Stand ${esc(dateDe((S.dwd.generated_at || "").slice(0, 10)))} ${esc((S.dwd.generated_at || "").slice(11, 16))} UTC` : ""}`;
     render();
   }
