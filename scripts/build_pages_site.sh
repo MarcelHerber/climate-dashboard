@@ -294,22 +294,34 @@ for e in d["events"]:
             assert name in roster and name not in seen and name not in {"isobarenlotse","chatgpt (ki-tipp)"}, (e["id"], "invalid adjustment participant", name)
             assert type(a["points"]) in (int,float) and 0 <= a["points"] < float("inf"), (e["id"], "invalid adjustment points")
             seen.add(name)
+    bonus_pair = e["rule"].get("bonus_pair", False)
+    assert type(bonus_pair) is bool
+    if bonus_pair:
+        assert len(e["columns"]) == 4 and "required_tips" not in e["rule"], e["id"]
     for c in e["columns"]:
         required_column_keys={"label","unit","window","observation","status"}
         assert required_column_keys <= set(c) <= required_column_keys | {"rule"}, (e["id"], "invalid column fields", sorted(c))
         if "rule" in c:
-            assert isinstance(c["rule"],dict) and set(c["rule"])=={"penalty_per_step"}, (e["id"], "invalid column rule")
+            assert isinstance(c["rule"],dict) and {"penalty_per_step"} <= set(c["rule"]) <= {"penalty_per_step", "precision"}, (e["id"], "invalid column rule")
+            if "precision" in c["rule"]:
+                assert type(c["rule"]["precision"]) is int and c["rule"]["precision"] in (0, 1), e["id"]
             penalty=c["rule"]["penalty_per_step"]
             assert type(penalty) in (int,float) and 0 < penalty <= 100, (e["id"], "invalid penalty_per_step", penalty)
     required_rule_keys={"max_points","penalty_per_step","precision","floor","confirmed"}
-    assert required_rule_keys <= set(e["rule"]) <= required_rule_keys | {"required_tips"}, (e["id"], "invalid rule fields")
+    assert required_rule_keys <= set(e["rule"]) <= required_rule_keys | {"required_tips", "bonus_pair"}, (e["id"], "invalid rule fields")
     if "required_tips" in e["rule"]:
         n=e["rule"]["required_tips"]
         assert type(n) is int and 1 <= n <= len(e["columns"]), (e["id"], "invalid required_tips")
         for r in e["rows"]:
             assert sum(v is not None for v in r["tips"]) in (0,n), (e["id"], "invalid number of selected tips", r["name"])
     for r in e["rows"]:
-        assert set(r)=={"name","tips"} and len(r["tips"])==len(e["columns"])
+        assert set(r)==({"name","tips","pmin"} if bonus_pair else {"name","tips"}) and len(r["tips"])==len(e["columns"])
+        if bonus_pair:
+            assert r["pmin"] is None or (type(r["pmin"]) in (int,float) and 0 <= r["pmin"] <= 200)
+            for pair in (r["tips"][:2],r["tips"][2:]):
+                assert all(x is None for x in pair) or all(type(x) in (float,int) for x in pair), (e["id"], r["name"])
+            if any(x is not None for x in r["tips"]):
+                assert r["pmin"] is not None, (e["id"], r["name"])
         assert r["name"].strip().casefold()!="chatgpt (ki-tipp)"
     for r in e["published"] or []:
         assert set(r)=={"name","points","rank"}

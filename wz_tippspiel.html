@@ -32,10 +32,27 @@ td.exact-hit{background:var(--hit-bg);color:var(--hit-ink);font-weight:750;box-s
 }
 .stats-heading{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}.stats-card{min-width:0}.stats-card h3{font-size:16px;margin:0 0 4px}.stats-card p{font-size:12px;color:var(--muted)}.stats-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;margin:7px 0}.stats-legend span{display:inline-flex;align-items:center;gap:6px}.stats-legend i{width:12px;height:12px;border-radius:3px;display:inline-block}.stats-control{margin:12px 0}.stats-card .history-scroll{max-height:680px}.stats-card svg{font-family:Arial,sans-serif}
 tbody tr.comparison,tbody tr.comparison td:first-child{background:#e8e1fa}tbody tr.comparison td:first-child{font-weight:750;color:#51368a}@media(prefers-color-scheme:dark){tbody tr.comparison,tbody tr.comparison td:first-child{background:#392951}tbody tr.comparison td:first-child{color:#e4d7ff}}
+.obs-pair{display:block;color:var(--accent);font-weight:750;margin-bottom:4px}
+.obs-bonus{border-top:3px solid var(--accent)}
+#detail[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+#final-info{margin:10px 0;font-size:14px}
+#final-info summary{font-weight:650;cursor:pointer;color:var(--accent)}
+#final-info p{max-width:95ch}
+#final-info a{white-space:nowrap}
+#body td.increase{font-weight:700;color:var(--accent)}
+@media(min-width:1000px){.observations.finale{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:620px) and (max-width:999px){.observations.finale{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:619px){.observations.finale{grid-template-columns:minmax(0,1fr)}}
 </style></head>
 <body><header><div><div><small>Climate Dashboard Deutschland</small><h1>WZ-Adventstippspiel 2026</h1></div><a href="index.html">← Zum Dashboard</a></div></header>
-<main><section class="panel"><div class="controls no-print"><label>Spieltag<select id="day"></select></label><label>Teilnehmer suchen<input type="search" id="search" placeholder="Name"></label><label>Sortierung<select id="sort"><option value="overall">Gesamtplatz</option><option value="daily">Tagespunkte</option><option value="name">Name A–Z</option></select></label><button id="refresh" type="button">Daten neu laden</button></div><p id="status" role="status" class="muted">Lade veröffentlichte Tipptabelle …</p><h2 id="task"></h2><p id="source" class="muted"></p><div id="observations" class="observations"></div><div id="input-actions" class="actions no-print"><button id="reset" type="button">Eigene Messwerte zurücksetzen</button><small>Manuelle Eingaben gelten nur in diesem Browser, nicht für andere Besucher.</small></div><p id="notice" class="notice"></p><div class="mobile-downloads no-print" role="group" aria-label="Vollständige Teilnehmertabelle herunterladen"><span>Teilnehmertabelle herunterladen</span><button id="mobile-png" type="button">PNG herunterladen</button><button id="mobile-csv" type="button">CSV herunterladen</button></div></section>
-<section class="panel"><div class="actions table-actions"><h2 style="margin-right:auto">Teilnehmerwertung</h2><button class="no-print" id="csv">CSV</button><button class="no-print" id="png">PNG Tabelle</button><button class="no-print" id="print">Drucken</button></div><p id="count" class="muted"></p><div class="rank-legend" aria-label="Legende"><span class="legend-up">↑ 3 Plätze besser</span><span class="legend-down">↓ 2 Plätze schlechter</span><span>→ unverändert</span><span class="legend-hit">Volltreffer · 100 Punkte</span><span>Vergleich mit dem letzten gewerteten Spieltag; * vorläufig.</span></div><div class="tablewrap"><table><thead id="head"></thead><tbody id="body"></tbody></table></div></section>
+<main><section class="panel"><div class="controls no-print"><label>Spieltag<select id="day"></select></label><label>Teilnehmer suchen<input type="search" id="search" placeholder="Name"></label><label>Sortierung<select id="sort"><option value="overall">Gesamtplatz</option><option value="daily">Tagespunkte</option><option value="bonus" hidden>Bonuspunkte</option><option value="gain" hidden>Bonusgewinn</option><option value="name">Name A–Z</option></select></label><button id="refresh" type="button">Daten neu laden</button></div><p id="status" role="status" class="muted">Lade veröffentlichte Tipptabelle …</p><h2 id="task"></h2><p id="source" class="muted"></p><div id="observations" class="observations"></div><div id="input-actions" class="actions no-print"><button id="reset" type="button">Eigene Messwerte zurücksetzen</button><small>Manuelle Eingaben gelten nur in diesem Browser, nicht für andere Besucher.</small></div><p id="notice" class="notice"></p>
+<details id="final-info" hidden>
+<summary>Wie zählt der Bonus am 24.12.?</summary>
+<p>Schnee und Wind zählen für den Tagessieg. Von je 100 Punkten gehen pro Zentimeter Abweichung drei Punkte und pro km/h ein Punkt ab. Der Tageswert geht einmal in die Gesamtwertung ein.</p>
+<p>Für die beiden Temperaturtipps kostet jedes Zehntel Abweichung einen Punkt. Erst wenn beide Bonuswerte vorliegen, ersetzt ein besserer Bonus das schwächste Tagesergebnis (Pmin), einschließlich des 24.12. Bei 200 Bonuspunkten und 91 Punkten im schwächsten Tipp kommen zum Beispiel 109 Punkte hinzu.</p>
+<p>Beide Temperaturaufgaben schließen Bundeswehrstationen und den Leuchtturm Alte Weser aus. Für das höchste Nachtminimum entfällt außerdem das Schneefernerhaus. <a href="https://www.wzforum.de/forum2/read.php?33,4464432,4465200#msg-4465200" target="_blank" rel="noopener noreferrer">WZ-Aufgabe und Regeln</a> · <a href="https://www.hnd.bayern.de/schnee/naab_regen/brennes-708/tabelle" target="_blank" rel="noopener noreferrer">Schneehöhe Brennes</a></p>
+</details><div class="mobile-downloads no-print" role="group" aria-label="Vollständige Teilnehmertabelle herunterladen"><span>Teilnehmertabelle herunterladen</span><button id="mobile-png" type="button">PNG herunterladen</button><button id="mobile-csv" type="button">CSV herunterladen</button></div></section>
+<section class="panel"><div class="actions table-actions"><h2 style="margin-right:auto">Teilnehmerwertung</h2><button class="no-print" id="detail" type="button" aria-pressed="false" hidden>Einzelpunkte anzeigen</button><button class="no-print" id="csv">CSV</button><button class="no-print" id="png">PNG Tabelle</button><button class="no-print" id="print">Drucken</button></div><p id="count" class="muted"></p><div class="rank-legend" aria-label="Legende"><span class="legend-up">↑ 3 Plätze besser</span><span class="legend-down">↓ 2 Plätze schlechter</span><span>→ unverändert</span><span class="legend-hit">Volltreffer · 100 Punkte</span><span>Vergleich mit dem letzten gewerteten Spieltag; * vorläufig.</span></div><div class="tablewrap"><table><thead id="head"></thead><tbody id="body"></tbody></table></div></section>
 <section class="panel" id="history"><h2>Ranglistenverlauf &amp; Gesamtpunkte</h2><p class="muted">Entwicklung nach jedem gewerteten Spieltag. Platz 1 steht oben. Isobarenlotse: hypothetischer Vergleichsplatz außer Konkurrenz.</p>
 <div class="controls no-print"><label>Teilnehmer für die Diagramme suchen<input id="history-search" type="search" placeholder="Name eingeben"></label><button id="history-top" type="button">Top 10</button><button id="history-all" type="button">Alle einblenden</button><button id="history-none" type="button">Alle ausblenden</button></div>
 <p id="history-status" class="history-note" role="status">Noch keine Wertung geladen.</p><div id="history-players" class="history-players no-print"></div>
@@ -74,7 +91,7 @@ function comparisonRanks(totals){
  return regular;
 }
 function score(e,values,base){
- const has=values.some(v=>Number.isFinite(v)),rule=e.rule||{},factor=10**(rule.precision??1),checkpoint=Array.isArray(e.published)&&e.published.length>0;
+ const has=values.some(v=>Number.isFinite(v)),rule=e.rule||{},checkpoint=Array.isArray(e.published)&&e.published.length>0;
  const prior=new Map(base),roster=new Map(e.rows.map(r=>[key(r.name),r]));
  // Published opening balances can correct a previous checkpoint without inventing daily tips.
  for(const a of e.openingAdjustments||[])if(!comparison(a.name)&&Number.isFinite(a.points))prior.set(key(a.name),a.points);
@@ -85,17 +102,26 @@ function score(e,values,base){
   const metrics=e.columns.map((c,i)=>{
    const actual=values[i],tip=r.tips[i];
    if(!Number.isFinite(actual)||!Number.isFinite(tip))return {dev:null,p:null};
+   const factor=10**(c.rule?.precision??rule.precision??1);
    const rounded=Math.sign(actual)*Math.round((Math.abs(actual)+Number.EPSILON)*factor)/factor;
    const dev=Math.round((tip-rounded)*1e9)/1e9;
    const penalty=c.rule?.penalty_per_step??rule.penalty_per_step;
    return {dev,p:Math.round(Math.max(rule.floor,rule.max_points-penalty*Math.abs(dev)*factor)*1e9)/1e9};
   });
-  const used=metrics.filter(x=>x.p!=null).length;
-  const required=rule.required_tips??e.columns.length;
-  const calculated=(rule.required_tips!=null?used===required:used>0)?Math.round(metrics.reduce((n,x)=>n+(x.p??0),0)*1e9)/1e9:null;
+  // The final two forecasts replace a result. They are never a second match day.
+  const dayMetrics=rule.bonus_pair?metrics.slice(0,2):metrics;
+  const used=dayMetrics.filter(x=>x.p!=null).length;
+  const required=rule.required_tips??dayMetrics.length;
+  const calculated=(rule.required_tips!=null?used===required:used>0)?Math.round(dayMetrics.reduce((n,x)=>n+(x.p??0),0)*1e9)/1e9:null;
   const daily=extra?calculated:checkpoint?(pub&&prior.size===0&&e.rows.some(t=>key(t.name)===k)?pub.points:pub&&used===required?calculated:null):calculated;
-  const total=extra?((prior.size===0||old!=null)?(daily!=null?Math.round(((old??0)+daily)*1e9)/1e9:old??null):null):checkpoint?pub?.points??null:old!=null?(daily==null?old:Math.round((old+daily)*1e9)/1e9):prior.size===0?daily:null;
-  return {name:r.name,tips:r.tips,metrics,daily,total,rank:null,originalRank:pub?.rank??null,dailyRank:null,used,comparison:extra,comparisonProvisional:extra&&(!rule.confirmed||e.columns.some(c=>c.status!=='offiziell'))};
+  const bonus=rule.bonus_pair&&metrics.slice(2).every(m=>m.p!=null)?metrics[2].p+metrics[3].p:null;
+  const completeDay=used===required&&Number.isFinite(daily);
+  const minimum=rule.bonus_pair&&Number.isFinite(r.pmin)?(completeDay?Math.min(r.pmin,daily):r.pmin):null;
+  const gain=bonus!=null&&minimum!=null&&completeDay?Math.max(0,bonus-minimum):null;
+  const added=daily==null?null:daily+(gain??0);
+  const total=checkpoint&&!extra?(pub?.points??null):
+    old!=null||prior.size===0?(added==null?(old??null):Math.round(((old??0)+added)*1e9)/1e9):null;
+  return {name:r.name,tips:r.tips,metrics,daily,bonus,minimum,gain,bonusRank:null,total,rank:null,originalRank:pub?.rank??null,dailyRank:null,used,comparison:extra,comparisonProvisional:extra&&(!rule.confirmed||e.columns.some(c=>c.status!=='offiziell'))};
  });
  const regular=rows.filter(r=>!r.comparison),extra=rows.find(r=>r.comparison);
  const totals=checkpoint?new Map(e.published.map(r=>[key(r.name),r.points])):new Map(prior);
@@ -104,6 +130,10 @@ function score(e,values,base){
  const ranked=comparisonRanks(totals);
  const positions=new Map(ranked.map(r=>[r.name,r.rank]));
  for(const r of rows)r.rank=positions.get(key(r.name))??null;
+ if(rule.bonus_pair){
+  rank(regular,'bonus','bonusRank');
+  if(extra?.bonus!=null)extra.bonusRank=1+regular.filter(r=>r.bonus>extra.bonus).length;
+ }
  rank(regular,'daily','dailyRank');if(extra&&Number.isFinite(extra.daily))extra.dailyRank=1+regular.filter(r=>Number.isFinite(r.daily)&&r.daily>extra.daily).length;
 
  return {rows,totals,checkpoint,has,known:values.filter(Number.isFinite).length,provisional:!checkpoint&&has&&(!rule.confirmed||e.columns.some(c=>c.status!=='offiziell')||values.some(v=>v==null))};
@@ -222,10 +252,14 @@ function buildStatistics(events,local,d){
  const days=[];let totals=new Map();
  ordered.forEach((e,i)=>{
   const obs=observations(e,local),res=score(e,obs,totals);totals=res.totals;
-  const required=e.rule.required_tips??e.columns.length,full=obs.every(Number.isFinite),maximum=required*e.rule.max_points;
-  const scored=full?res.rows.filter(r=>r.metrics.filter(m=>Number.isFinite(m.p)).length===required):[];
+  const daySize=e.rule.bonus_pair?2:e.columns.length;
+  const required=e.rule.required_tips??daySize,full=obs.slice(0,daySize).every(Number.isFinite),maximum=required*e.rule.max_points;
+  const scored=full?res.rows.filter(r=>r.metrics.slice(0,daySize).filter(m=>Number.isFinite(m.p)).length===required):[];
   // Derive daily points only from the documented tips, never from a cumulative checkpoint.
-  const dayRows=new Map(scored.map(r=>[key(r.name),{daily:r.metrics.reduce((a,m)=>a+(m.p??0),0),hits:r.metrics.filter(m=>m.dev===0&&m.p===e.rule.max_points).length,metrics:r.metrics}]));
+  const dayRows=new Map(scored.map(r=>{
+   const metrics=r.metrics.slice(0,daySize);
+   return [key(r.name),{daily:metrics.reduce((a,m)=>a+(m.p??0),0),hits:metrics.filter(m=>m.dev===0&&m.p===e.rule.max_points).length,metrics}];
+  }));
   const values=[...dayRows.values()].map(x=>x.daily),best=values.length?Math.max(...values):null;
   const ranks=d.players.map(p=>p.history[i]?.total).filter(Number.isFinite),lead=ranks.length?Math.max(...ranks):null;
   days.push({...d.days[i],full,maximum,best,worst:values.length?Math.min(...values):null,mean:avg(values),median:medianValue(values),count:values.length});
@@ -364,6 +398,7 @@ function chosenRows(){
  if(!lastResult)return [];
  const q=$('search').value.toLocaleLowerCase('de'),sort=$('sort').value;
  const rows=lastResult.rows.filter(r=>key(r.name).includes(q));
+ if(sort==='bonus'||sort==='gain')return rows.sort((a,b)=>(b[sort]??-Infinity)-(a[sort]??-Infinity)||(a.rank??Infinity)-(b.rank??Infinity));
  return rows.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'de'):sort==='daily'?(b.daily??-Infinity)-(a.daily??-Infinity)||a.name.localeCompare(b.name,'de'):(a.rank??Infinity)-(b.rank??Infinity)||(b.total??-Infinity)-(a.total??-Infinity)||Number(a.comparison)-Number(b.comparison)||a.name.localeCompare(b.name,'de'));
 }
 function trendLabel(r){
@@ -371,7 +406,31 @@ function trendLabel(r){
  if(n==null)return '–';
  return (n>0?'↑ '+n:n<0?'↓ '+Math.abs(n):'→ 0')+(r.trendProvisional?'*':'');
 }
-function tableModel(e,rows){
+function finalTable(e,rows,details){
+ const labels=['Schnee (cm)','Böe (km/h)','Spanne (K)','Tmin (°C)'];
+ const headers=['Teilnehmer','Platz','Tendenz','Gesamt','Tag','Rang Tag','Pmin','Bonus','Rang Bonus','Gewinn'];
+ if(e.published?.length)headers.push('WZ-Platz');
+ const first=headers.length;
+ for(const label of labels){
+  headers.push('Tipp · '+label);
+  if(details)headers.push('Abw. · '+label,'Pkt. · '+label);
+ }
+ return {headers,totalIndex:3,rows:rows.map(r=>{
+  const cells=[displayName(r.name),r.rank==null?'–':r.rank+(r.comparison?' (a.K.)':''),trendLabel(r),pts(r.total),pts(r.daily),r.dailyRank??'–',pts(r.minimum),pts(r.bonus),r.bonusRank??'–',r.gain>0?'+'+pts(r.gain):pts(r.gain)];
+  if(e.published?.length)cells.push(r.originalRank??'–');
+  const hits=[];
+  r.metrics.forEach((m,i)=>{
+   const digits=e.columns[i].rule?.precision??e.rule.precision;
+   const start=first+i*(details?3:1);
+   cells.push(fmt(r.tips[i],digits));
+   if(details)cells.push(fmt(m.dev,digits),pts(m.p));
+   if(m.dev===0&&m.p===e.rule.max_points){hits.push(start);if(details)hits.push(start+1,start+2)}
+  });
+  return {name:r.name,rankChange:r.rankChange,previousRank:r.previousRank,trendProvisional:r.trendProvisional,hits,cells};
+ })};
+}
+function tableModel(e,rows,details=true){
+ if(e.rule.bonus_pair)return finalTable(e,rows,details);
  const hasPublished=!!e.published?.length;
  const headers=['Teilnehmer','Gesamtplatz','Tendenz',...(hasPublished?[e.source?.startsWith('Korrigierte Dashboard-Wertung')?'Korrigierter WZ-Platz':'WZ-Originalplatz']:[]),...e.columns.flatMap(c=>['Tipp · '+c.label,'Abw. · '+c.label,'Punkte · '+c.label]),'Tagespunkte','Gesamtpunkte'];
  return {headers,rows:rows.map(r=>{
@@ -382,10 +441,19 @@ function tableModel(e,rows){
 }
 function renderTable(){
  const e=current();if(!e)return;lastResult=resultFor(data.events,e.id,overrides);
- const d=lastResult,rows=chosenRows(),m=tableModel(e,rows),head=el('tr');m.headers.forEach(h=>head.append(el('th',h)));$('head').replaceChildren(head);
- $('body').replaceChildren(...m.rows.map(r=>{const tr=el('tr');if(key(r.name)==='marcel herber')tr.className='own';else if(comparison(r.name))tr.className='comparison';r.cells.forEach((v,i)=>{const td=el('td',v);if(i===r.cells.length-1)td.className='total';if(i===2){const n=r.rankChange;td.classList.add('rank-trend',n==null?'trend-none':n>0?'trend-up':n<0?'trend-down':'trend-flat');td.title=n==null?'Kein vergleichbarer gewerteter Spieltag':('Vorher Platz '+r.previousRank+' · '+(n>0?n+' Plätze verbessert':n<0?Math.abs(n)+' Plätze verloren':'Unverändert')+(r.trendProvisional?' (vorläufig)':''));td.setAttribute('aria-label',td.title)}if(r.hits.includes(i)){td.classList.add('exact-hit');td.title='Volltreffer: exakter Tipp, maximale Punktzahl'}tr.append(td)});return tr}));
+ const d=lastResult,rows=chosenRows(),m=tableModel(e,rows,$('detail').getAttribute('aria-pressed')==='true'),head=el('tr');m.headers.forEach(h=>head.append(el('th',h)));$('head').replaceChildren(head);
+ $('body').replaceChildren(...m.rows.map(r=>{const tr=el('tr');if(key(r.name)==='marcel herber')tr.className='own';else if(comparison(r.name))tr.className='comparison';r.cells.forEach((v,i)=>{const td=el('td',v);if(i===(m.totalIndex??r.cells.length-1))td.className='total';if(e.rule.bonus_pair&&i===9&&String(v).startsWith('+'))td.className='increase';if(i===2){const n=r.rankChange;td.classList.add('rank-trend',n==null?'trend-none':n>0?'trend-up':n<0?'trend-down':'trend-flat');td.title=n==null?'Kein vergleichbarer gewerteter Spieltag':('Vorher Platz '+r.previousRank+' · '+(n>0?n+' Plätze verbessert':n<0?Math.abs(n)+' Plätze verloren':'Unverändert')+(r.trendProvisional?' (vorläufig)':''));td.setAttribute('aria-label',td.title)}if(r.hits.includes(i)){td.classList.add('exact-hit');td.title='Volltreffer: exakter Tipp, maximale Punktzahl'}tr.append(td)});return tr}));
  $('count').textContent=rows.length+' von '+d.rows.length+' Teilnehmern · '+(d.checkpoint?(e.source?.startsWith('Korrigierte Dashboard-Wertung')?'Korrigierte Dashboard-Gesamtwertung (10,4 K)':'Dashboard-Gesamtwertung auf Basis der veröffentlichten WZ-Punkte'):d.provisional?'Vorläufige Gesamtwertung':d.has?'Berechnung aus hinterlegten Werten':'Bisherige Gesamtpunkte; noch keine Tageswerte');
  $('notice').textContent=d.checkpoint?(e.source?.startsWith('Korrigierte Dashboard-Wertung')?'Korrigierte Wertung nach Nutzerangabe (Elzach 10,4 K statt 10,3 K in der WZ-Originaltabelle). Die offiziellen Ausgangspunkte sind um die jeweilige Punktdifferenz angepasst; dies ist keine neue offizielle WZ-Auswertung.':'Veröffentlichte WZ-Punkte und reguläre Plätze bleiben unverändert; Isobarenlotse steht außer Konkurrenz mit hypothetischem Vergleichsplatz. Der WZ-Originalplatz steht separat. Fehlende Einzelwerte können lokal ergänzt werden.'):d.provisional?'Vorläufige Wertung · '+d.known+'/'+e.columns.length+' Messwerte. Die hinterlegte Punkteregel ist '+(e.rule.confirmed?'bestätigt.':'noch nicht unabhängig bestätigt.')+' Lokale Eingaben sind keine offiziellen Ergebnisse.':d.has?'Wertung aus hinterlegten Messwerten.':'Noch keine Messwerte für diesen Tag. Die Punkte der bisherigen Spieltage bleiben sichtbar.';
+ if(e.rule.bonus_pair&&!d.checkpoint){
+  const values=observations(e,overrides);
+  const own=Object.keys(overrides[e.id]||{}).length>0;
+  const n=d.rows.filter(r=>!r.comparison&&r.tips[0]!=null).length;
+  const b=d.rows.filter(r=>!r.comparison&&r.tips[2]!=null).length;
+  $('count').textContent=rows.length+' von '+d.rows.length+' Einträgen · '+n+' Tagestipps · '+b+' Bonustipps · '+(own?'Lokale Simulation':'Vorläufige Wertung');
+  const done=values.every(Number.isFinite);
+  $('notice').textContent=(own?'Lokale Simulation. ':'Zwischenstand. ')+(done?'Nur der Gewinn gegenüber dem schwächsten Spieltag zählt zusätzlich.':'Bis alle vier Messwerte vorliegen, zählen nur die verfügbaren Tageswerte. Der Bonus bleibt offen.')+' Pmin ist das schwächste Tagesergebnis einschließlich des vollständigen Tagestipps vom 24.12.';
+ }
  const missing=data.events.filter(p=>p.date<e.date&&!(Array.isArray(p.published)&&p.published.length)&&observations(p,overrides).some(v=>!Number.isFinite(v)));
  if(missing.length){const warning='ACHTUNG: Unvollständige Gesamtwertung – fehlende Ergebnisse für '+missing.map(p=>p.date).join(', ')+'. Punkte dieser Spieltage fehlen ganz oder teilweise.';$('notice').textContent=warning+' '+$('notice').textContent;$('count').textContent+=' · Gesamtwertung unvollständig';}
  renderHistory();
@@ -394,12 +462,26 @@ function renderDay(){
  const e=current();if(!e)return;
  $('task').textContent=e.date+' · '+e.title;$('source').textContent=e.source||'';
  const checkpoint=!!e.published?.length;
+ const finale=!!e.rule.bonus_pair;
+ $('detail').hidden=!finale;
+ $('final-info').hidden=!finale;
+ $('observations').classList.toggle('finale',finale);
+ for(const opt of $('sort').options)if(opt.value==='bonus'||opt.value==='gain'){
+  opt.hidden=!finale;
+  if(!finale&&opt.selected)$('sort').value='overall';
+ }
  $('input-actions').hidden=false;
  const vals=observations(e,overrides);
  $('observations').replaceChildren(...e.columns.map((c,i)=>{
-  const div=el('div');div.className='obs';div.append(el('strong',c.label),el('p',c.window||''));
+  const div=el('div');div.className='obs';
+  if(finale){
+   if(i>=2)div.classList.add('obs-bonus');
+   const group=el('small',(i>=2?'Bonustipp ':'Tagestipp ')+(i%2+1));
+   group.className='obs-pair';div.append(group);
+  }
+  div.append(el('strong',c.label),el('p',c.window||''));
   const label=el('label',c.unit?'Messwert ('+c.unit+')':'Messwert');
-  const input=el('input');input.inputMode='decimal';input.value=vals[i]==null?'':String(vals[i]).replace('.',',');input.placeholder='Noch kein Wert';
+  const input=el('input');input.inputMode=c.rule?.precision===0?'numeric':'decimal';input.value=vals[i]==null?'':String(vals[i]).replace('.',',');input.placeholder='Noch kein Wert';
   input.disabled=c.status==='offiziell';input.setAttribute('aria-label',c.label+' Messwert');
   const applyInput=()=>{if(incompleteNumber(input.value)){input.setCustomValidity('');return}const v=num(input.value);if(Number.isNaN(v)){input.setCustomValidity('Ungültiger Messwert');return}input.setCustomValidity('');(overrides[e.id]??={})[i]=v;persist();renderTable()};
   input.addEventListener('input',applyInput);
@@ -409,7 +491,12 @@ function renderDay(){
    const sign=el('button','±');sign.type='button';sign.className='sign-toggle';sign.title='Vorzeichen wechseln (Minus oder Plus)';sign.setAttribute('aria-label',c.label+' – Vorzeichen wechseln');
    sign.addEventListener('click',()=>{input.value=toggleSign(input.value);applyInput();input.focus();const end=input.value.length;input.setSelectionRange(end,end)});
    field.append(input,sign);label.append(field);
-  }else label.append(input);div.append(label,el('small',c.status==='offiziell'?(e.source?.startsWith('Korrigierte Dashboard-Wertung')&&c.label.includes('Elzach')?'Korrigiert nach Nutzerangabe':'Offiziell'):checkpoint?'Lokale Eingabe für fehlende Einzelwerte':'Vorläufig / lokale Eingabe'));return div;
+  }else label.append(input);
+  if(finale&&!checkpoint){
+   div.append(label,el('small',c.status==='offiziell'?'Gemessen':c.status==='offen'?'Noch offen · lokal eintragbar':'Vorläufig · lokal änderbar'));
+   return div;
+  }
+  div.append(label,el('small',c.status==='offiziell'?(e.source?.startsWith('Korrigierte Dashboard-Wertung')&&c.label.includes('Elzach')?'Korrigiert nach Nutzerangabe':'Offiziell'):checkpoint?'Lokale Eingabe für fehlende Einzelwerte':'Vorläufig / lokale Eingabe'));return div;
  }));renderTable();
 }
 async function load(initial=false){
@@ -482,9 +569,15 @@ async function downloadHistory(prefix,format){
 }
 for(const prefix of ['rank','points'])for(const format of ['png','svg'])$(prefix+'-'+format).onclick=()=>downloadHistory(prefix,format);
 function fullModel(){const e=current();return e&&lastResult?tableModel(e,[...lastResult.rows].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity)||a.name.localeCompare(b.name,'de'))):null}
+$('detail').onclick=()=>{
+ const show=$('detail').getAttribute('aria-pressed')!=='true';
+ $('detail').setAttribute('aria-pressed',String(show));
+ $('detail').textContent=show?'Einzelpunkte ausblenden':'Einzelpunkte anzeigen';
+ renderTable();
+};
 $('csv').onclick=()=>{const m=fullModel();if(!m)return;const q=v=>'"'+String(v??'').replaceAll('"','""')+'"';download(new Blob(['\ufeff'+[m.headers,...m.rows.map(r=>r.cells)].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'WZ-Tipps-'+selected+'.csv')};
 $('png').onclick=()=>{
- const m=fullModel();if(!m)return;const c=document.createElement('canvas'),ctx=c.getContext('2d');ctx.font='bold 14px Arial';const widths=m.headers.map((h,i)=>Math.max(i===0?260:90,Math.ceil(ctx.measureText(h).width)+24));ctx.font='14px Arial';for(const r of m.rows)r.cells.forEach((v,i)=>widths[i]=Math.max(widths[i],Math.ceil(ctx.measureText(String(v)).width)+24));const w=widths.reduce((a,b)=>a+b,0)+32,h=104+32*m.rows.length,mobile=matchMedia('(max-width:600px)').matches,scale=Math.min(2,16380/w,16380/h,Math.sqrt((mobile?12000000:30000000)/(w*h)));if(scale<(mobile?.5:1)){$('notice').textContent='PNG zu groß; bitte CSV nutzen.';return}c.width=Math.ceil(w*scale);c.height=Math.ceil(h*scale);ctx.scale(scale,scale);ctx.fillStyle='#142333';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e9f1fb';ctx.font='bold 20px Arial';ctx.fillText('WZ-Adventstippspiel · '+selected,16,30);ctx.font='13px Arial';ctx.fillText($('count').textContent+(lastResult.provisional?' · lokale Eingaben':''),16,50);let y=65;[m.headers,...m.rows.map(r=>r.cells)].forEach((row,i)=>{ctx.fillStyle=i===0?'#294156':key(String(row[0]))==='marcel herber'?'#225047':i>0&&comparison(m.rows[i-1].name)?'#392951':i%2?'#172536':'#1e3042';ctx.fillRect(16,y,w-32,32);ctx.font=(i===0?'bold ':'')+'14px Arial';ctx.fillStyle='#e9f1fb';let x=16;row.forEach((v,j)=>{const meta=i>0?m.rows[i-1]:null;ctx.fillStyle='#e9f1fb';ctx.font=(i===0?'bold ':'')+'14px Arial';if(meta?.hits.includes(j)){ctx.fillStyle='#24543b';ctx.fillRect(x,y,widths[j],32);ctx.fillStyle='#c2fbd2';ctx.font='bold 14px Arial'}else if(meta&&j===2){ctx.fillStyle=meta.rankChange==null||meta.rankChange===0?'#b3c5d6':meta.rankChange>0?'#85e6a8':'#ff9da5';ctx.font='bold 14px Arial'}ctx.textAlign=j===0?'left':j===2?'center':'right';ctx.fillText(String(v),j===0?x+12:j===2?x+widths[j]/2:x+widths[j]-12,y+21);x+=widths[j]});y+=32});c.toBlob(b=>{if(b)download(b,'WZ-Tipps-'+selected+'.png');else $('notice').textContent='PNG konnte nicht erstellt werden; bitte CSV nutzen.'},'image/png');
+ const m=fullModel();if(!m)return;const c=document.createElement('canvas'),ctx=c.getContext('2d');ctx.font='bold 14px Arial';const widths=m.headers.map((h,i)=>Math.max(i===0?260:90,Math.ceil(ctx.measureText(h).width)+24));ctx.font='14px Arial';for(const r of m.rows)r.cells.forEach((v,i)=>widths[i]=Math.max(widths[i],Math.ceil(ctx.measureText(String(v)).width)+24));const w=widths.reduce((a,b)=>a+b,0)+32,h=104+32*m.rows.length,mobile=matchMedia('(max-width:600px)').matches,scale=Math.min(2,16380/w,16380/h,Math.sqrt((mobile?12000000:30000000)/(w*h)));if(scale<(mobile?.5:1)){$('notice').textContent='PNG zu groß; bitte CSV nutzen.';return}c.width=Math.ceil(w*scale);c.height=Math.ceil(h*scale);ctx.scale(scale,scale);ctx.fillStyle='#142333';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e9f1fb';ctx.font='bold 20px Arial';ctx.fillText('WZ-Adventstippspiel · '+selected,16,30);ctx.font='13px Arial';ctx.fillText($('count').textContent+(!current().rule.bonus_pair&&lastResult.provisional?' · lokale Eingaben':''),16,50);let y=65;[m.headers,...m.rows.map(r=>r.cells)].forEach((row,i)=>{ctx.fillStyle=i===0?'#294156':key(String(row[0]))==='marcel herber'?'#225047':i>0&&comparison(m.rows[i-1].name)?'#392951':i%2?'#172536':'#1e3042';ctx.fillRect(16,y,w-32,32);ctx.font=(i===0?'bold ':'')+'14px Arial';ctx.fillStyle='#e9f1fb';let x=16;row.forEach((v,j)=>{const meta=i>0?m.rows[i-1]:null;ctx.fillStyle='#e9f1fb';ctx.font=(i===0?'bold ':'')+'14px Arial';if(meta?.hits.includes(j)){ctx.fillStyle='#24543b';ctx.fillRect(x,y,widths[j],32);ctx.fillStyle='#c2fbd2';ctx.font='bold 14px Arial'}else if(meta&&j===2){ctx.fillStyle=meta.rankChange==null||meta.rankChange===0?'#b3c5d6':meta.rankChange>0?'#85e6a8':'#ff9da5';ctx.font='bold 14px Arial'}ctx.textAlign=j===0?'left':j===2?'center':'right';ctx.fillText(String(v),j===0?x+12:j===2?x+widths[j]/2:x+widths[j]-12,y+21);x+=widths[j]});y+=32});c.toBlob(b=>{if(b)download(b,'WZ-Tipps-'+selected+'.png');else $('notice').textContent='PNG konnte nicht erstellt werden; bitte CSV nutzen.'},'image/png');
 };
 $('mobile-png').onclick=$('png').onclick;$('mobile-csv').onclick=$('csv').onclick;
 $('day').onchange=()=>{selected=$('day').value;renderDay()};$('search').oninput=renderTable;$('sort').onchange=renderTable;$('refresh').onclick=()=>load();$('reset').onclick=()=>{delete overrides[selected];persist();renderDay()};$('print').onclick=()=>window.print();$('history-search').oninput=renderHistory;for(const [id,mode] of [['history-top','top'],['history-all','all'],['history-none','none']])$(id).onclick=()=>{historySelection=mode;renderHistory()};initStats();overrides=saved();load(true);
