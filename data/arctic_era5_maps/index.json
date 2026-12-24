@@ -32,12 +32,50 @@
   "area_mean": "cos(latitude) weights per selected polar cap",
   "forecast": false,
   "target_days": 30,
-  "initial_backfill_days": 29,
+  "initial_backfill_days": 30,
   "archive_policy": "append_only",
-  "archive_days": 74,
-  "fully_mapped_days": 74,
-  "latest_date": "2026-12-17",
+  "archive_days": 75,
+  "fully_mapped_days": 75,
+  "latest_date": "2026-12-18",
   "days": [
+    {
+      "date": "2026-12-18",
+      "regions": {
+        "80": {
+          "boundary_version": 3,
+          "temperature_png": "maps/t2m_80n_20261218.png",
+          "anomaly_png": "maps/anomaly_80n_20261218.png",
+          "mean_c": -19.48,
+          "mean_anomaly_k": 3.66,
+          "min_c": -39.46,
+          "max_c": 2.84,
+          "min_anomaly_k": -8.13,
+          "max_anomaly_k": 16.44
+        },
+        "70": {
+          "boundary_version": 3,
+          "temperature_png": "maps/t2m_70n_20261218.png",
+          "anomaly_png": "maps/anomaly_70n_20261218.png",
+          "mean_c": -20.42,
+          "mean_anomaly_k": 0.77,
+          "min_c": -50.19,
+          "max_c": 7.28,
+          "min_anomaly_k": -19.96,
+          "max_anomaly_k": 16.44
+        },
+        "60": {
+          "boundary_version": 3,
+          "temperature_png": "maps/t2m_60n_20261218.png",
+          "anomaly_png": "maps/anomaly_60n_20261218.png",
+          "mean_c": -18.89,
+          "mean_anomaly_k": 0.04,
+          "min_c": -56.15,
+          "max_c": 9.55,
+          "min_anomaly_k": -20.31,
+          "max_anomaly_k": 17.48
+        }
+      }
+    },
     {
       "date": "2026-12-17",
       "regions": {
@@ -2851,5 +2889,5 @@
       }
     }
   ],
-  "generated_utc": "2026-12-23T17:31:18+00:00"
+  "generated_utc": "2026-12-24T01:55:33+00:00"
 }
