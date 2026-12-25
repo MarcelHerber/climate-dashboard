@@ -1,6 +1,6 @@
 {
   "ready": true,
-  "data_through": "2026-12-18",
+  "data_through": "2026-12-19",
   "current_year": 2026,
   "history_start": 1950,
   "history_end": 2025,
@@ -11,17 +11,17 @@
   "products": {
     "day": {
       "file": "era5_land_europe/running/temperature_ranks/temperature_day_rank.png",
-      "label": "18.12.2026",
+      "label": "19.12.2026",
       "unit": "Rang",
       "history_start": 1950,
       "history_end": 2025,
       "comparison_years": 76,
       "total_rank_positions": 77,
       "rank_direction": "1 = wärmster",
-      "note": "Vergleich des 18.12. mit demselben Kalendertag 1950–2025.",
+      "note": "Vergleich des 19.12. mit demselben Kalendertag 1950–2025.",
       "stats": {
-        "rank1_area_percent": 0.0013975255957449342,
-        "top3_area_percent": 1.8018537830649148,
+        "rank1_area_percent": 1.0758303925143824,
+        "top3_area_percent": 6.805631963329705,
         "valid_gridpoints": 125942,
         "min_rank": 1,
         "max_rank": 77
@@ -29,17 +29,17 @@
     },
     "month_to_date": {
       "file": "era5_land_europe/running/temperature_ranks/temperature_month_to_date_rank.png",
-      "label": "01.–18.12.2026",
+      "label": "01.–19.12.2026",
       "unit": "Rang",
       "history_start": 1950,
       "history_end": 2025,
       "comparison_years": 76,
       "total_rank_positions": 77,
       "rank_direction": "1 = wärmster",
-      "note": "Vergleich 01.–18.12. mit demselben Monatsabschnitt 1950–2025.",
+      "note": "Vergleich 01.–19.12. mit demselben Monatsabschnitt 1950–2025.",
       "stats": {
-        "rank1_area_percent": 0.03879961927822327,
-        "top3_area_percent": 2.142009615916705,
+        "rank1_area_percent": 0.03400172793719878,
+        "top3_area_percent": 2.040113025867566,
         "valid_gridpoints": 125942,
         "min_rank": 1,
         "max_rank": 76
@@ -47,7 +47,7 @@
     },
     "season_to_date": {
       "file": "era5_land_europe/running/temperature_ranks/temperature_season_to_date_rank.png",
-      "label": "Winter · 01.12.2026–18.12.2026",
+      "label": "Winter · 01.12.2026–19.12.2026",
       "unit": "Rang",
       "season_key": "winter",
       "season_name": "Winter",
@@ -56,10 +56,10 @@
       "comparison_years": 76,
       "total_rank_positions": 77,
       "rank_direction": "1 = wärmster",
-      "note": "Vergleich Winter ab 01.12. bis 18.12. mit demselben Jahreszeitenabschnitt 1950–2025.",
+      "note": "Vergleich Winter ab 01.12. bis 19.12. mit demselben Jahreszeitenabschnitt 1950–2025.",
       "stats": {
-        "rank1_area_percent": 0.03879961927822327,
-        "top3_area_percent": 2.142009615916705,
+        "rank1_area_percent": 0.03400172793719878,
+        "top3_area_percent": 2.040113025867566,
         "valid_gridpoints": 125942,
         "min_rank": 1,
         "max_rank": 76
@@ -67,17 +67,17 @@
     },
     "year_to_date": {
       "file": "era5_land_europe/running/temperature_ranks/temperature_year_to_date_rank.png",
-      "label": "01.01.–18.12.2026",
+      "label": "01.01.–19.12.2026",
       "unit": "Rang",
       "history_start": 1950,
       "history_end": 2025,
       "comparison_years": 76,
       "total_rank_positions": 77,
       "rank_direction": "1 = wärmster",
-      "note": "Vergleich 01.01.–18.12. mit demselben Jahresabschnitt 1950–2025.",
+      "note": "Vergleich 01.01.–19.12. mit demselben Jahresabschnitt 1950–2025.",
       "stats": {
-        "rank1_area_percent": 18.140640438731545,
-        "top3_area_percent": 29.394556823573264,
+        "rank1_area_percent": 18.193147604801343,
+        "top3_area_percent": 29.670180898380522,
         "valid_gridpoints": 125942,
         "min_rank": 1,
         "max_rank": 69
@@ -436,7 +436,8 @@
     "2026-12-15",
     "2026-12-16",
     "2026-12-17",
-    "2026-12-18"
+    "2026-12-18",
+    "2026-12-19"
   ],
   "archive_index_pattern": "era5_land_europe/running/temperature_ranks/archive/{date}/index.json",
   "archive_image_format": "lossless-webp"
