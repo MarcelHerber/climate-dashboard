@@ -2,7 +2,7 @@
  "version": 1,
  "ready": true,
  "year": 2026,
- "generated_at": "2026-12-26T13:45:49+00:00",
+ "generated_at": "2026-12-26T21:22:48+00:00",
  "stations_id": "1298911b49c7",
  "station_count": 6075,
  "default_date": "2026-12-24",
@@ -366,12 +366,12 @@
   "12-20": 5451,
   "12-21": 5447,
   "12-22": 5441,
-  "12-23": 4611,
+  "12-23": 5412,
   "12-24": 4615,
-  "12-25": 2364,
-  "12-26": 311
+  "12-25": 2523,
+  "12-26": 1149
  },
- "complete": false,
+ "complete": true,
  "units": "Temperaturen in Zehntelgrad Celsius (ganzzahlig); Tmean-Mittel gerundet auf Zehntelgrad",
  "references": [
   {
@@ -583,7 +583,7 @@
    "stations": 469,
    "stations_with_engine": 469,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-25",
+   "latest_date": "2026-12-26",
    "on_default_date": {
     "stations": 452,
     "with_anomaly": 283,
@@ -717,7 +717,7 @@
    "stations": 864,
    "stations_with_engine": 857,
    "stations_without_meta": 1,
-   "latest_date": "2026-12-22",
+   "latest_date": "2026-12-23",
    "on_default_date": {
     "stations": 0,
     "with_anomaly": 0,
@@ -773,7 +773,7 @@
    "stations": 222,
    "stations_with_engine": 220,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-25",
+   "latest_date": "2026-12-26",
    "on_default_date": {
     "stations": 210,
     "with_anomaly": 51,
@@ -829,7 +829,7 @@
    "stations": 195,
    "stations_with_engine": 193,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-25",
+   "latest_date": "2026-12-26",
    "on_default_date": {
     "stations": 187,
     "with_anomaly": 129,
@@ -934,9 +934,8 @@
     "SI"
    ],
    "status": "ok",
-   "message": "Aktueller Abruf fehlgeschlagen (RuntimeError: ARSO-Abruf fehlgeschlagen: https://meteo.arso.gov.si/met/sl/agromet/data/month/: The read operation timed out). Gezeigt wird der letzte gültige Stand dieser Quelle bis 2026-11-30 (erfolgreicher Abruf 2026-12-26 06:21 UTC); 46 Stationen.",
+   "message": "73 Stationen, 73 mit Tageswertreihe, 46 mit Daten für 2026",
    "notes": [
-    "Letzter gültiger Stand: Abruf fehlgeschlagen, Werte bis 2026-11-30 aus früheren Abrufen derselben Quelle; keine andere Quelle eingesetzt.",
     "73 von 74 ARSO-Stationen: ID 346 (Turški Vrh) ist wegen fehlender verifizierter Koordinate ausgeschlossen."
    ],
    "stations": 46,
@@ -953,10 +952,6 @@
      "1981_2010": 0,
      "1991_2020": 0
     }
-   },
-   "stale": {
-    "reason": "RuntimeError: ARSO-Abruf fehlgeschlagen: https://meteo.arso.gov.si/met/sl/agromet/data/month/: The read operation timed out",
-    "last_success_at": "2026-12-26T06:21:43+00:00"
    }
   },
   {
@@ -970,14 +965,14 @@
    "message": "160 Stationen, 160 mit Tageswertreihe, 160 mit Daten für 2026",
    "notes": [
     "Historie: ANM-Portal-Jahresdateien 1878–2025 (nur qc=0), 160 Stationen.",
-    "Laufendes Jahr: 137 Stationen aus der ANM-EDR-API (Datenstand 2026-12-24, Anschlusstest gegen das Portal bestanden), 23 aus der Portal-Jahresdatei (Datenstand 2026-12-24).",
+    "Laufendes Jahr: 137 Stationen aus der ANM-EDR-API (Datenstand 2026-12-25, Anschlusstest gegen das Portal bestanden), 23 aus der Portal-Jahresdatei (Datenstand 2026-12-25).",
     "EDR-Zeitstempel bezeichnen das Tagesende (00 UTC des Folgetags); der Anschlusstest prüft das je Station.",
     "3 EDR-Stationen ohne bestandenen Anschlusstest nutzen das Portal (Details: anm_ro_anschlusstest_2026.json)."
    ],
    "stations": 160,
    "stations_with_engine": 160,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-24",
+   "latest_date": "2026-12-25",
    "on_default_date": {
     "stations": 159,
     "with_anomaly": 156,
@@ -1025,19 +1020,7 @@
   }
  ],
  "missing": [],
- "stale": [
-  {
-   "source": "arso_si",
-   "label": "ARSO Slowenien",
-   "countries": [
-    "SI"
-   ],
-   "stage": "B2.3",
-   "latest_date": "2026-11-30",
-   "last_success_at": "2026-12-26T06:21:43+00:00",
-   "reason": "RuntimeError: ARSO-Abruf fehlgeschlagen: https://meteo.arso.gov.si/met/sl/agromet/data/month/: The read operation timed out"
-  }
- ],
+ "stale": [],
  "by_country_default_date": {
   "AU": {
    "stations": 452,
@@ -1111,9 +1094,9 @@
   }
  },
  "sizes_bytes": {
-  "stations": 129380,
-  "calendar": 39032993,
-  "calendar_ref": 14548399
+  "stations": 129375,
+  "calendar": 39065817,
+  "calendar_ref": 14560318
  },
  "kenntage": {
   "history": "kenntage/history.json.gz",
