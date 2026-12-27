@@ -2,11 +2,11 @@
  "version": 1,
  "ready": true,
  "year": 2026,
- "generated_at": "2026-12-27T06:37:36+00:00",
+ "generated_at": "2026-12-27T14:13:56+00:00",
  "stations_id": "1298911b49c7",
  "station_count": 6075,
- "default_date": "2026-12-24",
- "data_through": "2026-12-24",
+ "default_date": "2026-12-25",
+ "data_through": "2026-12-25",
  "latest_date_any": "2026-12-27",
  "day_count": 361,
  "day_station_counts": {
@@ -367,12 +367,12 @@
   "12-21": 5448,
   "12-22": 5442,
   "12-23": 5413,
-  "12-24": 4616,
-  "12-25": 2788,
-  "12-26": 1572,
-  "12-27": 308
+  "12-24": 4613,
+  "12-25": 4600,
+  "12-26": 2372,
+  "12-27": 309
  },
- "complete": true,
+ "complete": false,
  "units": "Temperaturen in Zehntelgrad Celsius (ganzzahlig); Tmean-Mittel gerundet auf Zehntelgrad",
  "references": [
   {
@@ -478,7 +478,7 @@
    "stations": 469,
    "stations_with_engine": 468,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-25",
+   "latest_date": "2026-12-26",
    "on_default_date": {
     "stations": 461,
     "with_anomaly": 337,
@@ -504,16 +504,16 @@
    "stations": 1978,
    "stations_with_engine": 1972,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-25",
+   "latest_date": "2026-12-26",
    "on_default_date": {
-    "stations": 1862,
-    "with_anomaly": 973,
+    "stations": 1860,
+    "with_anomaly": 972,
     "by_ref": {
-     "1951_1980": 279,
-     "1961_1990": 391,
+     "1951_1980": 278,
+     "1961_1990": 390,
      "1971_2000": 478,
      "1981_2010": 731,
-     "1991_2020": 973
+     "1991_2020": 972
     }
    }
   },
@@ -532,14 +532,14 @@
    "stations_without_meta": 0,
    "latest_date": "2026-12-25",
    "on_default_date": {
-    "stations": 263,
-    "with_anomaly": 167,
+    "stations": 265,
+    "with_anomaly": 169,
     "by_ref": {
      "1951_1980": 100,
      "1961_1990": 113,
-     "1971_2000": 131,
-     "1981_2010": 149,
-     "1991_2020": 167
+     "1971_2000": 132,
+     "1981_2010": 150,
+     "1991_2020": 169
     }
    }
   },
@@ -586,14 +586,14 @@
    "stations_without_meta": 0,
    "latest_date": "2026-12-26",
    "on_default_date": {
-    "stations": 452,
-    "with_anomaly": 283,
+    "stations": 440,
+    "with_anomaly": 277,
     "by_ref": {
-     "1951_1980": 111,
-     "1961_1990": 132,
-     "1971_2000": 151,
-     "1981_2010": 202,
-     "1991_2020": 283
+     "1951_1980": 110,
+     "1961_1990": 129,
+     "1971_2000": 148,
+     "1981_2010": 198,
+     "1991_2020": 277
     }
    }
   },
@@ -664,7 +664,7 @@
    "stations": 19,
    "stations_with_engine": 19,
    "stations_without_meta": 15,
-   "latest_date": "2026-12-24",
+   "latest_date": "2026-12-25",
    "on_default_date": {
     "stations": 18,
     "with_anomaly": 18,
@@ -776,14 +776,14 @@
    "stations_without_meta": 0,
    "latest_date": "2026-12-26",
    "on_default_date": {
-    "stations": 210,
-    "with_anomaly": 51,
+    "stations": 211,
+    "with_anomaly": 54,
     "by_ref": {
-     "1951_1980": 41,
-     "1961_1990": 54,
-     "1971_2000": 59,
-     "1981_2010": 64,
-     "1991_2020": 51
+     "1951_1980": 44,
+     "1961_1990": 55,
+     "1971_2000": 61,
+     "1981_2010": 66,
+     "1991_2020": 54
     }
    }
   },
@@ -804,10 +804,10 @@
    "stations_without_meta": 0,
    "latest_date": "2026-12-27",
    "on_default_date": {
-    "stations": 259,
+    "stations": 254,
     "with_anomaly": 72,
     "by_ref": {
-     "1951_1980": 39,
+     "1951_1980": 38,
      "1961_1990": 46,
      "1971_2000": 52,
      "1981_2010": 60,
@@ -858,7 +858,7 @@
    "stations": 256,
    "stations_with_engine": 256,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-25",
+   "latest_date": "2026-12-26",
    "on_default_date": {
     "stations": 249,
     "with_anomaly": 0,
@@ -935,8 +935,9 @@
     "SI"
    ],
    "status": "ok",
-   "message": "73 Stationen, 73 mit Tageswertreihe, 46 mit Daten für 2026",
+   "message": "Aktueller Abruf fehlgeschlagen (RuntimeError: ARSO-Abruf fehlgeschlagen: https://meteo.arso.gov.si/met/sl/agromet/data/month/: The read operation timed out). Gezeigt wird der letzte gültige Stand dieser Quelle bis 2026-11-30 (erfolgreicher Abruf 2026-12-27 06:22 UTC); 46 Stationen.",
    "notes": [
+    "Letzter gültiger Stand: Abruf fehlgeschlagen, Werte bis 2026-11-30 aus früheren Abrufen derselben Quelle; keine andere Quelle eingesetzt.",
     "73 von 74 ARSO-Stationen: ID 346 (Turški Vrh) ist wegen fehlender verifizierter Koordinate ausgeschlossen."
    ],
    "stations": 46,
@@ -953,6 +954,10 @@
      "1981_2010": 0,
      "1991_2020": 0
     }
+   },
+   "stale": {
+    "reason": "RuntimeError: ARSO-Abruf fehlgeschlagen: https://meteo.arso.gov.si/met/sl/agromet/data/month/: The read operation timed out",
+    "last_success_at": "2026-12-27T06:22:18+00:00"
    }
   },
   {
@@ -1021,11 +1026,23 @@
   }
  ],
  "missing": [],
- "stale": [],
+ "stale": [
+  {
+   "source": "arso_si",
+   "label": "ARSO Slowenien",
+   "countries": [
+    "SI"
+   ],
+   "stage": "B2.3",
+   "latest_date": "2026-11-30",
+   "last_success_at": "2026-12-27T06:22:18+00:00",
+   "reason": "RuntimeError: ARSO-Abruf fehlgeschlagen: https://meteo.arso.gov.si/met/sl/agromet/data/month/: The read operation timed out"
+  }
+ ],
  "by_country_default_date": {
   "AU": {
-   "stations": 452,
-   "with_anomaly": 283,
+   "stations": 440,
+   "with_anomaly": 277,
    "source": "geosphere_at"
   },
   "BE": {
@@ -1039,8 +1056,8 @@
    "source": "meteoswiss_ch"
   },
   "CZ": {
-   "stations": 263,
-   "with_anomaly": 167,
+   "stations": 265,
+   "with_anomaly": 169,
    "source": "chmi_cz"
   },
   "DE": {
@@ -1059,8 +1076,8 @@
    "source": "fmi_fi"
   },
   "FR": {
-   "stations": 1862,
-   "with_anomaly": 973,
+   "stations": 1860,
+   "with_anomaly": 972,
    "source": "meteofrance_fr"
   },
   "HU": {
@@ -1079,7 +1096,7 @@
    "source": "knmi_nl"
   },
   "NO": {
-   "stations": 259,
+   "stations": 254,
    "with_anomaly": 72,
    "source": "frost_no"
   },
@@ -1089,15 +1106,15 @@
    "source": "anm_ro"
   },
   "SE": {
-   "stations": 210,
-   "with_anomaly": 51,
+   "stations": 211,
+   "with_anomaly": 54,
    "source": "smhi_se"
   }
  },
  "sizes_bytes": {
-  "stations": 129386,
-  "calendar": 39084663,
-  "calendar_ref": 14566773
+  "stations": 129389,
+  "calendar": 39132583,
+  "calendar_ref": 14584757
  },
  "kenntage": {
   "history": "kenntage/history.json.gz",
