@@ -25,7 +25,6 @@ class StageTests(unittest.TestCase):
             repo = Path(__file__).resolve().parents[1]
             for name in ('wz_tipps_2026.json', 'wz_tippspiel.html'):
                 (root / name).write_bytes((repo / name).read_bytes())
-            (root / 'index.html').write_text('<a href="wz_tippspiel.html">WZ</a>')
             (root / 'weisse_weihnachten.json').write_text('{"stations":[]}')
             run = subprocess.run(['bash', '-c', block], cwd=root, capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
