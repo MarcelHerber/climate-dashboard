@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "checked_utc": "2026-12-27T07:29:08+00:00",
+  "checked_utc": "2026-12-27T18:31:40+00:00",
   "publisher": "Icelandic Meteorological Office (IMO)",
   "provider_terms": "https://en.vedur.is/about-imo/the-web/conditions/",
   "product": "ECMWF-based North Atlantic pressure/isobar forecast, no analysed fronts",
@@ -376,13 +376,21 @@
       "forecast_hours": 126,
       "calculated_valid_utc": "2027-01-01T06:00+00:00",
       "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
+    },
+    {
+      "url": "https://en.vedur.is/photos/sjo_atlant_spa/261227_0000_132.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "run_utc": "2026-12-27T00:00+00:00",
+      "forecast_hours": 132,
+      "calculated_valid_utc": "2027-01-01T12:00+00:00",
+      "validity_method": "Provider filename: YYMMDD_HHMM + forecast lead; printed map validation still required"
     }
   ],
   "sample_forecast_image": {
-    "url": "https://en.vedur.is/photos/sjo_atlant_spa/261227_0000_6.png",
-    "expected_valid_utc": "2026-12-27T06:00+00:00",
-    "forecast_hours": 6,
-    "printed_caption_ocr": "BOWS ‘Ee oe GB dBA .\n2 4 ye Lag i” SM Sun. 27. des. kl. 06:00 %v Vedurstofa istands\n\na. Sia — ae A SD\na Ve 0: : Ls =\n"
+    "url": "https://en.vedur.is/photos/sjo_atlant_spa/261227_0000_18.png",
+    "expected_valid_utc": "2026-12-27T18:00+00:00",
+    "forecast_hours": 18,
+    "printed_caption_ocr": "coh ee r ee, OF SOW) Fi > .\nhe SY 408 Mi Sun. 27. des. kl. 18:00 «( Vedurstofa istands\n\\e fie MG: PRG /7) 10\n\n0 ae ——— eS one —\n3 5 co = ao “oat S =\nre w ?; ~ 5 2 OS\n; — a en Ae\na _ al Call\nVindur (i's) | LOD m heed og lotiprystingur (hPa) ECMWEFIECM 0.125: 27.12.2026 00.00 UTC (+14)\n"
   },
   "sample_error": null,
   "matching_metadata_candidates": 0,
