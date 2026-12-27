@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-27T07:39:53Z",
+  "generated_at": "2026-12-27T07:49:54Z",
   "provider": "EUMETSAT",
   "service": "https://view.eumetsat.int/geoserver/wms",
   "capabilities_ok": true,
@@ -9,7 +9,6 @@
     "geocolour": {
       "layer": "mtg_fd:rgb_geocolour",
       "available_times": [
-        "2026-12-26T23:20:00Z",
         "2026-12-26T23:30:00Z",
         "2026-12-26T23:40:00Z",
         "2026-12-26T23:50:00Z",
@@ -56,14 +55,15 @@
         "2026-12-27T06:40:00Z",
         "2026-12-27T06:50:00Z",
         "2026-12-27T07:00:00Z",
-        "2026-12-27T07:10:00Z"
+        "2026-12-27T07:10:00Z",
+        "2026-12-27T07:20:00Z"
       ],
-      "latest_advertised_time": "2026-12-27T07:10:00Z",
-      "latest_verified_time": "2026-12-27T07:10:00Z",
+      "latest_advertised_time": "2026-12-27T07:20:00Z",
+      "latest_verified_time": "2026-12-27T07:20:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 399635,
+      "bytes": 393046,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
@@ -92,7 +92,6 @@
     "dust": {
       "layer": "mtg_fd:rgb_dust",
       "available_times": [
-        "2026-12-26T23:20:00Z",
         "2026-12-26T23:30:00Z",
         "2026-12-26T23:40:00Z",
         "2026-12-26T23:50:00Z",
@@ -139,14 +138,15 @@
         "2026-12-27T06:40:00Z",
         "2026-12-27T06:50:00Z",
         "2026-12-27T07:00:00Z",
-        "2026-12-27T07:10:00Z"
+        "2026-12-27T07:10:00Z",
+        "2026-12-27T07:20:00Z"
       ],
-      "latest_advertised_time": "2026-12-27T07:10:00Z",
-      "latest_verified_time": "2026-12-27T07:10:00Z",
+      "latest_advertised_time": "2026-12-27T07:20:00Z",
+      "latest_verified_time": "2026-12-27T07:20:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 522308,
+      "bytes": 521433,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
@@ -233,7 +233,7 @@
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
-      "age_minutes": 19.9,
+      "age_minutes": 29.9,
       "fresh": true,
       "verified_attempts": 1,
       "diagnostics_checked_at": "2026-12-26T10:24:38Z",
@@ -258,7 +258,6 @@
     "ir105": {
       "layer": "mtg_fd:ir105_hrfi",
       "available_times": [
-        "2026-12-26T23:20:00Z",
         "2026-12-26T23:30:00Z",
         "2026-12-26T23:40:00Z",
         "2026-12-26T23:50:00Z",
@@ -305,14 +304,15 @@
         "2026-12-27T06:40:00Z",
         "2026-12-27T06:50:00Z",
         "2026-12-27T07:00:00Z",
-        "2026-12-27T07:10:00Z"
+        "2026-12-27T07:10:00Z",
+        "2026-12-27T07:20:00Z"
       ],
-      "latest_advertised_time": "2026-12-27T07:10:00Z",
-      "latest_verified_time": "2026-12-27T07:10:00Z",
+      "latest_advertised_time": "2026-12-27T07:20:00Z",
+      "latest_verified_time": "2026-12-27T07:20:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 72759,
+      "bytes": 72951,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
@@ -341,7 +341,6 @@
     "firetemperature": {
       "layer": "mtg_fd:rgb_firetemperature",
       "available_times": [
-        "2026-12-26T23:20:00Z",
         "2026-12-26T23:30:00Z",
         "2026-12-26T23:40:00Z",
         "2026-12-26T23:50:00Z",
@@ -388,14 +387,15 @@
         "2026-12-27T06:40:00Z",
         "2026-12-27T06:50:00Z",
         "2026-12-27T07:00:00Z",
-        "2026-12-27T07:10:00Z"
+        "2026-12-27T07:10:00Z",
+        "2026-12-27T07:20:00Z"
       ],
-      "latest_advertised_time": "2026-12-27T07:10:00Z",
-      "latest_verified_time": "2026-12-27T07:10:00Z",
+      "latest_advertised_time": "2026-12-27T07:20:00Z",
+      "latest_verified_time": "2026-12-27T07:20:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
-      "bytes": 54748,
+      "bytes": 75326,
       "http_status": 200,
       "content_type": "image/png",
       "cors_allow_origin": "*",
@@ -424,8 +424,6 @@
     "lightning": {
       "layer": "mtg_fd:li_afa",
       "available_times": [
-        "2026-12-27T03:30:00Z",
-        "2026-12-27T03:35:00Z",
         "2026-12-27T03:40:00Z",
         "2026-12-27T03:45:00Z",
         "2026-12-27T03:50:00Z",
@@ -471,10 +469,12 @@
         "2026-12-27T07:10:00Z",
         "2026-12-27T07:15:00Z",
         "2026-12-27T07:20:00Z",
-        "2026-12-27T07:25:00Z"
+        "2026-12-27T07:25:00Z",
+        "2026-12-27T07:30:00Z",
+        "2026-12-27T07:35:00Z"
       ],
-      "latest_advertised_time": "2026-12-27T07:25:00Z",
-      "latest_verified_time": "2026-12-27T07:25:00Z",
+      "latest_advertised_time": "2026-12-27T07:35:00Z",
+      "latest_verified_time": "2026-12-27T07:35:00Z",
       "map_ok": true,
       "error": null,
       "ok": true,
