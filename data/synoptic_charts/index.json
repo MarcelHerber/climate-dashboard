@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-12-27T18:31:52+00:00",
+  "generated_utc": "2026-12-27T23:03:36+00:00",
   "ready": true,
   "method": "original_weather_service_surface_maps",
   "same_validity_rule": "Exact matching valid_utc; no rounding, no time-shift or fallback",
@@ -713,7 +713,7 @@
     },
     "knmi": {
       "state": "available",
-      "charts": 3
+      "charts": 4
     },
     "noaa_opc": {
       "state": "available",
@@ -757,7 +757,7 @@
     },
     "noaa_pac48": {
       "state": "available",
-      "charts": 6
+      "charts": 5
     },
     "noaa_pac96": {
       "state": "available",
@@ -765,7 +765,7 @@
     },
     "chmi": {
       "state": "available",
-      "charts": 4
+      "charts": 3
     },
     "dhmz": {
       "state": "available",
@@ -779,89 +779,6 @@
     }
   },
   "charts": [
-    {
-      "source_id": "dwd",
-      "kind": "Analyse",
-      "valid_utc": "2026-12-25T18:00+00:00",
-      "issued_utc": null,
-      "source_url": "https://opendata.dwd.de/weather/charts/analysis/Z__C_EDZW_20261225194547_tka01%2Cana_bwkman_dwdna_O_000000_000000_202612251800_WV12.png",
-      "source_page": "https://opendata.dwd.de/weather/charts/analysis/",
-      "credit": "© Deutscher Wetterdienst (DWD)",
-      "image": "images/dwd_20261225_1800.webp",
-      "size_bytes": 1450700
-    },
-    {
-      "source_id": "noaa_full",
-      "kind": "0-h-Bodenkarte",
-      "valid_utc": "2026-12-25T18:00+00:00",
-      "issued_utc": "2026-12-25T20:00+00:00",
-      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/atl00_sfcfcst_18.2026122520.gif",
-      "source_page": "https://ocean.weather.gov/Atl_tab.php",
-      "credit": "NOAA/NWS · Ocean Prediction Center (Gesamtatlantik)",
-      "publisher_id": "noaa",
-      "image": "images/noaa_full_20261225_1800.webp",
-      "size_bytes": 276676
-    },
-    {
-      "source_id": "noaa_opc",
-      "kind": "Analyse",
-      "valid_utc": "2026-12-25T18:00+00:00",
-      "issued_utc": "2026-12-25T20:00+00:00",
-      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/atle_sfcanal_18.2026122520.gif",
-      "source_page": "https://ocean.weather.gov/Atl_tab.php",
-      "credit": "NOAA/NWS · Ocean Prediction Center (Ostatlantik)",
-      "publisher_id": "noaa",
-      "image": "images/noaa_opc_20261225_1800.webp",
-      "size_bytes": 161440
-    },
-    {
-      "source_id": "noaa_pace",
-      "kind": "Analyse",
-      "valid_utc": "2026-12-25T18:00+00:00",
-      "issued_utc": "2026-12-25T20:00+00:00",
-      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/pace_sfcanal_18.2026122520.gif",
-      "source_page": "https://ocean.weather.gov/Pac_tab.php",
-      "credit": "NOAA/NWS · Ocean Prediction Center (Nordostpazifik)",
-      "publisher_id": "noaa",
-      "image": "images/noaa_pace_20261225_1800.webp",
-      "size_bytes": 159546
-    },
-    {
-      "source_id": "noaa_pacfull",
-      "kind": "0-h-Bodenkarte",
-      "valid_utc": "2026-12-25T18:00+00:00",
-      "issued_utc": "2026-12-25T20:00+00:00",
-      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/pac00_sfcfcst_18.2026122520.gif",
-      "source_page": "https://ocean.weather.gov/Pac_tab.php",
-      "credit": "NOAA/NWS · Ocean Prediction Center (Nordpazifik 0 h)",
-      "publisher_id": "noaa",
-      "image": "images/noaa_pacfull_20261225_1800.webp",
-      "size_bytes": 265612
-    },
-    {
-      "source_id": "noaa_pacw",
-      "kind": "Analyse",
-      "valid_utc": "2026-12-25T18:00+00:00",
-      "issued_utc": "2026-12-25T20:00+00:00",
-      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/pacw_sfcanal_18.2026122520.gif",
-      "source_page": "https://ocean.weather.gov/Pac_tab.php",
-      "credit": "NOAA/NWS · Ocean Prediction Center (Nordwestpazifik)",
-      "publisher_id": "noaa",
-      "image": "images/noaa_pacw_20261225_1800.webp",
-      "size_bytes": 163246
-    },
-    {
-      "source_id": "noaa_west",
-      "kind": "Analyse",
-      "valid_utc": "2026-12-25T18:00+00:00",
-      "issued_utc": "2026-12-25T20:00+00:00",
-      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/atlw_sfcanal_18.2026122520.gif",
-      "source_page": "https://ocean.weather.gov/Atl_tab.php",
-      "credit": "NOAA/NWS · Ocean Prediction Center (Westatlantik)",
-      "publisher_id": "noaa",
-      "image": "images/noaa_west_20261225_1800.webp",
-      "size_bytes": 178778
-    },
     {
       "source_id": "dwd",
       "kind": "Analyse",
@@ -1195,18 +1112,6 @@
       "size_bytes": 178326
     },
     {
-      "source_id": "aemet",
-      "kind": "Analyse",
-      "valid_utc": "2026-12-27T00:00+00:00",
-      "issued_utc": "2026-12-27T00:00+00:00",
-      "forecast_hours": 0,
-      "source_url": "https://www.aemet.es/imagenes_d/eltiempo/prediccion/mapa_frentes/2026122700+000_ww_gpx0a000.gif",
-      "source_page": "https://www.aemet.es/es/eltiempo/prediccion/mapa_frentes",
-      "credit": "© AEMET · Agencia Estatal de Meteorología",
-      "image": "images/aemet_20261227_0000.webp",
-      "size_bytes": 323846
-    },
-    {
       "source_id": "dwd",
       "kind": "Analyse",
       "valid_utc": "2026-12-27T00:00+00:00",
@@ -1427,21 +1332,6 @@
       "size_bytes": 320870
     },
     {
-      "source_id": "chmi",
-      "publisher_id": "chmi",
-      "kind": "Analyse",
-      "valid_utc": "2026-12-27T12:00+00:00",
-      "issued_utc": null,
-      "source_url": "https://data-provider.chmi.cz/api/playableImages/init/synopticka-mapa",
-      "source_page": "https://www.chmi.cz/predpoved-pocasi/synopticka-situace",
-      "credit": "© Český hydrometeorologický ústav (ČHMÚ) · CC BY 4.0 · in WebP konvertiert",
-      "license_url": "https://creativecommons.org/licenses/by/4.0/",
-      "provider_timeline_utc": "2026-12-27T11:00+00:00",
-      "validity_method": "Printed DD.MM.YYYY HH UTC map heading, OCR verified; API dateTime is NOT used as valid time",
-      "image": "images/chmi_20261227_1200.webp",
-      "size_bytes": 300504
-    },
-    {
       "source_id": "dwd",
       "kind": "Analyse",
       "valid_utc": "2026-12-27T12:00+00:00",
@@ -1451,18 +1341,6 @@
       "credit": "© Deutscher Wetterdienst (DWD)",
       "image": "images/dwd_20261227_1200.webp",
       "size_bytes": 1452400
-    },
-    {
-      "source_id": "knmi",
-      "publisher_id": "knmi",
-      "kind": "Analyse",
-      "valid_utc": "2026-12-27T12:00+00:00",
-      "issued_utc": null,
-      "source_url": "https://cdn.knmi.nl/knmi/map/page/weer/waarschuwingen_verwachtingen/weerkaarten/AL2712_large.gif",
-      "source_page": "https://www.knmi.nl/nederland-nu/weer/waarschuwingen-en-verwachtingen/weerkaarten/",
-      "credit": "Quelle: KNMI · CC0, soweit keine Ausnahme",
-      "image": "images/knmi_20261227_1200.webp",
-      "size_bytes": 175872
     },
     {
       "source_id": "noaa_48",
@@ -1531,20 +1409,6 @@
       "size_bytes": 252930
     },
     {
-      "source_id": "noaa_pac48",
-      "publisher_id": "noaa",
-      "kind": "Prognose",
-      "forecast_hours": 48,
-      "valid_utc": "2026-12-27T12:00+00:00",
-      "issued_utc": "2026-12-25T18:00+00:00",
-      "run_utc": "2026-12-25T12:00+00:00",
-      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/pac48_sfcfcst_12.2026122518.gif",
-      "source_page": "https://ocean.weather.gov/Loops/NCDC_names.php",
-      "credit": "NOAA/NWS · Ocean Prediction Center (Nordpazifik +48 h)",
-      "image": "images/noaa_pac48_20261227_1200.webp",
-      "size_bytes": 250604
-    },
-    {
       "source_id": "noaa_pac96",
       "publisher_id": "noaa",
       "kind": "Prognose",
@@ -1607,50 +1471,128 @@
       "size_bytes": 169440
     },
     {
-      "source_id": "imo",
-      "publisher_id": "imo",
-      "kind": "Prognose",
-      "forecast_hours": 21,
-      "run_utc": "2026-12-27T00:00+00:00",
+      "source_id": "dwd",
+      "kind": "Analyse",
+      "valid_utc": "2026-12-27T18:00+00:00",
       "issued_utc": null,
-      "valid_utc": "2026-12-27T21:00+00:00",
-      "source_url": "https://en.vedur.is/photos/sjo_atlant_spa/261227_0000_21.png",
-      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
-      "credit": "Quelle: Veðurstofa Íslands / Icelandic Meteorological Office · ECMWF-basierte Atlantik-Isobarenprognose ohne Fronten · Abruf 2026-12-27 UTC",
-      "terms_url": "https://en.vedur.is/about-imo/the-web/conditions/",
-      "validity_method": "Printed IMO valid-day caption AND printed UTC model initialization + lead matched image filename; OCR verified",
-      "map_type": "isobars_model_forecast_no_fronts",
-      "image": "images/imo_20261227_2100.webp",
-      "size_bytes": 155324
+      "source_url": "https://opendata.dwd.de/weather/charts/analysis/Z__C_EDZW_20261227183654_tka01%2Cana_bwkman_dwdna_O_000000_000000_202612271800_WV12.png",
+      "source_page": "https://opendata.dwd.de/weather/charts/analysis/",
+      "credit": "© Deutscher Wetterdienst (DWD)",
+      "image": "images/dwd_20261227_1800.webp",
+      "size_bytes": 1433198
+    },
+    {
+      "source_id": "knmi",
+      "publisher_id": "knmi",
+      "kind": "Analyse",
+      "valid_utc": "2026-12-27T18:00+00:00",
+      "issued_utc": null,
+      "source_url": "https://cdn.knmi.nl/knmi/map/page/weer/waarschuwingen_verwachtingen/weerkaarten/AL2718_large.gif",
+      "source_page": "https://www.knmi.nl/nederland-nu/weer/waarschuwingen-en-verwachtingen/weerkaarten/",
+      "credit": "Quelle: KNMI · CC0, soweit keine Ausnahme",
+      "image": "images/knmi_20261227_1800.webp",
+      "size_bytes": 170396
+    },
+    {
+      "source_id": "noaa_full",
+      "kind": "0-h-Bodenkarte",
+      "valid_utc": "2026-12-27T18:00+00:00",
+      "issued_utc": "2026-12-27T20:00+00:00",
+      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/atl00_sfcfcst_18.2026122720.gif",
+      "source_page": "https://ocean.weather.gov/Atl_tab.php",
+      "credit": "NOAA/NWS · Ocean Prediction Center (Gesamtatlantik)",
+      "publisher_id": "noaa",
+      "image": "images/noaa_full_20261227_1800.webp",
+      "size_bytes": 264132
+    },
+    {
+      "source_id": "noaa_opc",
+      "kind": "Analyse",
+      "valid_utc": "2026-12-27T18:00+00:00",
+      "issued_utc": "2026-12-27T20:00+00:00",
+      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/atle_sfcanal_18.2026122720.gif",
+      "source_page": "https://ocean.weather.gov/Atl_tab.php",
+      "credit": "NOAA/NWS · Ocean Prediction Center (Ostatlantik)",
+      "publisher_id": "noaa",
+      "image": "images/noaa_opc_20261227_1800.webp",
+      "size_bytes": 157206
+    },
+    {
+      "source_id": "noaa_pace",
+      "kind": "Analyse",
+      "valid_utc": "2026-12-27T18:00+00:00",
+      "issued_utc": "2026-12-27T20:00+00:00",
+      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/pace_sfcanal_18.2026122720.gif",
+      "source_page": "https://ocean.weather.gov/Pac_tab.php",
+      "credit": "NOAA/NWS · Ocean Prediction Center (Nordostpazifik)",
+      "publisher_id": "noaa",
+      "image": "images/noaa_pace_20261227_1800.webp",
+      "size_bytes": 162096
+    },
+    {
+      "source_id": "noaa_pacfull",
+      "kind": "0-h-Bodenkarte",
+      "valid_utc": "2026-12-27T18:00+00:00",
+      "issued_utc": "2026-12-27T20:00+00:00",
+      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/pac00_sfcfcst_18.2026122720.gif",
+      "source_page": "https://ocean.weather.gov/Pac_tab.php",
+      "credit": "NOAA/NWS · Ocean Prediction Center (Nordpazifik 0 h)",
+      "publisher_id": "noaa",
+      "image": "images/noaa_pacfull_20261227_1800.webp",
+      "size_bytes": 268578
+    },
+    {
+      "source_id": "noaa_pacw",
+      "kind": "Analyse",
+      "valid_utc": "2026-12-27T18:00+00:00",
+      "issued_utc": "2026-12-27T20:00+00:00",
+      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/pacw_sfcanal_18.2026122720.gif",
+      "source_page": "https://ocean.weather.gov/Pac_tab.php",
+      "credit": "NOAA/NWS · Ocean Prediction Center (Nordwestpazifik)",
+      "publisher_id": "noaa",
+      "image": "images/noaa_pacw_20261227_1800.webp",
+      "size_bytes": 161908
+    },
+    {
+      "source_id": "noaa_west",
+      "kind": "Analyse",
+      "valid_utc": "2026-12-27T18:00+00:00",
+      "issued_utc": "2026-12-27T20:00+00:00",
+      "source_url": "https://ftp.opc.ncep.noaa.gov/ncdc/atlw_sfcanal_18.2026122720.gif",
+      "source_page": "https://ocean.weather.gov/Atl_tab.php",
+      "credit": "NOAA/NWS · Ocean Prediction Center (Westatlantik)",
+      "publisher_id": "noaa",
+      "image": "images/noaa_west_20261227_1800.webp",
+      "size_bytes": 168474
     },
     {
       "source_id": "aemet",
       "kind": "Prognose",
       "valid_utc": "2026-12-28T00:00+00:00",
-      "issued_utc": "2026-12-26T12:00+00:00",
-      "forecast_hours": 36,
-      "source_url": "https://www.aemet.es/imagenes_d/eltiempo/prediccion/mapa_frentes/2026122612+036_ww_g1x0a2c1.gif",
+      "issued_utc": "2026-12-27T12:00+00:00",
+      "forecast_hours": 12,
+      "source_url": "https://www.aemet.es/imagenes_d/eltiempo/prediccion/mapa_frentes/2026122712+012_ww_g1x0a212.gif",
       "source_page": "https://www.aemet.es/es/eltiempo/prediccion/mapa_frentes",
       "credit": "© AEMET · Agencia Estatal de Meteorología",
       "image": "images/aemet_20261228_0000.webp",
-      "size_bytes": 331992
+      "size_bytes": 335994
     },
     {
       "source_id": "imo",
       "publisher_id": "imo",
       "kind": "Prognose",
-      "forecast_hours": 24,
-      "run_utc": "2026-12-27T00:00+00:00",
+      "forecast_hours": 12,
+      "run_utc": "2026-12-27T12:00+00:00",
       "issued_utc": null,
       "valid_utc": "2026-12-28T00:00+00:00",
-      "source_url": "https://en.vedur.is/photos/sjo_atlant_spa/261227_0000_24.png",
+      "source_url": "https://en.vedur.is/photos/sjo_atlant_spa/261227_1200_12.png",
       "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
       "credit": "Quelle: Veðurstofa Íslands / Icelandic Meteorological Office · ECMWF-basierte Atlantik-Isobarenprognose ohne Fronten · Abruf 2026-12-27 UTC",
       "terms_url": "https://en.vedur.is/about-imo/the-web/conditions/",
       "validity_method": "Printed IMO valid-day caption AND printed UTC model initialization + lead matched image filename; OCR verified",
       "map_type": "isobars_model_forecast_no_fronts",
       "image": "images/imo_20261228_0000.webp",
-      "size_bytes": 156114
+      "size_bytes": 155944
     },
     {
       "source_id": "knmi",
@@ -1662,7 +1604,7 @@
       "source_page": "https://www.knmi.nl/nederland-nu/weer/waarschuwingen-en-verwachtingen/weerkaarten/",
       "credit": "Quelle: KNMI · CC0, soweit keine Ausnahme",
       "image": "images/knmi_20261228_0000.webp",
-      "size_bytes": 169260
+      "size_bytes": 169982
     },
     {
       "source_id": "noaa_48",
@@ -1710,52 +1652,35 @@
       "source_id": "imo",
       "publisher_id": "imo",
       "kind": "Prognose",
-      "forecast_hours": 30,
-      "run_utc": "2026-12-27T00:00+00:00",
+      "forecast_hours": 15,
+      "run_utc": "2026-12-27T12:00+00:00",
       "issued_utc": null,
-      "valid_utc": "2026-12-28T06:00+00:00",
-      "source_url": "https://en.vedur.is/photos/sjo_atlant_spa/261227_0000_30.png",
+      "valid_utc": "2026-12-28T03:00+00:00",
+      "source_url": "https://en.vedur.is/photos/sjo_atlant_spa/261227_1200_15.png",
       "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
       "credit": "Quelle: Veðurstofa Íslands / Icelandic Meteorological Office · ECMWF-basierte Atlantik-Isobarenprognose ohne Fronten · Abruf 2026-12-27 UTC",
       "terms_url": "https://en.vedur.is/about-imo/the-web/conditions/",
       "validity_method": "Printed IMO valid-day caption AND printed UTC model initialization + lead matched image filename; OCR verified",
       "map_type": "isobars_model_forecast_no_fronts",
-      "image": "images/imo_20261228_0600.webp",
-      "size_bytes": 155698
-    },
-    {
-      "source_id": "imo",
-      "publisher_id": "imo",
-      "kind": "Prognose",
-      "forecast_hours": 33,
-      "run_utc": "2026-12-27T00:00+00:00",
-      "issued_utc": null,
-      "valid_utc": "2026-12-28T09:00+00:00",
-      "source_url": "https://en.vedur.is/photos/sjo_atlant_spa/261227_0000_33.png",
-      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
-      "credit": "Quelle: Veðurstofa Íslands / Icelandic Meteorological Office · ECMWF-basierte Atlantik-Isobarenprognose ohne Fronten · Abruf 2026-12-27 UTC",
-      "terms_url": "https://en.vedur.is/about-imo/the-web/conditions/",
-      "validity_method": "Printed IMO valid-day caption AND printed UTC model initialization + lead matched image filename; OCR verified",
-      "map_type": "isobars_model_forecast_no_fronts",
-      "image": "images/imo_20261228_0900.webp",
-      "size_bytes": 155566
+      "image": "images/imo_20261228_0300.webp",
+      "size_bytes": 156266
     },
     {
       "source_id": "aemet",
       "kind": "Prognose",
       "valid_utc": "2026-12-28T12:00+00:00",
-      "issued_utc": "2026-12-26T12:00+00:00",
-      "forecast_hours": 48,
-      "source_url": "https://www.aemet.es/imagenes_d/eltiempo/prediccion/mapa_frentes/2026122612+048_ww_g1x0a2d2.gif",
+      "issued_utc": "2026-12-27T12:00+00:00",
+      "forecast_hours": 24,
+      "source_url": "https://www.aemet.es/imagenes_d/eltiempo/prediccion/mapa_frentes/2026122712+024_ww_g1x0a2d1.gif",
       "source_page": "https://www.aemet.es/es/eltiempo/prediccion/mapa_frentes",
       "credit": "© AEMET · Agencia Estatal de Meteorología",
       "image": "images/aemet_20261228_1200.webp",
-      "size_bytes": 313014
+      "size_bytes": 314932
     },
     {
       "source_id": "chmi",
       "publisher_id": "chmi",
-      "kind": "Prognose",
+      "kind": "Analyse",
       "valid_utc": "2026-12-28T12:00+00:00",
       "issued_utc": null,
       "source_url": "https://data-provider.chmi.cz/api/playableImages/init/synopticka-mapa",
@@ -1782,6 +1707,23 @@
       "size_bytes": 144092
     },
     {
+      "source_id": "imo",
+      "publisher_id": "imo",
+      "kind": "Prognose",
+      "forecast_hours": 24,
+      "run_utc": "2026-12-27T12:00+00:00",
+      "issued_utc": null,
+      "valid_utc": "2026-12-28T12:00+00:00",
+      "source_url": "https://en.vedur.is/photos/sjo_atlant_spa/261227_1200_24.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "credit": "Quelle: Veðurstofa Íslands / Icelandic Meteorological Office · ECMWF-basierte Atlantik-Isobarenprognose ohne Fronten · Abruf 2026-12-27 UTC",
+      "terms_url": "https://en.vedur.is/about-imo/the-web/conditions/",
+      "validity_method": "Printed IMO valid-day caption AND printed UTC model initialization + lead matched image filename; OCR verified",
+      "map_type": "isobars_model_forecast_no_fronts",
+      "image": "images/imo_20261228_1200.webp",
+      "size_bytes": 156848
+    },
+    {
       "source_id": "knmi",
       "publisher_id": "knmi",
       "kind": "Prognose",
@@ -1791,7 +1733,7 @@
       "source_page": "https://www.knmi.nl/nederland-nu/weer/waarschuwingen-en-verwachtingen/weerkaarten/",
       "credit": "Quelle: KNMI · CC0, soweit keine Ausnahme",
       "image": "images/knmi_20261228_1200.webp",
-      "size_bytes": 163386
+      "size_bytes": 166054
     },
     {
       "source_id": "noaa_48",
@@ -1864,16 +1806,45 @@
       "size_bytes": 252148
     },
     {
+      "source_id": "imo",
+      "publisher_id": "imo",
+      "kind": "Prognose",
+      "forecast_hours": 27,
+      "run_utc": "2026-12-27T12:00+00:00",
+      "issued_utc": null,
+      "valid_utc": "2026-12-28T15:00+00:00",
+      "source_url": "https://en.vedur.is/photos/sjo_atlant_spa/261227_1200_27.png",
+      "source_page": "https://en.vedur.is/weather/shipping/atlantic/",
+      "credit": "Quelle: Veðurstofa Íslands / Icelandic Meteorological Office · ECMWF-basierte Atlantik-Isobarenprognose ohne Fronten · Abruf 2026-12-27 UTC",
+      "terms_url": "https://en.vedur.is/about-imo/the-web/conditions/",
+      "validity_method": "Printed IMO valid-day caption AND printed UTC model initialization + lead matched image filename; OCR verified",
+      "map_type": "isobars_model_forecast_no_fronts",
+      "image": "images/imo_20261228_1500.webp",
+      "size_bytes": 155886
+    },
+    {
       "source_id": "aemet",
       "kind": "Prognose",
       "valid_utc": "2026-12-29T00:00+00:00",
-      "issued_utc": "2026-12-26T12:00+00:00",
-      "forecast_hours": 60,
-      "source_url": "https://www.aemet.es/imagenes_d/eltiempo/prediccion/mapa_frentes/2026122612+060_ww_g1x0a2c2.gif",
+      "issued_utc": "2026-12-27T12:00+00:00",
+      "forecast_hours": 36,
+      "source_url": "https://www.aemet.es/imagenes_d/eltiempo/prediccion/mapa_frentes/2026122712+036_ww_g1x0a2c1.gif",
       "source_page": "https://www.aemet.es/es/eltiempo/prediccion/mapa_frentes",
       "credit": "© AEMET · Agencia Estatal de Meteorología",
       "image": "images/aemet_20261229_0000.webp",
-      "size_bytes": 317472
+      "size_bytes": 317980
+    },
+    {
+      "source_id": "knmi",
+      "publisher_id": "knmi",
+      "kind": "Prognose",
+      "valid_utc": "2026-12-29T00:00+00:00",
+      "issued_utc": null,
+      "source_url": "https://cdn.knmi.nl/knmi/map/page/weer/waarschuwingen_verwachtingen/weerkaarten/PL2900_large.gif",
+      "source_page": "https://www.knmi.nl/nederland-nu/weer/waarschuwingen-en-verwachtingen/weerkaarten/",
+      "credit": "Quelle: KNMI · CC0, soweit keine Ausnahme",
+      "image": "images/knmi_20261229_0000.webp",
+      "size_bytes": 155584
     },
     {
       "source_id": "noaa_48",
@@ -1907,13 +1878,13 @@
       "source_id": "aemet",
       "kind": "Prognose",
       "valid_utc": "2026-12-29T12:00+00:00",
-      "issued_utc": "2026-12-26T12:00+00:00",
-      "forecast_hours": 72,
-      "source_url": "https://www.aemet.es/imagenes_d/eltiempo/prediccion/mapa_frentes/2026122612+072_ww_g1x0a2d3.gif",
+      "issued_utc": "2026-12-27T12:00+00:00",
+      "forecast_hours": 48,
+      "source_url": "https://www.aemet.es/imagenes_d/eltiempo/prediccion/mapa_frentes/2026122712+048_ww_g1x0a2d2.gif",
       "source_page": "https://www.aemet.es/es/eltiempo/prediccion/mapa_frentes",
       "credit": "© AEMET · Agencia Estatal de Meteorología",
       "image": "images/aemet_20261229_1200.webp",
-      "size_bytes": 322824
+      "size_bytes": 327848
     },
     {
       "source_id": "chmi",
@@ -1985,6 +1956,18 @@
       "credit": "NOAA/NWS · Ocean Prediction Center (Nordpazifik +96 h)",
       "image": "images/noaa_pac96_20261229_1200.webp",
       "size_bytes": 242358
+    },
+    {
+      "source_id": "aemet",
+      "kind": "Prognose",
+      "valid_utc": "2026-12-30T00:00+00:00",
+      "issued_utc": "2026-12-27T12:00+00:00",
+      "forecast_hours": 60,
+      "source_url": "https://www.aemet.es/imagenes_d/eltiempo/prediccion/mapa_frentes/2026122712+060_ww_g1x0a2c2.gif",
+      "source_page": "https://www.aemet.es/es/eltiempo/prediccion/mapa_frentes",
+      "credit": "© AEMET · Agencia Estatal de Meteorología",
+      "image": "images/aemet_20261230_0000.webp",
+      "size_bytes": 331564
     },
     {
       "source_id": "chmi",
@@ -2059,7 +2042,6 @@
     }
   ],
   "time_slots": [
-    "2026-12-25T18:00+00:00",
     "2026-12-26T00:00+00:00",
     "2026-12-26T06:00+00:00",
     "2026-12-26T12:00+00:00",
@@ -2067,16 +2049,17 @@
     "2026-12-27T00:00+00:00",
     "2026-12-27T06:00+00:00",
     "2026-12-27T12:00+00:00",
-    "2026-12-27T21:00+00:00",
+    "2026-12-27T18:00+00:00",
     "2026-12-28T00:00+00:00",
-    "2026-12-28T06:00+00:00",
-    "2026-12-28T09:00+00:00",
+    "2026-12-28T03:00+00:00",
     "2026-12-28T12:00+00:00",
+    "2026-12-28T15:00+00:00",
     "2026-12-29T00:00+00:00",
     "2026-12-29T12:00+00:00",
+    "2026-12-30T00:00+00:00",
     "2026-12-30T12:00+00:00",
     "2026-12-31T12:00+00:00"
   ],
-  "chart_count": 100,
+  "chart_count": 99,
   "note": "Original maps with isobars and fronts, not a common model or cartographic projection."
 }
