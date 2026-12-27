@@ -101,7 +101,7 @@ function install(){
  '<div class="hyras-map-actions" style="margin:10px 0;display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="action" id="hyrasRegPdfTop" disabled>Diese regionale Karte als PDF (Vektor) herunterladen</button><span id="hyrasRegPdfRegion" class="note"></span></div><div id="hyrasRegPreview" class="hyras-reg-preview"></div>'+
  '<p id="hyrasRegInspection" class="note" aria-live="polite"></p>'+
  '<div class="hyras-map-actions"><button type="button" class="action" id="hyrasRegPng" disabled>PNG herunterladen</button><button type="button" class="action" id="hyrasRegPdf" disabled>PDF (Vektor) herunterladen</button></div>'+
- '<p class="note">Quellen: DWD HYRAS-DE / DWD CDC Tageswerte KL; Grenzen: deutschlandGeoJSON (GIS-DATA, Archivstand 2022 oder älter). Stationswerte nur bei vollständigen Tagesdaten im gewählten Zeitraum und passender Referenz.</p>';
+ '<p class="note">Quellen: DWD HYRAS-DE / DWD CDC Tageswerte KL / RR; Grenzen: deutschlandGeoJSON (GIS-DATA, Archivstand 2022 oder älter). Stationswerte nur bei vollständigen Tagesdaten im gewählten Zeitraum und passender Referenz.</p>';
  const style=document.createElement("style");
  style.textContent=".hyras-reg-controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:12px 0}.hyras-reg-controls label{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px}.hyras-reg-controls select{max-width:100%;padding:6px}.hyras-reg-preview{background:#fff;overflow:hidden;border-radius:7px}.hyras-reg-preview canvas{display:block;width:100%;height:auto;touch-action:pan-y}.hyras-reg-controls input{width:auto}@media(max-width:650px){.hyras-reg-controls label{max-width:100%}}";
  document.head.append(style);card.before(el);
@@ -134,7 +134,83 @@ async function stationIndex(){
  if(!stationRequest)stationRequest=get(stationBase+"index.json","json").catch(e=>{stationRequest=null;throw e});
  return stationRequest;
 }
+let precipIndexRequest=null;
+function precipitationIndex(){
+ if(!precipIndexRequest)precipIndexRequest=get("station_precip_index.json").then(idx=>{
+  if(!idx.ready||!Array.isArray(idx.stations))throw Error("DWD-RR-Stationsarchiv nicht verfügbar.");
+  return idx;
+ }).catch(e=>{precipIndexRequest=null;throw e});
+ return precipIndexRequest;
+}
+// Strict exact-period comparison: missing data are not interpreted as zero.
+function precipitationValue(row,dates,months,idx,s){
+ if(!dates.length)return undefined;
+ let sum=0;
+ for(const d of dates){
+  const payload=months.get(d.slice(0,7)),v=payload?.stations?.[row.id]?.[Number(d.slice(8))-1];
+  if(typeof v!=="number"||!Number.isFinite(v)||v<0)return undefined;
+  sum+=v;
+ }
+ if(s.metric==="sum")return sum;
+ if(!["percent","anomaly"].includes(s.metric)||s.reference!==idx.reference_period||
+    !Number.isFinite(row.reference_years)||row.reference_years<Math.max(1,Number(idx.minimum_reference_years)||5)||
+    dates.some(d=>d.slice(5)==="02-29")||!Array.isArray(idx.labels))return undefined;
+ const curve=row.map?.climate_mean_cumulative;
+ if(!Array.isArray(curve))return undefined;
+ const first=idx.labels.indexOf(dates[0].slice(5)),last=idx.labels.indexOf(dates.at(-1).slice(5));
+ if(first<0||last<first)return undefined;
+ const a=first===0?0:curve[first-1],b=curve[last];
+ if(typeof a!=="number"||typeof b!=="number"||!Number.isFinite(a)||!Number.isFinite(b)||b<a)return undefined;
+ const ref=b-a;
+ if(s.metric==="percent")return ref>0?sum/ref*100:undefined;
+ return sum-ref;
+}
+function precipitationCoverage(idx,dates,s){
+ if(!dates.length)return "Kein eindeutiger Kartenzeitraum.";
+ if(dates.some(d=>Number(d.slice(0,4))!==idx.current_year))return "RR-Tageswerte im Kartenlayer nur für das laufende Archivjahr; historische Messwerte noch nicht angebunden.";
+ if(!idx.data_through||dates.at(-1)>idx.data_through)return "RR-Stationsarchiv erst bis "+(idx.data_through||"unbekannt")+" verfügbar; keine Teilzeiträume als vollständige Messwerte.";
+ if(s.metric!=="sum"&&s.reference!==idx.reference_period)return "RR-Stationsreferenz "+s.reference+" im kompakten Archiv nicht verfügbar.";
+ if(s.metric!=="sum"&&dates.some(d=>d.slice(5)==="02-29"))return "RR-Klimakurve enthält keinen 29. Februar; für diesen Zeitraum nur absolute Stationssummen verfügbar.";
+ return "";
+}
+async function precipitationStationData(s,geo,region,wantValues){
+ const idx=await precipitationIndex(),dates=isoDates(s.start,s.end);
+ const issue=wantValues?precipitationCoverage(idx,dates,s):"";
+ const months=new Map();
+ let note="DWD-RR-Stationsstandorte (erweitertes Niederschlagsmessnetz).";
+ if(wantValues&&!issue){
+  const paths=new Map((idx.current_files||[]).map(p=>[p.match(/\/(\d{2})\.json$/)?.[1],p]));
+  const keys=[...new Set(dates.map(d=>d.slice(0,7)))];
+  // The compact month files contain all RR stations, so only 1–12 requests are needed.
+  await Promise.all(keys.map(async key=>{
+   const month=key.slice(5),path=paths.get(month);
+   if(!path)throw Error("RR-Tagesdatei "+key+" fehlt");
+   const p=await get(path+"?v="+encodeURIComponent(idx.generated_at||""));
+   if(p.year!==idx.current_year||Number(p.month)!==Number(month)||p.data_through!==idx.data_through||!p.stations)
+    throw Error("RR-Tagesdatei "+key+" stimmt nicht mit dem Stationsindex überein");
+   months.set(key,p);
+  }));
+  note="DWD RR: "+dates.length+" vollständige Tagesmessungen je Station"+(s.metric==="sum"?".":", Referenz "+idx.reference_period+" (mind. "+(idx.minimum_reference_years||5)+" vollständige Jahre).");
+ }else if(issue)note="Nur RR-Standorte: "+issue;
+ const stations=idx.stations.flatMap(row=>{
+  if(region!=="Deutschland"&&normalized(row.state)!==normalized(region)&&!$("hyrasRegNeighbors").checked)return [];
+  if(!Number.isFinite(row.longitude)||!Number.isFinite(row.latitude))return [];
+  const p=project(geo.g,row.longitude,row.latitude);
+  const value=wantValues&&!issue?precipitationValue(row,dates,months,idx,s):undefined;
+  return p?[{name:row.name,id:row.id,elev:row.height,p,value,state:row.state}]:[];
+ });
+ return {stations,note};
+}
+function formatStationValue(s,v,withUnit=false){
+ if(!Number.isFinite(v))return "Kein passender Messwert";
+ const rain=s.parameter==="precipitation",percent=rain&&s.metric==="percent";
+ const signed=!rain||s.metric==="anomaly";
+ const digits=percent?0:1;
+ return (signed&&v>0?"+":"")+v.toLocaleString("de-DE",{minimumFractionDigits:digits,maximumFractionDigits:digits})+
+  (percent?" %":withUnit?(rain?" l/m²":" K"):"");
+}
 async function stationData(s,geo,region,wantValues){
+ if(s.parameter==="precipitation")return precipitationStationData(s,geo,region,wantValues);
  const idx=await stationIndex();
  if(!idx.ready||!Array.isArray(idx.stations)||!Array.isArray(idx.dates))throw Error("DWD-Tagesstationsarchiv nicht verfügbar.");
  let values=new Map(),note="DWD-KL-Stationsstandorte (aktuelles Stationsverzeichnis).";
@@ -149,7 +225,7 @@ async function stationData(s,geo,region,wantValues){
   values=accumulate(payloads,field);
   note="DWD: Anomalie aus "+dates.length+" vollständigen Tageswerten je Station, Referenz 1991–2020.";
  }else if(wantValues){
-  note=field===undefined?"Nur KL-Stationsstandorte: Niederschlagsmesswerte sind noch nicht angebunden.":s.reference!=="1991-2020"?"Nur Standorte: Stationsreferenz 1961–1990 fehlt.":"Nur Standorte: Für diesen Zeitraum fehlen vollständige passende DWD-Tagesdateien.";
+  note=field===undefined?"Nur KL-Stationsstandorte: Parameter nicht unterstützt.":s.reference!=="1991-2020"?"Nur Standorte: Stationsreferenz 1961–1990 fehlt.":"Nur Standorte: Für diesen Zeitraum fehlen vollständige passende DWD-Tagesdateien.";
  }
  const stations=idx.stations.flatMap((row,i)=>{
   if(region!=="Deutschland"&&normalized(row[6])!==normalized(region)&&!$("hyrasRegNeighbors").checked)return [];
@@ -321,7 +397,7 @@ function renderCanvas(d,maxEdge,pdfFactory=null){
  ctx.restore();
  ctx.strokeStyle="#c9cfd4";ctx.lineWidth=u;ctx.strokeRect(pad,top,w,h);
  // Stations use a fixed graphic scale, with deterministic collision avoidance for labels.
- const hits=[],boxes=[];const fmt=v=>(v>0?"+":"")+v.toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1});
+ const hits=[],boxes=[];const fmt=v=>formatStationValue(s,v,s.parameter==="precipitation"&&s.metric!=="percent");
  ctx.font="bold "+Math.round(12*u)+"px sans-serif";
  const sorted=stations.slice().sort((a,b)=>(Number.isFinite(b.value)?1:0)-(Number.isFinite(a.value)?1:0)||String(a.id).localeCompare(String(b.id)));
  ctx.save();ctx.beginPath();ctx.rect(pad,top,w,h);ctx.clip();
@@ -342,7 +418,7 @@ function renderCanvas(d,maxEdge,pdfFactory=null){
  ctx.restore();ctx.font=font+"px sans-serif";
  legend.forEach((l,i)=>{const col=i%legendCols,row=Math.floor(i/legendCols),x=pad+col*w/legendCols,y=top+h+14*u+row*22*u;ctx.fillStyle=l.color;ctx.fillRect(x,y,15*u,12*u);ctx.strokeStyle="#aaa";ctx.lineWidth=.6*u;ctx.strokeRect(x,y,15*u,12*u);ctx.fillStyle="#26323b";ctx.fillText(l.label,x+20*u,y+11*u,Math.max(10,w/legendCols-24*u))});
  ctx.fillStyle="#45525c";ctx.font=Math.round(11*u)+"px sans-serif";
- ctx.fillText("DWD HYRAS-DE · DWD CDC KL · Grenzen: deutschlandGeoJSON/GIS-DATA",pad,cv.height-24*u,cv.width-2*pad);
+ ctx.fillText("DWD HYRAS-DE · DWD CDC "+(s.parameter==="precipitation"?"RR":"KL")+" · Grenzen: deutschlandGeoJSON/GIS-DATA",pad,cv.height-24*u,cv.width-2*pad);
  ctx.fillText("Darstellung: "+renderingLabel(rendering)+(rendering==="native"?"":" (keine höhere Datenauflösung)"),pad,top+h+Math.round((14+legendRows*22)*u),cv.width-2*pad);
  ctx.fillText(d.note||"",pad,cv.height-9*u,cv.width-2*pad);
  return {cv,hits};
@@ -368,9 +444,9 @@ async function refresh(){
   out.cv.addEventListener("pointerup",e=>{
    const r=out.cv.getBoundingClientRect(),x=(e.clientX-r.left)*out.cv.width/r.width,y=(e.clientY-r.top)*out.cv.height/r.height;
    let best=null,dist=22;for(const h of out.hits){const q=Math.hypot(x-h.x,y-h.y);if(q<dist){best=h;dist=q}}
-   $("hyrasRegInspection").textContent=best?best.name+" (DWD "+best.id+", "+best.elev+" m) · "+(Number.isFinite(best.value)?best.value.toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})+" K":"Kein passender Messwert"):"Stationspunkt antippen, um Details zu sehen.";
+   $("hyrasRegInspection").textContent=best?best.name+" (DWD "+best.id+", "+best.elev+" m) · "+formatStationValue(s,best.value,true):"Stationspunkt antippen, um Details zu sehen.";
   });
-  $("hyrasRegStatus").textContent="HYRAS-Raster: "+s.resolution+" km · "+renderingLabel(rendering)+" · "+out.hits.length+" Stationspunkte im Ausschnitt. "+st.note;
+  $("hyrasRegStatus").textContent="HYRAS-Raster: "+s.resolution+" km · "+renderingLabel(rendering)+" · "+out.hits.length+" Stationspunkte im Ausschnitt"+(values||onlyValid?" ("+out.hits.filter(h=>Number.isFinite(h.value)).length+" mit gültigem Messwert)":"")+". "+st.note;
   $("hyrasRegPng").disabled=false;$("hyrasRegPdf").disabled=false;$("hyrasRegPdfTop").disabled=false;
   $("hyrasRegPdfRegion").textContent=region+" · "+s.title+" · "+(s.start||"")+" – "+(s.end||"");
  }catch(e){if(rev===revision){clear("Regionalkarte nicht verfügbar: "+e.message);console.warn("HYRAS regional",e)}}
@@ -414,6 +490,6 @@ function setSource(s){
  source={...s,legend:legendFrom(s.legendNode)};display=null;revision++;
  if($("hyrasRegionalWorkshop")?.open)refresh();else clear("Raster verfügbar. Regionale Kartenwerkstatt öffnen.");
 }
-const api={project,coordinate,extent,isoDates,accumulate,filterStations,gaussianDisplay,interpolateDisplay,drawRaster,colorRectangles,regionalPdfContext,renderCanvas,exportNationalPdf,install,setSource};
+const api={project,coordinate,extent,isoDates,accumulate,precipitationValue,precipitationCoverage,precipitationStationData,formatStationValue,filterStations,gaussianDisplay,interpolateDisplay,drawRaster,colorRectangles,regionalPdfContext,renderCanvas,exportNationalPdf,install,setSource};
 if(typeof module==="object"&&module.exports)module.exports=api;else {root.HyrasRegional=api;install()}
 })(typeof globalThis==="object"?globalThis:this);
