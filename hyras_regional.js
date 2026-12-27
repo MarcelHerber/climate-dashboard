@@ -175,23 +175,26 @@ function precipitationCoverage(idx,dates,s){
 }
 async function precipitationStationData(s,geo,region,wantValues){
  const idx=await precipitationIndex(),dates=isoDates(s.start,s.end);
- const issue=wantValues?precipitationCoverage(idx,dates,s):"";
+ let issue=wantValues?precipitationCoverage(idx,dates,s):"";
  const months=new Map();
  let note="DWD-RR-Stationsstandorte (erweitertes Niederschlagsmessnetz).";
  if(wantValues&&!issue){
+  try{
   const paths=new Map((idx.current_files||[]).map(p=>[p.match(/\/(\d{2})\.json$/)?.[1],p]));
   const keys=[...new Set(dates.map(d=>d.slice(0,7)))];
   // The compact month files contain all RR stations, so only 1–12 requests are needed.
   await Promise.all(keys.map(async key=>{
    const month=key.slice(5),path=paths.get(month);
    if(!path)throw Error("RR-Tagesdatei "+key+" fehlt");
-   const p=await get(path+"?v="+encodeURIComponent(idx.generated_at||""));
+   const p=await get(path+"?v="+encodeURIComponent(idx.generated_at||"")+"&rr=2");
    if(p.year!==idx.current_year||Number(p.month)!==Number(month)||p.data_through!==idx.data_through||!p.stations)
     throw Error("RR-Tagesdatei "+key+" stimmt nicht mit dem Stationsindex überein");
    months.set(key,p);
   }));
   note="DWD RR: "+dates.length+" vollständige Tagesmessungen je Station"+(s.metric==="sum"?".":", Referenz "+idx.reference_period+" (mind. "+(idx.minimum_reference_years||5)+" vollständige Jahre).");
- }else if(issue)note="Nur RR-Standorte: "+issue;
+  }catch(e){issue="RR-Messdateien nicht verfügbar: "+e.message;months.clear()}
+ }
+ if(issue)note="Nur RR-Standorte: "+issue;
  const stations=idx.stations.flatMap(row=>{
   if(region!=="Deutschland"&&normalized(row.state)!==normalized(region)&&!$("hyrasRegNeighbors").checked)return [];
   if(!Number.isFinite(row.longitude)||!Number.isFinite(row.latitude))return [];

@@ -769,6 +769,10 @@ with path.open("w",encoding="utf-8") as handle:
     handle.write("\n")
 print("Stationsniederschlag-Index:",original,"->",path.stat().st_size,"Byte (verlustfrei)")
 PY
+# The public index references real RR daily measurements; stage every listed month.
+python -m unittest discover -s tests -p test_stage_station_precip.py -v
+node --test tests/test_hyras_regional_precip.cjs
+python scripts/stage_station_precip.py --source . --site _site
 node --check _site/dashboard_export_hq.js
 # Phase 2 exporters need to parse before the published site is updated.
 node --check _site/monthly_frequency.js

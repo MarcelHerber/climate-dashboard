@@ -43,12 +43,14 @@ test("percent is not a signed anomaly; temperature inspection stays in K",()=>{
 
 test("RR layer requests matching compact month files, filters regions, and projects actual stations",async()=>{
  const station={...row,name:"Teststation",state:"Niedersachsen",latitude:52,longitude:10,height:80};
- const index={...idx,ready:true,generated_at:"snapshot",current_files:["station_precip_current/01.json","station_precip_current/02.json"],stations:[station,{...station,id:"99999",state:"Hessen"}]};
+ const index={...idx,ready:true,generated_at:"snapshot",current_files:["station_precip_current/01.json","station_precip_current/02.json","station_precip_current/03.json"],stations:[station,{...station,id:"99999",state:"Hessen"}]};
  const calls=[];
+ let failFebruary=false;
  const prevFetch=global.fetch,prevDocument=global.document;
  global.document={getElementById:()=>({checked:false})};
  global.fetch=async url=>{
   calls.push(url);
+  if(failFebruary&&url.includes("/03.json"))return {ok:false,status:404};
   const p=url.includes("/01.json")?{...months.get("2026-01"),year:2026,month:1,data_through:idx.data_through}:url.includes("/02.json")?{...months.get("2026-02"),year:2026,month:2,data_through:idx.data_through}:index;
   return {ok:true,json:async()=>p};
  };
@@ -59,6 +61,11 @@ test("RR layer requests matching compact month files, filters regions, and proje
   assert.equal(result.stations[0].value,150);
   assert.equal(result.stations[0].name,"Teststation");
   assert.equal(calls.length,3);
-  assert.ok(calls.includes("station_precip_current/01.json?v=snapshot"));
+  assert.ok(calls.includes("station_precip_current/01.json?v=snapshot&rr=2"));
+  failFebruary=true;
+  const unavailable=await precipitationStationData({...config("sum"),start:"2026-03-01",end:"2026-03-02"},geo,"Niedersachsen",true);
+  assert.equal(unavailable.stations.length,1);
+  assert.equal(unavailable.stations[0].value,undefined);
+  assert.match(unavailable.note,/HTTP 404/);
  }finally{global.fetch=prevFetch;global.document=prevDocument}
 });
