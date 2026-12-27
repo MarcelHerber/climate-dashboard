@@ -57,7 +57,7 @@ function environment(pathname="/climate-dashboard/index.html"){
  vm.runInNewContext(source,sandbox,{timeout:2000});
  return {window,document,body,ready(){listeners.DOMContentLoaded()},saved};
 }
-test("all published root HTML modules are reachable through mobile categories",()=>{
+test("all active root HTML modules are reachable through mobile categories",()=>{
  const {CATEGORIES,flat}=readData();
  assert.equal(CATEGORIES.length,6);
  const values=flat.map(x=>x.id);
@@ -66,6 +66,12 @@ test("all published root HTML modules are reachable through mobile categories",(
    .split("\n").map(x=>x.trim()).filter(x=>x.endsWith(".html"));
  assert.ok(rootFiles.length>=20);
  for(const page of rootFiles){
+  // The 2026 WZ archive remains available by direct URL during the off-season.
+  if(page==="wz_tippspiel.html"){
+   assert.ok(!values.includes(page),"WZ archive in mobile navigation");
+   assert.ok(!html.includes(page),"WZ archive on home page");
+   continue;
+  }
   if(page!=="index.html")assert.ok(values.includes(page),"Unreachable: "+page);
  }
  const mainTabs=[...new Set([...html.matchAll(/<button[^>]*class="[^"]*\btab-button\b[^"]*"[^>]*onclick="switchTab\('([^']+)'\)"/g)].map(x=>x[1]))];
