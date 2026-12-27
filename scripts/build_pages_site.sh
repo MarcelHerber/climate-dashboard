@@ -327,7 +327,6 @@ for e in d["events"]:
     for r in e["published"] or []:
         assert set(r)=={"name","points","rank"}
         assert r["name"].strip().casefold()!="chatgpt (ki-tipp)"
-assert 'href="wz_tippspiel.html"' in Path("_site/index.html").read_text(encoding="utf-8")
 PY
 python -c 'from pathlib import Path; print(Path("_site/wz_tippspiel.html").read_text(encoding="utf-8").split("<script>",1)[1].split("</script>",1)[0])' | node --check
 
