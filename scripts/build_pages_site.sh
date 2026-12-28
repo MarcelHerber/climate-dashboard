@@ -263,36 +263,6 @@ for file in hyras_regional.js hyras_temperature_interactive.js js/loader.js js/c
   node --check "_site/$file"
 done
 
-# Stationsarchiv: nur die im Index ausgewiesenen Stationsdateien veröffentlichen.
-node --check _site/station_archiv.js
-python - <<'CHECK_ARCHIVE'
-import json
-import re
-from pathlib import Path
-from shutil import copyfile
-
-site = Path("_site")
-index = json.loads((site / "station_archive_index.json").read_text(encoding="utf-8"))
-recent = json.loads((site / "station_archive_recent.json").read_text(encoding="utf-8"))
-if not index["stations"] or index["archive_end"] != recent["archive_end"]:
-    raise SystemExit("Stationsarchiv: Index und aktuelle Daten passen nicht zusammen.")
-target = site / "station_archive"
-target.mkdir(exist_ok=True)
-for record in index["stations"]:
-    station = dict(zip(index["columns"], record, strict=True))
-    sid = station["id"]
-    if not re.fullmatch(r"[0-9]{5}", sid):
-        raise SystemExit(f"Ungültige Stations-ID: {sid}")
-    if station["archive"]:
-        src = Path("station_archive") / f"{sid}.json"
-        if json.loads(src.read_bytes())["id"] != sid:
-            raise SystemExit(f"Falsche Stations-ID in {src}")
-        copyfile(src, target / src.name)
-    elif sid not in recent["stations"]:
-        raise SystemExit(f"Keine Daten für Station {sid}")
-print(f"Stationsarchiv: {len(index['stations'])} Stationen geprüft und übernommen.")
-CHECK_ARCHIVE
-
 # WZ public-only table: explicitly validate the allowlisted data schema.
 python - <<'PY'
 import json
@@ -803,6 +773,36 @@ with path.open("w",encoding="utf-8") as handle:
     handle.write("\n")
 print("Stationsniederschlag-Index:",original,"->",path.stat().st_size,"Byte (verlustfrei)")
 PY
+# Stationsarchiv: nur die im Index ausgewiesenen Stationsdateien veröffentlichen.
+node --check _site/station_archiv.js
+python - <<'CHECK_ARCHIVE'
+import json
+import re
+from pathlib import Path
+from shutil import copyfile
+
+site = Path("_site")
+index = json.loads((site / "station_archive_index.json").read_text(encoding="utf-8"))
+recent = json.loads((site / "station_archive_recent.json").read_text(encoding="utf-8"))
+if not index["stations"] or index["archive_end"] != recent["archive_end"]:
+    raise SystemExit("Stationsarchiv: Index und aktuelle Daten passen nicht zusammen.")
+target = site / "station_archive"
+target.mkdir(exist_ok=True)
+for record in index["stations"]:
+    station = dict(zip(index["columns"], record, strict=True))
+    sid = station["id"]
+    if not re.fullmatch(r"[0-9]{5}", sid):
+        raise SystemExit(f"Ungültige Stations-ID: {sid}")
+    if station["archive"]:
+        src = Path("station_archive") / f"{sid}.json"
+        if json.loads(src.read_bytes())["id"] != sid:
+            raise SystemExit(f"Falsche Stations-ID in {src}")
+        copyfile(src, target / src.name)
+    elif sid not in recent["stations"]:
+        raise SystemExit(f"Keine Daten für Station {sid}")
+print(f"Stationsarchiv: {len(index['stations'])} Stationen geprüft und übernommen.")
+CHECK_ARCHIVE
+
 # The public index references real RR daily measurements; stage every listed month.
 python -m unittest discover -s tests -p test_stage_station_precip.py -v
 node --test tests/test_hyras_regional_precip.cjs
