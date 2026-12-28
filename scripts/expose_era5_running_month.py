@@ -82,6 +82,14 @@ def expose_running(main: dict, running: dict) -> dict:
     for candidate in RUNNING_SEASON_IDS:
         periods.pop(candidate, None)
     periods[season_id] = expose_period(season, running)
+    # Alte Datensätze haben noch keinen Jahresverlauf. Nie ein Vorjahr stehen lassen.
+    periods.pop("running_year", None)
+    if "running_year" in running_periods:
+        year = running_periods["running_year"]
+        end = date.fromisoformat(running["data_through"])
+        if year["date_end"] != end.isoformat() or year["date_start"] != f"{end.year}-01-01":
+            raise ValueError("Der Jahresverlauf passt nicht zum laufenden ERA5-Datenstand.")
+        periods["running_year"] = expose_period(year, running)
     main["periods"] = periods
 
     main["running"] = {
@@ -105,7 +113,9 @@ def main() -> int:
         json.loads(MAIN_INDEX.read_text(encoding="utf-8")),
         json.loads(RUNNING_INDEX.read_text(encoding="utf-8")),
     )
-    atomic_json(MAIN_INDEX, payload)
+    previous = json.loads(MAIN_INDEX.read_text(encoding="utf-8"))
+    if previous.get('periods') != payload['periods'] or previous.get('running') != payload['running']:
+        atomic_json(MAIN_INDEX, payload)
     season_id = payload.get("running", {}).get("season_id")
     print(
         "ERA5 Frontend: laufender Monat und laufende Saison bereitgestellt · "

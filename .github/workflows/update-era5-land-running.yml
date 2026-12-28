@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths:
       - "scripts/update_era5_land_europe_running.py"
+      - "scripts/era5_running_year.py"
+      - "tests/test_era5_running_year.py"
       - "scripts/era5_running_freshness_guard.py"
       - "scripts/build_era5_land_running_reference_shard.py"
       - "tests/test_era5_running_probe.py"
@@ -44,7 +46,12 @@ jobs:
         uses: actions/checkout@v6
         with:
           ref: main
-          fetch-depth: 0
+          fetch-depth: 1
+          sparse-checkout: |
+            .github/workflows
+            scripts
+            tests
+            era5_land_europe/running
 
       - name: Python einrichten
         uses: actions/setup-python@v6
@@ -73,7 +80,7 @@ jobs:
           python -m pip install "cdsapi>=0.7.7" numpy xarray netCDF4 matplotlib cartopy pytest
 
       - name: Neueste vollständige UTC-Tage ohne starre Sechs-Tage-Verzögerung testen
-        run: python -m pytest -q tests/test_era5_running_probe.py tests/test_era5_running_freshness_guard.py
+        run: python -m pytest -q tests/test_era5_running_probe.py tests/test_era5_running_freshness_guard.py tests/test_era5_running_year.py tests/test_era5_running_season_frontend.py
 
       - name: CDS API konfigurieren
         env:
@@ -181,6 +188,13 @@ jobs:
           echo "::error::Referenzcache ${MONTH_KEY} fehlt. Neuaufbau angefordert; bestehende Karten bleiben unverändert."
           exit 1
 
+      - name: Summen der abgeschlossenen Monate wiederverwenden
+        if: steps.probe.outputs.month != '01' && !inputs.force
+        uses: actions/cache@v4
+        with:
+          path: .era5_running_cache_0p1/year_to_date
+          key: era5-land-year-0p1-v1-${{ steps.probe.outputs.month_key }}
+
       - name: Laufende ERA5-Land-Zeiträume in 0,1 Grad berechnen
         shell: bash
         run: |
@@ -208,6 +222,13 @@ jobs:
           data = json.loads(p.read_text(encoding='utf-8'))
           assert data.get('ready') is True
           assert data.get('periods', {}).get('running_month')
+          year = data['periods']['running_year']
+          assert year['date_end'] == data['data_through']
+          assert year['date_start'] == data['data_through'][:4] + '-01-01'
+          for parameter, view in [('temperature', 'anomaly'), ('precipitation', 'percent')]:
+              for kind in ['absolute', view]:
+                  assert Path(year[parameter][kind]['file']).stat().st_size > 10000
+              assert all(x is not None for x in year[parameter]['stats'].values())
           assert data.get('grid', '').startswith('0,1°'), data.get('grid')
           assert 'diskrete -8 bis +8 K Skala' in data.get('rendering_note', '')
           print('Datenstand:', data.get('data_through'))
@@ -215,13 +236,16 @@ jobs:
           print('Perioden:', ', '.join(data.get('periods', {})))
           PY
 
+      - name: Monats-, Saison- und Jahreskarten gemeinsam im Hauptindex bereitstellen
+        run: python scripts/expose_era5_running_month.py
+
       - name: Laufende ERA5-Land Daten versionieren
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "climate-dashboard-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add era5_land_europe/running
+          git add era5_land_europe/running era5_land_europe/index.json
 
           if git diff --cached --quiet; then
             echo "Keine neuen laufenden ERA5-Land Daten vorhanden."

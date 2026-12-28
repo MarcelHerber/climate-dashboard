@@ -584,6 +584,21 @@ def main() -> int:
         )
     }
 
+    from era5_running_year import load_totals, year_fields
+
+    totals = load_totals(
+        client, data_through, lat, lon, cache_dir=CACHE_DIR,
+        ref_years=list(range(REFERENCE_START, REFERENCE_END + 1)),
+        request=request_monthly_tp, read=read_monthly_fields, force=args.force,
+    )
+    fields = year_fields(data_through, (cur_temp, ref_temp, cur_precip, ref_precip), totals)
+    periods["running_year"] = render_period(
+        core, "running_year", f"Jahr {year} bis {data_through:%d.%m.}",
+        date(year, 1, 1), data_through, lat, lon, *fields,
+    )
+    periods["running_year"]["completed_months"] = [f"{year}-{m:02d}" for m in range(1, month)]
+    periods["running_year"]["partial_month"] = month
+
     if month in (6, 7, 8):
         completed_months = [m for m in (6, 7, 8) if m < month]
         current_monthly_fields: dict[tuple[int, int], tuple[np.ndarray, np.ndarray]] = {}
