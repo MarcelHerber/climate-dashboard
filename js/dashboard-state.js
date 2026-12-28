@@ -20,11 +20,11 @@ function restoreDashboardControls(root=document){
   restoringDashboardControls=true;
   try{
   root.querySelectorAll("select[id], input[id]").forEach(control=>{
+    // Das Stationsarchiv verwaltet die voneinander abhängigen Felder selbst.
+    if(control.closest("#stationArchive"))return;
     // Mobile navigation mirrors dashboardState.tab and must never restore
     // a stale independent value when other station selects are populated.
-    // Das Stationsarchiv verwaltet die voneinander abhängigen Felder selbst.
     if(control.id==="mobileTabSelect")return;
-    if(control.closest("#stationArchive"))return;
     if(window.isDashboardLazyPending?.(control))return;
     const saved=dashboardState[control.id];
     if(saved===undefined) return;
