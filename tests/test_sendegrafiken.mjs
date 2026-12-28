@@ -122,4 +122,67 @@ assert.equal(cityDetail.value,58);
 assert.equal(cityDetail.normal,50);
 assert.equal(cityDetail.provisional,false);
 assert.equal(chronological(city,2024,2,"12").missing,11);
-console.log("PASS: private broadcast routes, archives, monthly normals, daily totals and GEFS gaps");
+// An annual comparison requires twelve complete months for each bar,
+// and thirty complete annual values for the reference.
+const {yearValue,yearReview}=context;
+assert.match(html,/value="year">Ganzes Jahr/);
+assert.match(html,/value="all">Seit Messbeginn/);
+assert.equal(yearValue("rain",2026,Array(12).fill(0)),0);
+assert.equal(yearValue("sun",2026,Array(11).fill(1)),null);
+const feb=Array(12).fill(0);
+feb[1]=10;
+assert.equal(yearValue("temp",2024,feb),290/366);
+assert.equal(yearValue("temp",2026,feb),280/365);
+feb[5]=null;
+assert.equal(yearValue("temp",2024,feb),null);
+const fullYears=(a,b)=>Array.from({length:b-a+1},(_,i)=>
+  Array.from({length:12},(_,m)=>({area:"Deutschland",date:(a+i)+"-"+String(m+1).padStart(2,"0"),
+    temp:8,rain:50,sun:a+i>=1951?100:null}))).flat();
+const archive=fullYears(1881,2026);
+const last=archive.at(-1);
+last.temp=9;last.rain=0;last.sun=200;
+for(const p of ["temp","rain","sun"]) {
+  const s=monthSeries(p,"Deutschland",archive);
+  const review=yearReview(s,2026,1881);
+  assert.equal(review.bars[0].year,p==="sun"?1951:1881);
+  assert.equal(review.bars.length,p==="sun"?76:146);
+  assert.equal(review.normal,p==="temp"?8:p==="rain"?600:1200);
+  assert.equal(review.value,p==="temp"?8+31/365:p==="rain"?550:1300);
+  assert.equal(review.bars.at(-1).value,review.value);
+  assert.equal(review.obs.length,12);
+  assert.equal(review.obs[11],p==="temp"?9:review.value);
+  assert.equal(review.provisional,false);
+  assert.equal(yearReview(s,2026,2000).bars.length,27);
+  s.byMonth.delete("2004-02");
+  const gap=yearReview(s,2026,1991);
+  assert.equal(gap.normal,null);
+  assert.equal(gap.historicMissing,1);
+  assert.equal(gap.bars.find(b=>b.year===2004).value,null);
+  s.byMonth.delete("2026-03");
+  const unfinished=yearReview(s,2026,1991);
+  assert.equal(unfinished.value,null);
+  if(p!=="temp") assert.equal(unfinished.obs.at(-1),null);
+}
+
+const days=Array.from({length:365},(_,i)=>new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10));
+const dec=days.slice(-31);
+const g={run:new Date().toISOString(),forecast_from:dec[29],forecast_through:dec[30],
+  stats:{mean:[...Array(29).fill(null),31,33]}};
+const rainYear=monthSeries("rain","Deutschland",archive.slice(0,-1),null,
+  {dates:days,regions:{Deutschland:Array(363).fill(1)}},
+  {dates:dec,regions:{Deutschland:{observed_through:dec[28],observed_running:dec.map((_,i)=>i+1),models:{gefs:g}}}});
+const annual=yearReview(rainYear,2026,1881);
+assert.equal(annual.value,11*50+33);
+assert.equal(annual.provisional,true);
+assert.equal(annual.obs[11],null);
+assert.equal(annual.fc[11],annual.value);
+assert.equal(annual.forecastFrom,"2026-12-30");
+const curve=yearReview(rainYear,2026,1881,"daily");
+assert.equal(curve.dates.length,365);
+assert.equal(curve.obs[31],32);
+assert.equal(curve.fc[364],367);
+assert.equal(curve.value,annual.value);
+rainYear.byDay.delete("2026-12-14");
+assert.equal(yearReview(rainYear,2026,1881).value,null);
+assert.equal(yearReview(rainYear,2026,1881,"daily").hasForecast,false);
+console.log("PASS: protected broadcast studio, monthly and annual comparisons, leap years, data gaps and forecasts");
