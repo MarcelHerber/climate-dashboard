@@ -46,6 +46,7 @@ function era5EuropeUpdatePeriodOptions(){
   const latest=era5EuropeIndex?.periods?.latest_month;
   const summer=era5EuropeIndex?.periods?.summer;
   const runningMonth=era5EuropeIndex?.periods?.running_month;
+  const runningYear=era5EuropeIndex?.periods?.running_year;
   const runningSeasonIds=["running_spring","running_summer","running_autumn","running_winter"];
   const runningSeasonId=runningSeasonIds.find(id=>era5EuropeIndex?.periods?.[id]);
   const runningSeason=runningSeasonId?era5EuropeIndex.periods[runningSeasonId]:null;
@@ -53,6 +54,7 @@ function era5EuropeUpdatePeriodOptions(){
   let html='<optgroup label="Aktuell / Saison">';
   if(tp&&runningMonth)html+=`<option value="running_month">${runningMonth.label||"Laufender Monat"}</option>`;
   if(tp&&runningSeason)html+=`<option value="${runningSeasonId}">${runningSeason.label||"Laufende Saison"}</option>`;
+  if(tp&&runningYear)html+=`<option value="running_year">Jahr bis heute · 01.01.–${runningYear.date_end.split("-").reverse().join(".")}</option>`;
   html+=`<option value="latest_month">${latest?.label||"Jüngster vollständiger Monat"}</option>`+
         `<option value="summer">${summer?.label||"Sommer (JJA)"}</option>`+
         '</optgroup>';
@@ -623,7 +625,7 @@ async function ensureEra5EuropeLoaded(force=false){
       return era5EuropeIndex;
     }
     const v=Number(era5EuropeIndex.payload_version||0),hires=Number(era5EuropeIndex?.history_map?.archive_version||0)>=2&&String(era5EuropeIndex?.history_map?.grid||"").startsWith("0,1");
-    era5EuropeSetStatus(`Datenstand ${era5EuropeIndex.data_through} · Referenz ${era5EuropeIndex.reference_period} · ${era5EuropeIndex.spatial_resolution}${v>=8&&hires?" · Rankings + 0,1°-Historienarchiv + Schnee + Wasserhaushalt bereit":v>=8?" · Rankings bereit · 0,1°-Historienarchiv nach nächstem Workflow":v>=7?" · Historisches Kartenarchiv + Schnee + Wasserhaushalt bereit":v>=6?" · Schnee + Wasserhaushalt + Klickanalyse bereit":v>=5?" · Wasserhaushalt + Klickanalyse bereit":v>=4?" · Klickanalyse bereit":""}`,v>=4?"ok":"warn");
+    era5EuropeSetStatus(`Monatsdaten bis ${era5EuropeIndex.data_through}${era5EuropeIndex.running?.data_through?" · Laufende Zeiträume bis "+era5EuropeIndex.running.data_through:""} · Referenz ${era5EuropeIndex.reference_period} · ${era5EuropeIndex.spatial_resolution}${v>=8&&hires?" · Rankings + 0,1°-Historienarchiv + Schnee + Wasserhaushalt bereit":v>=8?" · Rankings bereit · 0,1°-Historienarchiv nach nächstem Workflow":v>=7?" · Historisches Kartenarchiv + Schnee + Wasserhaushalt bereit":v>=6?" · Schnee + Wasserhaushalt + Klickanalyse bereit":v>=5?" · Wasserhaushalt + Klickanalyse bereit":v>=4?" · Klickanalyse bereit":""}`,v>=4?"ok":"warn");
     era5EuropeUpdatePeriodOptions();
     era5EuropeUpdateMapYearOptions();
     renderEra5Europe();
@@ -889,6 +891,11 @@ function era5EuropePeriodDataThrough(period){return period?.running_data_through
 function renderEra5Europe(){
   if(!era5EuropeIndex?.ready)return;
   era5EuropeSyncPeriodOptionLabels();
+  const running=era5EuropeIndex.periods?.[document.getElementById("era5EuropePeriod")?.value]?.running_only;
+  const referenceNote=document.getElementById("era5EuropeReferenceKpi")?.nextElementSibling;
+  if(referenceNote)referenceNote.textContent=running?"gleicher Kalenderabschnitt":"gleicher Monat / gleiche Sommermonate";
+  const rankPanel=document.getElementById("era5EuropeRanking");
+  if(rankPanel)rankPanel.hidden=Boolean(running);
   if(Number.isFinite(era5EuropeMapYear())){renderEra5EuropeHistorical();return;}
   const parameter=document.getElementById("era5EuropeParameter")?.value||"temperature";
   const soilLayer=document.getElementById("era5EuropeSoilLayer")?.value||"layer1";
@@ -935,7 +942,19 @@ function renderEra5Europe(){
   const imageUrl=`${ERA5_EUROPE_RAW_BASE}${mapInfo.file}?v=${encodeURIComponent(era5EuropeIndex.generated_at||Date.now())}`,wrap=document.getElementById("era5EuropeImageWrap");
   if(wrap){wrap.innerHTML=`<div id="era5EuropeImageStage" class="era5-europe-image-stage"><img id="era5EuropeImage" class="era5-europe-image" alt="${title} ${period.label}" src="${imageUrl}"><div id="era5EuropePointMarker" class="era5-europe-point-marker"></div><div class="era5-europe-click-hint">Karte anklicken<br>→ Gitterpunktanalyse</div></div>`;const stage=document.getElementById("era5EuropeImageStage"),img=document.getElementById("era5EuropeImage");stage?.addEventListener("click",era5EuropeHandleMapClick);img?.addEventListener("load",era5EuropePlaceMarker);img?.addEventListener("error",()=>{wrap.innerHTML='<div class="era5-europe-loading">Die Karten-PNG konnte nicht geladen werden.</div>';});}
   const source=document.getElementById("era5EuropeSource");if(source){let extra=era5EuropeIndex.availability_note||"";if(view==="percentile")extra=era5EuropeIndex.percentile_note||extra;if(parameter==="temperature"&&view==="rank")extra=parameterData?.rank?.note||`Historischer Temperaturrang seit ${parameterData?.rank?.history_start||1950}; Rang 1 ist der wärmste Wert am jeweiligen 0,1°-Gitterpunkt.`;if(["evaporation","runoff","surface_runoff","sub_surface_runoff","water_balance"].includes(parameter))extra=`${era5EuropeIndex.water_budget_note||""} ${extra}`.trim();if(["snow_depth","snow_water_equivalent","snow_cover"].includes(parameter))extra=`${era5EuropeIndex.snow_note||""} ${extra}`.trim();source.textContent=`Quelle: ${era5EuropeIndex.source}. ${extra}`.trim();}
-  const rankPanel=document.getElementById("era5EuropeRanking"),rankView=parameter==="temperature"&&view==="rank";
+  const rankView=parameter==="temperature"&&view==="rank";
+  if(running){
+    ++era5EuropeRankingRequest;
+    era5EuropeRankingPoints=[];
+    clearEra5EuropePoint();
+    const stage=document.getElementById("era5EuropeImageStage");
+    stage?.querySelector(".era5-europe-click-hint")?.remove();
+    const image=stage?.querySelector("img");
+    if(image)image.style.cursor="default";
+    document.getElementById("era5EuropeMapSubtitle").textContent=`${mapInfo.label||view} · ERA5-Land-T · vorläufig bis ${period.date_end.split("-").reverse().join(".")}`;
+    if(source)source.textContent=`Quelle: Copernicus / ECMWF · ERA5-Land und ERA5-Land-T. ${era5EuropeIndex.running?.reference_note||""}`;
+    return;
+  }
   if(rankPanel)rankPanel.hidden=rankView;
   if(rankView){if(era5EuropeSelectedPoint&&era5EuropeAnalysis?.ready)renderEra5EuropePointAnalysis();return;}
   if(period?.analysis_ready===false){
@@ -955,7 +974,7 @@ async function downloadEra5EuropeMap(){
   const parameter=document.getElementById("era5EuropeParameter")?.value||"temperature";const soilLayer=document.getElementById("era5EuropeSoilLayer")?.value||"layer1";const periodId=document.getElementById("era5EuropePeriod")?.value||"latest_month";const view=document.getElementById("era5EuropeView")?.value||"absolute";
   let parameterData=era5EuropeIndex.periods?.[periodId]?.[parameter];if(parameter==="soil_moisture")parameterData=parameterData?.layers?.[soilLayer]||(soilLayer==="layer1"?parameterData:null);const mapInfo=parameterData?.[view];if(!mapInfo)return;
   const button=document.getElementById("era5EuropeDownload"),original=button?.textContent;if(button){button.disabled=true;button.textContent="…";}
-  try{const response=await fetch(`${ERA5_EUROPE_RAW_BASE}${mapInfo.file}?download=${Date.now()}`,{cache:"no-store"});if(!response.ok)throw new Error(`HTTP ${response.status}`);const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");const layerPart=parameter==="soil_moisture"?`_${soilLayer}`:"";link.href=url;link.download=`era5_land_europa_${parameter}${layerPart}_${periodId}_${view}.png`;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);}catch(error){console.error(error);alert(`PNG-Download nicht möglich: ${error.message}`);}finally{if(button){button.disabled=false;button.textContent=original;}}
+  try{const response=await fetch(`${ERA5_EUROPE_RAW_BASE}${mapInfo.file}?download=${Date.now()}`,{cache:"no-store"});if(!response.ok)throw new Error(`HTTP ${response.status}`);const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");const layerPart=parameter==="soil_moisture"?`_${soilLayer}`:"";link.href=url;link.download=`era5_land_europa_${parameter}${layerPart}_${periodId}_${view}${periodId==="running_year"?"_"+era5EuropeIndex.periods[periodId].date_end:""}.png`;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);}catch(error){console.error(error);alert(`PNG-Download nicht möglich: ${error.message}`);}finally{if(button){button.disabled=false;button.textContent=original;}}
 }
 function clearEra5EuropePoint(){
   era5EuropeSelectedPoint=null;const panel=document.getElementById("era5EuropePointAnalysis");if(panel)panel.hidden=true;const marker=document.getElementById("era5EuropePointMarker");if(marker)marker.style.display="none";if(era5EuropePointMonthlyChart){era5EuropePointMonthlyChart.destroy();era5EuropePointMonthlyChart=null;}if(era5EuropePointHistoryChart){era5EuropePointHistoryChart.destroy();era5EuropePointHistoryChart=null;}
