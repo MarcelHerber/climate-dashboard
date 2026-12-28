@@ -44,11 +44,18 @@ try {
   }
   assert.equal((await proxy("observations?parameter=sun&year=1991x")).status,400);
   assert.equal((await proxy("city-months?parameter=rain&years=2000,1900")).status,400);
+  for (const bad of ["1960-1990","__proto__","constructor",""]) {
+    assert.equal((await proxy("climate?reference="+bad)).status,400);
+  }
   assert.equal(fetched.length,0);
   for (const [path,suffix] of [
     ["observations?year=2020","hyras-data/tmean/regions/current_2020.json"],
     ["observations?year=2020&parameter=rain","bundeslaender-data-precipitation/2020.json"],
     ["observations?year=2020&parameter=sun","bundeslaender-data-sunshine/2020.json"],
+    ["climate?parameter=temp","hyras-data/tmean/regions/climate_1991_2020.json"],
+    ["climate?parameter=temp&reference=1961-1990","hyras-data/tmean/regions/climate_1961_1990.json"],
+    ["climate?parameter=rain&reference=1961-1990","state-monthly-reference-1961-1990/daily_precip_reference_1961_1990.json"],
+    ["climate?parameter=sun&reference=1961-1990","state-monthly-reference-1961-1990/daily_sun_reference_1961_1990.json"],
     ["climate?parameter=rain","state-monthly-daily-reference/daily_precip_reference_1991_2020.json"],
     ["climate?parameter=sun","state-monthly-daily-sun/daily_sun_reference_1991_2020.json"],
     ["outlook?parameter=rain","state-monthly-precip/state_monthly_precip.json"],
@@ -73,7 +80,7 @@ for (const p of ["sun","rain","temp"]) {
   const unit=p==="sun"?"h":"mm";
   const values=dates.slice(0,27).map(()=>2);
   const observed={dates,regions:{Deutschland:values}};
-  const climate=dailyReference(p,{reference_period:"1991-2020",months:{"02":{
+  const climate=dailyReference(p,p==="temp"?{reference:"1991-2020",regions:{}}:{reference_period:"1991-2020",months:{"02":{
     dates:dates.map(x=>x.slice(5)),regions:{Deutschland:{["daily_"+unit]:dates.map(()=>3)}}
   }}});
   const gefs={run:new Date().toISOString(),forecast_from:dates[26],forecast_through:dates[28],
@@ -162,6 +169,37 @@ for(const p of ["temp","rain","sun"]) {
   const unfinished=yearReview(s,2026,1991);
   assert.equal(unfinished.value,null);
   if(p!=="temp") assert.equal(unfinished.obs.at(-1),null);
+}
+
+// The chart start year does not restrict the normal. Ensure both endpoints
+// are included and the daily curve never takes data from another period.
+const old="1961-1990";
+assert.match(html,/id="reference".*1991–2020.*1961–1990/);
+const both=archive.map(r=>r.date>="1961" && r.date<"1991"?{...r,temp:6,rain:40,sun:80}:r);
+for (const p of ["temp","rain","sun"]) {
+  const unit=p==="rain"?"mm":"h";
+  const doc=p==="temp"?{reference:old,regions:{Deutschland:{"01-01":3}}}:
+    {reference_period:old,months:{"01":{dates:["01-01"],regions:{
+      Deutschland:{["daily_"+unit]:[3]},Bremen:{["official_month_total_"+unit]:91}
+    }}}};
+  assert.throws(()=>dailyReference(p,doc),/Tagesreferenz/);
+  const c=dailyReference(p,doc,old);
+  const series=monthSeries(p,"Deutschland",both,c,null,null,old);
+  const jan=historical(series,2026,1,2021);
+  assert.equal(jan.normal,{temp:6,rain:40,sun:80}[p]);
+  assert.equal(jan.clim[0],3);
+  assert.equal(jan.reference,old);
+  const ch=chronological(series,2026,1,"12");
+  assert.equal(ch.bars.at(-1).delta,p==="temp"?2:25);
+  assert.equal(ch.reference,old);
+  assert.equal(yearReview(series,2026,2021).normal,{temp:6,rain:480,sun:960}[p]);
+  if(p!=="sun") assert.equal(yearReview(series,2026,2021,"daily").clim[0],3);
+  else assert.equal(monthSeries(p,"Bremen",[],c,null,null,old).normals[0],91);
+  for (const date of ["1961-01","1990-01"]) {
+    const gap=monthSeries(p,"Deutschland",both.filter(r=>r.date!==date),c,null,null,old);
+    assert.equal(gap.normals[0],null);
+    assert.equal(yearReview(gap,2026,2021).normal,null);
+  }
 }
 
 const days=Array.from({length:365},(_,i)=>new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10));

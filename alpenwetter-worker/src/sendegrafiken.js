@@ -55,7 +55,8 @@ button:not(:disabled):hover{background:#336f9b}
 <label id="reviewField" hidden>Jahr<input type="number" value="2026" readonly aria-label="Jahresrückblick 2026"></label>
 <label id="barRangeField" hidden>Jahresbalken<select id="barRange"><option value="all">Seit Messbeginn</option><option value="custom">Eigenes Startjahr</option></select></label>
 <label id="firstField">Startjahr<input id="first" type="number" min="1881" value="1991"></label>
-<label>Historischer Vergleich<select id="metric"><option value="anomaly">Abweichung 1991–2020</option><option value="absolute">Absolute Temperatur</option></select></label>
+<label>Referenzperiode<select id="reference"><option value="1991-2020">1991–2020</option><option value="1961-1990">1961–1990</option></select></label>
+<label>Historischer Vergleich<select id="metric"><option value="anomaly">Abweichung</option><option value="absolute">Absolute Temperatur</option></select></label>
 <button id="reload">Daten aktualisieren</button></div>
 <p id="status" class="status" role="status">Daten werden geladen …</p>
 <div class="actions">
@@ -108,7 +109,7 @@ button:not(:disabled):hover{background:#336f9b}
 <button id="chronSvg" disabled>SVG (Ebenen)</button>
 <button id="chronPdf" disabled>PDF (Vektor)</button></section></div>
 <p>
-<small>Referenz für alle Vergleiche ist 1991–2020. Die Schraffur kennzeichnet vorläufige Werte. Monatsprognosen setzen vollständige Mess- und Prognosereihen bis Monatsende voraus. Berlin und Brandenburg verwenden im Archiv das gemeinsame DWD-Gebietsmittel, im Tagesverlauf eine flächengewichtete Näherung. Für Berlin, Bremen und Hamburg werden nur eigenständige Reihen verwendet. Beim Sonnenschein stehen dort Gebietswerte ab November 2026 zur Verfügung. Lücken bleiben offen. SVG enthält benannte Ebenen, PDF editierbare Vektorobjekte.</small></p></main>
+<small>Die gewählte Referenzperiode gilt für alle Grafiken und Downloads. Die Schraffur kennzeichnet vorläufige Werte. Monatsprognosen setzen vollständige Mess- und Prognosereihen bis Monatsende voraus. Berlin und Brandenburg verwenden im Archiv das gemeinsame DWD-Gebietsmittel, im Tagesverlauf eine flächengewichtete Näherung. Für Berlin, Bremen und Hamburg werden nur eigenständige Reihen verwendet. Beim Sonnenschein stehen dort Gebietswerte ab November 2026 zur Verfügung. Lücken bleiben offen. SVG enthält benannte Ebenen, PDF editierbare Vektorobjekte.</small></p></main>
 <script>
 function combineRbb(observations,climate,outlook){
   const area="Brandenburg/Berlin", a="Brandenburg",b="Berlin",w=29654,v=892;
@@ -153,9 +154,12 @@ function running(values) {
   // A missing day invalidates all later totals, even when observations resume.
   return values.map(v => total = Number.isFinite(total) && Number.isFinite(v) ? total+v : null);
 }
-function dailyReference(p,data) {
+const referenceLabel = period => period.replace("-","–");
+const referenceStart = period => Number(period.slice(0,4));
+function dailyReference(p,data,reference="1991-2020") {
+  const period=p==="temp"?data?.reference:data?.reference_period;
+  if (period!==reference) throw Error("Tagesreferenz "+referenceLabel(reference)+" fehlt oder ist falsch");
   if (p==="temp") return data;
-  if (data?.reference_period!=="1991-2020") return null;
   const regions={}, totals={};
   for (const [month,entry] of Object.entries(data.months||{})) {
     const unit=p==="rain"?"mm":"h";
@@ -169,7 +173,8 @@ function dailyReference(p,data) {
   }
   return {regions,totals};
 }
-function monthSeries(p,area,history,climate,observations,outlook) {
+function monthSeries(p,area,history,climate,observations,outlook,reference="1991-2020") {
+  const start=referenceStart(reference);
   if (area==="Brandenburg/Berlin") ({observations,climate,outlook}=combineRbb(observations,climate,outlook));
   const byMonth=new Map(), byDay=new Map(), spec=PARAMETERS[p];
   for (const r of history) {
@@ -181,13 +186,13 @@ function monthSeries(p,area,history,climate,observations,outlook) {
   }
   const normals=Array.from({length:12},(_,i)=>{
     // The DWD monthly table has no separate city-state rows. For sunshine,
-    // use each city's official 1991–2020 grid normal, never its parent region.
+    // use each city's official grid normal, never its parent region.
     if (isCity(area) && p==="sun") return climate?.totals?.[area]?.[pad(i+1)]??null;
-    const values=Array.from({length:30},(_,j)=>byMonth.get(monthKey(1991+j,i+1)));
+    const values=Array.from({length:30},(_,j)=>byMonth.get(monthKey(start+j,i+1)));
     return values.every(Number.isFinite) ? values.reduce((x,y)=>x+y,0)/30 : null;
   });
   const source=isCity(area)?(p==="sun"?"DWD DUETT · ab Nov. 2026":"DWD HYRAS"):"DWD-Gebietsmittel";
-  return {p,area,spec,byMonth,byDay,normals,climate,outlook,source};
+  return {p,area,spec,byMonth,byDay,normals,climate,outlook,source,reference};
 }
 function monthDetail(series,year,month) {
   const {p,area,spec,byMonth,byDay,normals,climate,outlook,source}=series;
@@ -226,7 +231,7 @@ function monthDetail(series,year,month) {
   // City-state monthly archives are derived from complete daily data as well.
   // Finished, fully observed city months must not be hatched as forecasts.
   const provisional=!finite(official) && finite(value) && (!isCity(area) || fc.some(finite));
-  return {area,p,spec,source,year,month,dates,obs,clim,fc,cut,complete,value,normal,provisional,
+  return {reference:series.reference,area,p,spec,source,year,month,dates,obs,clim,fc,cut,complete,value,normal,provisional,
     run,hasForecast:fc.some(finite),gap:!contiguous};
 }
 
@@ -275,7 +280,8 @@ function yearReview(series,year,first,step="monthly") {
     const total=yearValue(p,y,values);
     if (finite(total)) totals.set(y,total);
   }
-  const ref=Array.from({length:30},(_,i)=>totals.get(1991+i));
+  const refStart=referenceStart(series.reference);
+  const ref=Array.from({length:30},(_,i)=>totals.get(refStart+i));
   const normal=ref.every(finite)?ref.reduce((a,b)=>a+b,0)/30:null;
   const values=months.map(d=>d.value);
   const value=yearValue(p,year,values);
@@ -287,7 +293,7 @@ function yearReview(series,year,first,step="monthly") {
     provisional:start+i===year && provisional
   }));
   const common={
-    area,p,spec,year,source,wholeYear:true,bars,value,normal,provisional,
+    reference:series.reference,area,p,spec,year,source,wholeYear:true,bars,value,normal,provisional,
     historicMissing:bars.filter(b=>b.year<year&&!finite(b.value)).length,
     missingMonths:months.filter(d=>!finite(d.value)).map(d=>MONTHS[d.month-1]),
     annualForecast:finite(value) && !!forecastMonth,
@@ -348,7 +354,7 @@ function chronological(series,year,month,range,custom) {
     const normal=normals[m-1];
     bars.push({date,value,normal,delta:anomaly(p,value,normal),provisional,forecast});
   }
-  return {p,spec,area,year,month,source,bars,firstKey:bars[0]?.date??null,last,
+  return {reference:series.reference,p,spec,area,year,month,source,bars,firstKey:bars[0]?.date??null,last,
     missing:bars.filter(b=>!Number.isFinite(b.delta)).length,
     normalMissing:normals.filter(n=>!Number.isFinite(n)||(p!=="temp" && !n)).length};
 }
@@ -373,9 +379,10 @@ const MONTHS=["Januar","Februar","März","April","Mai","Juni","Juli","August","S
 
   const cache=new Map(), cityCache=new Map();
   let revision=0, busy=false, state=null;
-  function get(kind,p,year) {
+  function get(kind,p,year,reference) {
     const query=new URLSearchParams({parameter:kind==="history"?"temp":p});
     if (year) query.set("year",year);
+    if (kind==="climate") query.set("reference",reference);
     const path="/api/sendegrafiken/"+kind+"?"+query;
     if (!cache.has(path)) cache.set(path,(async()=>{
       const r=await fetch(path,{cache:"no-store"});
@@ -387,7 +394,7 @@ const MONTHS=["Januar","Februar","März","April","Mai","Juni","Juli","August","S
         if (data.parameter!==PARAMETERS[p].id && !(kind==="outlook" && p==="temp" && !data.parameter)) throw Error("Falsche Messgröße");
         if (year && data.year!==year) throw Error("Falsches Messjahr");
       }
-      return kind==="climate"?dailyReference(p,data):data;
+      return kind==="climate"?dailyReference(p,data,reference):data;
     })().catch(e=>{cache.delete(path); throw e;}));
     return cache.get(path);
   }
@@ -402,12 +409,12 @@ const MONTHS=["Januar","Februar","März","April","Mai","Juni","Juli","August","S
       throw Error("Bitte gültige Jahre und einen Monat auswählen.");
     if (range==="custom" && (!Number.isInteger(custom)||custom<1881||custom>endY))
       throw Error("Bitte ein gültiges Startjahr für die Monatsabweichungen wählen.");
-    return {p,y,m,first,range,custom,endY,endM,wholeYear};
+    return {p,y,m,first,range,custom,endY,endM,wholeYear,reference:$("reference").value};
   }
   async function cityYears(s) {
     const {p,first,endY,endM,range,custom}=s;
     const start=range==="all"?1951:range==="custom"?custom:range==="recent"?2021:Math.floor((endY*12+endM-Number(range))/12);
-    const earliest=p==="sun"?2026:Math.max(1951,Math.min(start,first,1991));
+    const earliest=p==="sun"?2026:Math.max(1951,Math.min(start,first,referenceStart(s.reference)));
     const key=y=>p+":"+y;
     const years=[], pending=[];
     for (let y=earliest;y<cy;y++) {
@@ -431,7 +438,7 @@ const MONTHS=["Januar","Februar","März","April","Mai","Juni","Juli","August","S
   }
   function seriesFor(area,year) {
     const s=state;
-    return monthSeries(s.p,area,isCity(area)?s.cities:s.history,s.climate,s.annual[year],s.outlook);
+    return monthSeries(s.p,area,isCity(area)?s.cities:s.history,s.climate,s.annual[year],s.outlook,s.reference);
   }
   function model(area=$("area").value){
     const {y,m,first}=state;
@@ -459,6 +466,7 @@ const MONTHS=["Januar","Februar","März","April","Mai","Juni","Juli","August","S
   }
   function updatePeriod() {
     const p=$("parameter").value, spec=PARAMETERS[p], annual=isReview();
+    const period=referenceLabel($("reference").value);
     $("yearField").hidden=annual;
     $("reviewField").hidden=!annual;
     $("barRangeField").hidden=!annual;
@@ -467,15 +475,15 @@ const MONTHS=["Januar","Februar","März","April","Mai","Juni","Juli","August","S
     $("barTitle").textContent=annual?"1 · Jahresvergleich":"1 · Historischer Vergleich";
     $("curveTitle").textContent=annual?"2 · Jahresverlauf "+reviewYear:"2 · Monatsverlauf";
     $("chronEnd").options[1].textContent=annual?"Dezember "+reviewYear:"Oben gewählter Monat";
-    $("metric").options[0].textContent="Abweichung 1991–2020 ("+spec.deltaUnit+")";
+    $("metric").options[0].textContent="Abweichung "+period+" ("+spec.deltaUnit+")";
     const absolute=annual?(p==="temp"?"Jahresmittel":"Jahressumme"):spec.summary;
     $("metric").options[1].textContent=absolute+" ("+spec.unit+")";
     $("differenceFill").options[0].textContent=spec.fill;
     $("description").textContent=annual
-      ? spec.name+" · Ein Balken pro Kalenderjahr im Vergleich zu 1991–2020. "+
+      ? spec.name+" · Ein Balken pro Kalenderjahr im Vergleich zu "+period+". "+
         (p==="temp"?"Die Monatsmittel werden nach Kalendertagen gewichtet.":"Die Jahresbilanz ist die Summe der zwölf Monatswerte.")+
         " Schraffierte Balken zeigen vorläufige Werte."
-      : spec.name+" · Abweichungen vom jeweiligen Monatsmittel 1991–2020. "+
+      : spec.name+" · Abweichungen vom jeweiligen Monatsmittel "+period+". "+
         (p==="temp"?"Der Verlauf zeigt die Tagesmittel.":"Der Verlauf zeigt die auflaufende Summe in "+(p==="rain"?"l/m².":"Stunden."))+
         " Vorläufige Monatswerte erscheinen erst, wenn Messwerte und eine aktuelle GEFS-Prognose den Monat vollständig abdecken.";
   }
@@ -625,6 +633,7 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
     const light=mode==="light" || (daily && (mode==="auto"||transparent));
     const bg=light?"#ffffff":"#12283d", fg=light?"#17283b":"#f5f8fc", muted=light?"#475569":"#b9cddd";
     const [positive,negative]=colors(d,light);
+    const period=referenceLabel(d.reference);
     const {spec}=d, unit=daily||absolute?spec.unit:spec.deltaUnit;
     const L=temp?138:172,R=1800,T=265,B=chron?806:832;
     const annual=!!d.wholeYear, monthly=!!d.monthlyPoints;
@@ -656,8 +665,8 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
     const subtitle=daily && annual ? (temp?(monthly?"Monatsmittel":"Tagesmittel"):
       monthly?"Summe seit 1. Januar, jeweils zum Monatsende":"Kumuliert ab 1. Januar")+" ("+unit+")"
       : daily ? (temp?"Tagesmittel":"Kumuliert ab Monatsbeginn")+" ("+unit+")"
-      : absolute ? (d.annualLabel||spec.summary)+" ("+unit+")"+(finite(d.normal)?" · Mittel 1991–2020 gestrichelt":"")
-      : "Abweichung vom "+(chron?"jeweiligen Monatsmittel":annual?"Jahresmittel":month+"mittel")+" 1991–2020 ("+unit+")";
+      : absolute ? (d.annualLabel||spec.summary)+" ("+unit+")"+(finite(d.normal)?" · Mittel "+period+" gestrichelt":"")
+      : "Abweichung vom "+(chron?"jeweiligen Monatsmittel":annual?"Jahresmittel":month+"mittel")+" "+period+" ("+unit+")";
     txt(subtitle,100,224,32,muted);
     const prefix=chron?"chronAxis":"barAxis";
     if (!daily) showAxis(prefix,"");
@@ -666,7 +675,7 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
         daily?"Keine vollständige Reihe ab Jahresbeginn":"Keine vollständigen Jahreswerte im Zeitraum");
     }
     if (daily && !d.obs.some(finite)) return message(d.p==="sun"?"Keine DUETT-Tageswerte für diesen Monat":"Keine HYRAS-Tageswerte für diesen Monat");
-    if (kind==="bars" && !absolute && !finite(anomaly(d.p,d.normal,d.normal))) return message("Klimamittel 1991–2020 fehlt oder ist nicht verwendbar");
+    if (kind==="bars" && !absolute && !finite(anomaly(d.p,d.normal,d.normal))) return message("Klimamittel "+period+" fehlt oder ist nicht verwendbar");
     const values=daily?[...d.obs,...d.clim,...d.fc]:d.bars.map(b=>chron?b.delta:absolute?b.value:anomaly(d.p,b.value,d.normal));
     const valid=values.filter(finite);
     if (!valid.length) return message("Keine vollständigen Monatswerte mit passender Referenz");
@@ -743,7 +752,7 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
         (forecast?" · "+(chron?prettyMonth(d.last):d.year)+" mit GEFS":"");
       c.group="Quellen und Datenstand";
       const gaps=chron?d.missing:d.historicMissing;
-      txt(source+(chron?" · "+n+" Monate":" · Referenz 1991–2020")+(gaps?" · "+gaps+" ohne Wert":""),100,1025,28,muted);
+      txt(source+(chron?" · "+n+" Monate":" · Referenz "+period)+(gaps?" · "+gaps+" ohne Wert":""),100,1025,28,muted);
       const delta=chron?latest.delta:anomaly(d.p,d.value,d.normal);
       if (chron) {
         legend(100,955);
@@ -757,7 +766,7 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
           :annual?d.year+" noch unvollständig":"Monatswert fehlt";
         txt(detail,100,954,46,fg,"left",700);
         if(d.rankText) txt((d.provisional?"Voraussichtlich ":"")+d.rankText,1800,954,36,fg,"right",700);
-        else if(finite(d.normal)) txt("Mittel 1991–2020   "+fmt(d.normal,decimals)+" "+spec.unit,1800,954,36,fg,"right",600);
+        else if(finite(d.normal)) txt("Mittel "+period+"   "+fmt(d.normal,decimals)+" "+spec.unit,1800,954,36,fg,"right",600);
       }
       return true;
     }
@@ -783,7 +792,7 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
       legend(1260,99);
     }
     function series(arr,color,w,dash=[]){let points=[];function flush(){if(!points.length)return;c.beginPath();if(points.length===1){c.fillStyle=color;c.arc(points[0][0],points[0][1],w/2,0,Math.PI*2);c.fill();}else{c.strokeStyle=color;c.lineWidth=w;c.setLineDash(dash);c.moveTo(...points[0]);points.slice(1).forEach(p=>c.lineTo(...p));c.stroke();c.setLineDash([]);}points=[];}arr.forEach((v,i)=>{if(finite(v))points.push([X(i),Y(v)]);else flush();});flush();}
-    c.group="Klimamittel 1991-2020";series(d.clim,climateLine,5,[16,12]);
+    c.group="Klimamittel "+d.reference;series(d.clim,climateLine,5,[16,12]);
     if(!light){c.group="Kontrastkontur "+curveSource;series(d.obs,"#ffffff",13);}
     c.group=curveSource+" Messkurve";series(d.obs,currentLine,8);
     if(d.hasForecast){if(!light){c.group="Kontrastkontur GEFS";series(f,"#ffffff",13,[17,12]);}c.group="GEFS Prognosekurve";series(f,currentLine,8,[17,12]);}
@@ -803,7 +812,7 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
       } else if(i===0||i===d.dates.length-1||((i+1)%5===0&&i<d.dates.length-3))txt(date(s),X(i),B+48,31,fg,"center",600);
     });
     c.group="Legende";if(!light)line(100,950,175,950,"#ffffff",13);line(100,950,175,950,currentLine,8);txt(monthly?d.year+" · Monatswerte":String(d.year)+" · "+spec.daily,190,962,36);
-    if(d.clim.some(finite)){line(590,950,665,950,climateLine,5,[16,12]);txt("Mittel 1991–2020",680,962,36);}
+    if(d.clim.some(finite)){line(590,950,665,950,climateLine,5,[16,12]);txt("Mittel "+period,680,962,36);}
     if(d.hasForecast){if(!light)line(1260,950,1335,950,"#ffffff",13,[17,12]);line(1260,950,1335,950,currentLine,8,[17,12]);txt(monthly?"Monat mit Prognose":"GEFS-Prognose",1350,962,36);}
     c.group="Quellen und Datenstand";
     const source=monthly ? curveSource+(d.hasForecast?" · "+spec.daily+" bis "+date(d.observedThrough):"")
@@ -826,7 +835,8 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
     const dailyOk=chart($("daily"),d,"daily",1920);
     const chronOk=chart($("chron"),ch,"chron",1920);
     for(const key of ["bars","daily","chron"]) $(key).hidden=false;
-    const climateNormal=finite(d.normal)?"Mittel 1991–2020 "+fmt(d.normal,d.wholeYear && d.p==="temp"?2:1)+" "+d.spec.unit:"Referenz unvollständig";
+    const period=referenceLabel(d.reference);
+    const climateNormal=finite(d.normal)?"Mittel "+period+" "+fmt(d.normal,d.wholeYear && d.p==="temp"?2:1)+" "+d.spec.unit:"Referenz unvollständig";
     const status=finite(d.value)?(d.annualLabel||d.spec.summary)+" "+fmt(d.value,2)+" "+d.spec.unit+(d.provisional?" (vorläufig)":"")
       :d.wholeYear?"Kein vollständiger Jahreswert für "+d.year:"Kein vollständiger Monatswert";
     $("status").textContent=[...state.notes,status,climateNormal,d.rankText,
@@ -848,8 +858,9 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
         (d.p==="sun"?"DUETT-Tagesarchiv ab November 2026":"Keine HYRAS-Tageswerte"),
       d.gap?"Lücke im Tagesarchiv":"",
       d.hasForecast?"GEFS-Prognose bis "+date(d.dates[d.fc.findLastIndex(finite)]):"",
-      d.p==="sun" && dailyOk?"Tagesreferenz aus Stationsdaten, an das DWD-Monatsmittel angepasst":""
+      d.p==="sun" && dailyOk && d.clim.some(finite)?"Tagesreferenz aus Stationsdaten, an das DWD-Monatsmittel angepasst":""
     ].filter(Boolean).join(" · ");
+    if (dailyOk && !d.clim.some(finite)) $("dailyStatus").textContent+=" · Referenz "+period+" fehlt";
     $("chronStatus").textContent=[ch.source,ch.firstKey?prettyMonth(ch.firstKey)+" – "+prettyMonth(ch.last):"Kein Archiv",
       ch.missing?ch.missing+" fehlende Monatswerte":"Keine Lücken",ch.normalMissing?ch.normalMissing+" Klimamittel fehlen":"",
       ch.bars.length>240?"Für Einzelmonate empfehlen sich SVG/PDF oder ein kürzerer Zeitraum.":""
@@ -872,7 +883,7 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
     try {
       const s=inputs(), {p,y,endY}=s, city=isCity($("area").value);
       const years=[...new Set([y,endY])].filter(year=>p!=="sun"||year>=2026);
-      const tasks=[get("history",p),get("climate",p),get("outlook",p),city?cityYears(s):Promise.resolve([]),
+      const tasks=[get("history",p),get("climate",p,null,s.reference),get("outlook",p),city?cityYears(s):Promise.resolve([]),
         ...years.map(year=>get("observations",p,year))];
       const results=await Promise.allSettled(tasks);
       if(id!==revision) return;
@@ -887,7 +898,7 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
     (k==="chron"?(d.firstKey||"unbekannt")+"_bis_"+d.last:d.wholeYear?
       (k==="bars"?"Jahre_"+d.bars[0].year+"_bis_"+d.year:"Jahresverlauf_"+d.year+(d.monthlyPoints?"_Monate":"_Tage")):
       monthKey(d.year,d.month))+"_"+k+
-    (k==="bars"?"_"+$("metric").value:"")+"."+format;
+    (k==="bars"?"_"+$("metric").value:"")+"_Ref_"+d.reference+"."+format;
 
   function png(d,k){const canvas=document.createElement("canvas");if(!chart(canvas,d,k,+$("resolution").value))return Promise.reject(Error("Keine vollständigen Grafikdaten: "+d.area+" "+k));return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG-Export fehlgeschlagen")),"image/png"));}
   function save(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}
@@ -931,7 +942,7 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
       if(skipped.length) files.push({name:"FEHLENDE_GRAFIKEN.txt",bytes:new TextEncoder().encode(skipped.join("\n"))});
       const name=states?"alle-Bundeslaender-Monatsabweichungen":scope==="all"?"alle-Sendungen":group.replaceAll(" ","-");
       save(zipFiles(files),"Sendegrafiken_"+PARAMETERS[state.p].name+"_"+name+"_"+
-        (states?monthKey(state.endY,state.endM):state.wholeYear?"Ganzes_Jahr_"+state.y:monthKey(state.y,state.m))+".zip");
+        (states?monthKey(state.endY,state.endM):state.wholeYear?"Ganzes_Jahr_"+state.y:monthKey(state.y,state.m))+"_Ref_"+state.reference+".zip");
     } catch(e) {status=e.message;}
     finally {
       busy=false;controls.forEach(e=>e.disabled=false);
@@ -948,7 +959,7 @@ function showAxis(prefix,msg){const el=$(prefix+"AxisStatus");if(el)el.textConte
     load();
   };
   $("yearStep").onchange=refresh;
-  for(const id of ["area","barRange","first","year","chronStart","chronEnd"]) $(id).onchange=()=>load();
+  for(const id of ["area","reference","barRange","first","year","chronStart","chronEnd"]) $(id).onchange=()=>load();
   $("reload").onclick=()=>load(true);
   for(const [prefix,key] of [["bar","bars"],["daily","daily"],["chron","chron"]]) {
     $(prefix+"Download").onclick=()=>download(key);

@@ -2323,21 +2323,30 @@ function securityHeaders(extra = {}) {
 const broadcastSources = {
   temp: {
     parameter: "tmean",
-    climate: "hyras-data/tmean/regions/climate_1991_2020.json",
+    climate: {
+      "1991-2020": "hyras-data/tmean/regions/climate_1991_2020.json",
+      "1961-1990": "hyras-data/tmean/regions/climate_1961_1990.json"
+    },
     outlook: "state-monthly-ensemble/state_monthly_ensemble.json",
     observations: "hyras-data/tmean/regions/current_",
     cities: "bundeslaender-data-tmean/"
   },
   rain: {
     parameter: "precipitation",
-    climate: "state-monthly-daily-reference/daily_precip_reference_1991_2020.json",
+    climate: {
+      "1991-2020": "state-monthly-daily-reference/daily_precip_reference_1991_2020.json",
+      "1961-1990": "state-monthly-reference-1961-1990/daily_precip_reference_1961_1990.json"
+    },
     outlook: "state-monthly-precip/state_monthly_precip.json",
     observations: "bundeslaender-data-precipitation/",
     cities: "bundeslaender-data-precipitation/"
   },
   sun: {
     parameter: "sunshine",
-    climate: "state-monthly-daily-sun/daily_sun_reference_1991_2020.json",
+    climate: {
+      "1991-2020": "state-monthly-daily-sun/daily_sun_reference_1991_2020.json",
+      "1961-1990": "state-monthly-reference-1961-1990/daily_sun_reference_1961_1990.json"
+    },
     outlook: "state-monthly-sun/state_monthly_sun.json",
     observations: "bundeslaender-data-sunshine/",
     cities: "bundeslaender-data-sunshine/"
@@ -2348,6 +2357,8 @@ async function sendegrafikenData(url){
   const parameter = url.searchParams.get("parameter") ?? "temp";
   if (!Object.hasOwn(broadcastSources, parameter)) return jsonResponse({error:"Ungültige Messgröße"},400);
   const source = broadcastSources[parameter];
+  const reference = url.searchParams.get("reference") ?? "1991-2020";
+  if (!Object.hasOwn(source.climate, reference)) return jsonResponse({error:"Ungültige Referenzperiode"},400);
   const base = "https://raw.githubusercontent.com/MarcelHerber/climate-dashboard/";
   if(kind==="city-months"){
     const raw=url.searchParams.get("years")||"",years=[...new Set(raw.split(",").map(Number))],maxYear=new Date().getUTCFullYear()-1;
@@ -2374,7 +2385,7 @@ async function sendegrafikenData(url){
   }
   const sources = {
     history: "https://marcelherber.github.io/climate-dashboard/data.json",
-    climate: base+source.climate,
+    climate: base+source.climate[reference],
     outlook: base+source.outlook
   };
   if(kind==="observations"){const y=url.searchParams.get("year");if(!/^[0-9]{4}$/.test(y||"")||Number(y)<1951||Number(y)>new Date().getUTCFullYear())return jsonResponse({error:"Ungültiges Jahr"},400);sources.observations=base+source.observations+y+".json";}
