@@ -1,8 +1,8 @@
 {
   "ready": true,
   "payload_version": 1,
-  "generated_at": "2026-12-27T18:11:07+00:00",
-  "data_through": "2026-12-21",
+  "generated_at": "2026-12-28T17:43:15+00:00",
+  "data_through": "2026-12-22",
   "reference_period": "1991–2020",
   "coverage": {
     "north": 72.0,
@@ -24,9 +24,9 @@
   "periods": {
     "running_month": {
       "id": "running_month",
-      "label": "Dezember 2026 bis 21.12.",
+      "label": "Dezember 2026 bis 22.12.",
       "date_start": "2026-12-01",
-      "date_end": "2026-12-21",
+      "date_end": "2026-12-22",
       "year": 2026,
       "partial_daily": true,
       "temperature": {
@@ -41,9 +41,9 @@
           "label": "Abweichung 1991–2020"
         },
         "stats": {
-          "current": 0.47569259739044,
-          "reference": 0.33322895901962124,
-          "difference": 0.14246363837081877
+          "current": 0.5934104659235662,
+          "reference": 0.28006317743931963,
+          "difference": 0.31334728848424653
         }
       },
       "precipitation": {
@@ -58,17 +58,73 @@
           "label": "Prozent vom Mittel 1991–2020"
         },
         "stats": {
-          "current": 44.81420994223896,
-          "reference": 46.16721768202016,
-          "percent": 97.06933229309999
+          "current": 47.114698461456975,
+          "reference": 48.33167491531673,
+          "percent": 97.48203128488294
         }
       }
     },
+    "running_year": {
+      "id": "running_year",
+      "label": "Jahr 2026 bis 22.12.",
+      "date_start": "2026-01-01",
+      "date_end": "2026-12-22",
+      "year": 2026,
+      "partial_daily": true,
+      "temperature": {
+        "absolute": {
+          "file": "era5_land_europe/running/maps/temperature_running_year_absolute.png",
+          "unit": "°C",
+          "label": "Temperatur"
+        },
+        "anomaly": {
+          "file": "era5_land_europe/running/maps/temperature_running_year_anomaly.png",
+          "unit": "K",
+          "label": "Abweichung 1991–2020"
+        },
+        "stats": {
+          "current": 9.956484812838282,
+          "reference": 9.067001216307528,
+          "difference": 0.8894835965307539
+        }
+      },
+      "precipitation": {
+        "absolute": {
+          "file": "era5_land_europe/running/maps/precipitation_running_year_absolute.png",
+          "unit": "mm",
+          "label": "Niederschlag"
+        },
+        "percent": {
+          "file": "era5_land_europe/running/maps/precipitation_running_year_percent.png",
+          "unit": "%",
+          "label": "Prozent vom Mittel 1991–2020"
+        },
+        "stats": {
+          "current": 774.5654010577334,
+          "reference": 760.014792945097,
+          "percent": 101.91451643411466
+        }
+      },
+      "completed_months": [
+        "2026-01",
+        "2026-02",
+        "2026-03",
+        "2026-04",
+        "2026-05",
+        "2026-06",
+        "2026-07",
+        "2026-08",
+        "2026-09",
+        "2026-10",
+        "2026-11"
+      ],
+      "partial_month": 12
+    },
     "running_winter": {
       "id": "running_winter",
-      "label": "Winter 2026/27 bis 21.12.",
+      "label": "Winter 2026/27 bis 22.12.",
       "date_start": "2026-12-01",
-      "date_end": "2026-12-21",
+      "date_end": "2026-12-22",
       "year": 2026,
       "partial_daily": true,
       "temperature": {
@@ -83,9 +139,9 @@
           "label": "Abweichung 1991–2020"
         },
         "stats": {
-          "current": 0.47569259739044,
-          "reference": 0.33322895901962124,
-          "difference": 0.14246363837081877
+          "current": 0.5934104659235662,
+          "reference": 0.28006317743931963,
+          "difference": 0.31334728848424653
         }
       },
       "precipitation": {
@@ -100,9 +156,9 @@
           "label": "Prozent vom Mittel 1991–2020"
         },
         "stats": {
-          "current": 44.81420994223896,
-          "reference": 46.16721768202016,
-          "percent": 97.06933229309999
+          "current": 47.114698461456975,
+          "reference": 48.33167491531673,
+          "percent": 97.48203128488294
         }
       },
       "completed_months": [],
