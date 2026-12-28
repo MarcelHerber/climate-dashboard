@@ -29,6 +29,7 @@ GZIP_DIRS = [
     "data/satellite_mslp",
     "ifs_weekly_europe",
     "ifs_weekly_arctic",
+    "station_archive",
     "station_snow_height_years",
     "station_snow_height_profiles",
     "ace",

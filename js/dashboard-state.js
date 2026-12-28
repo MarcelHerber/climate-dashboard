@@ -22,7 +22,9 @@ function restoreDashboardControls(root=document){
   root.querySelectorAll("select[id], input[id]").forEach(control=>{
     // Mobile navigation mirrors dashboardState.tab and must never restore
     // a stale independent value when other station selects are populated.
+    // Das Stationsarchiv verwaltet die voneinander abhängigen Felder selbst.
     if(control.id==="mobileTabSelect")return;
+    if(control.closest("#stationArchive"))return;
     if(window.isDashboardLazyPending?.(control))return;
     const saved=dashboardState[control.id];
     if(saved===undefined) return;
@@ -178,18 +180,20 @@ function initializeDashboardState(){
   document.addEventListener("input",event=>{
     if(restoringDashboardControls)return;
     const control=event.target;
+    if(control.closest?.("#stationArchive"))return;
     if(!(control instanceof HTMLInputElement) || !control.id || control.type!=="search") return;
     persistDashboardState(control.id,control.value);
   });
   document.addEventListener("change",event=>{
     if(restoringDashboardControls)return;
     const control=event.target;
+    if(control.closest?.("#stationArchive"))return;
     if(!(control instanceof HTMLSelectElement || control instanceof HTMLInputElement) || !control.id) return;
     if(control.id==="mobileTabSelect")return; // persisted by switchTab only
     persistDashboardState(control.id,control.type==="checkbox"?control.checked:control.value);
   });
   const observer=new MutationObserver(()=>window.setTimeout(restoreDashboardControls,0));
-  document.querySelectorAll("select[id]").forEach(select=>observer.observe(select,{childList:true}));
+  document.querySelectorAll("select[id]").forEach(select=>{if(!select.closest("#stationArchive"))observer.observe(select,{childList:true});});
   window.setTimeout(()=>{
     restoreDashboardControls();
     switchTab(dashboardState.tab||"overview",{persist:false});

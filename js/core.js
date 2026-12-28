@@ -327,6 +327,7 @@ function switchTab(tab,{persist=true}={}){
   if(tab==="europeStations") whenTabModulesReady(tab,()=>ensureEuropeStationMap());
   if(tab==="state-monthly-ensemble") whenTabModulesReady(tab,()=>window.ensureStateMonthlyEnsembleLoaded?.());
   if(tab==="gebietsmittelArchive") whenTabModulesReady(tab,()=>window.ensureGebietsmittelArchiveLoaded?.(monthlyData));
+  if(tab==="stationArchive") whenTabModulesReady(tab,()=>window.ensureStationArchiveLoaded?.());
   if(tab==="t850-ensembles") whenTabModulesReady(tab,()=>window.mountT850Ensembles());
   if(tab==="sst-europe") whenTabModulesReady(tab,()=>window.mountSstEurope());
   if(tab==="monthly") window.setTimeout(()=>{

@@ -13,7 +13,7 @@
       ["feiertagsextremwerte.html","Feiertags-Extreme"],["weisse_weihnachten.html","Weiße Weihnachten"]]},
     {id:"stations",name:"Stationen",items:[
       ["current","Aktuelle DWD-Stationen"],["stationObservations","Stations-Messwerte"],
-      ["stationProfile","Stationsprofil"],["station_jahresanalyse.html","Jahresdiagramme · DWD-Stationen"],["stations_rekordlabor.html","Stationsrekorde & Wetterumschwünge"],["stations_temperaturgegensatz.html","Temperaturgegensätze"],["stations_temperaturspanne.html","Jährliche Temperaturspanne"],["stationPrecip","Stationsniederschlag"],
+      ["stationProfile","Stationsprofil"],["stationArchive","Stationsarchiv"],["station_jahresanalyse.html","Jahresdiagramme · DWD-Stationen"],["stations_rekordlabor.html","Stationsrekorde & Wetterumschwünge"],["stations_temperaturgegensatz.html","Temperaturgegensätze"],["stations_temperaturspanne.html","Jährliche Temperaturspanne"],["stationPrecip","Stationsniederschlag"],
       ["stationSnow","Schneehöhe"],["stationClimateDays","Stations-Kenntage"],
       ["stationHeatwaves","Stations-Hitzewellen"],["maps","Stationskarten"],["records","Stationsrekorde"]]},
     {id:"europe",name:"Europa & Prognosen",items:[

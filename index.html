@@ -1239,6 +1239,7 @@ details.hyras-rank-card > summary.hyras-rank-summary:focus-visible{outline:3px s
 <link rel="stylesheet" href="dashboard_cleanup.css?v=20261111-climatebars1">
 <link rel="stylesheet" href="dashboard_theme.css?v=20261103-contrast-v3">
 <link rel="stylesheet" href="gebietsmittel_archiv.css?v=20261117">
+<link rel="stylesheet" href="station_archiv.css?v=20261228">
 <script defer src="dashboard_export_hq.js?v=20261108"></script>
 <style>
 .overview-link-copy,
@@ -1390,6 +1391,7 @@ html[data-theme="dark"] .overview-more-links > summary {
           <button class="tab-button" data-nav-group="stations" onclick="switchTab('current')">Aktuelle DWD-Stationen</button>
           <button class="tab-button" data-nav-group="stations" onclick="switchTab('stationObservations')">Messwerte</button>
           <button class="tab-button" data-nav-group="stations" onclick="switchTab('stationProfile')">Stationsprofil</button>
+          <button class="tab-button" data-nav-group="stations" onclick="switchTab('stationArchive')">Stationsarchiv</button>
           <div class="nav-menu-divider"></div>
           <div class="nav-menu-heading">Auswertungen</div>
           <button class="tab-button" data-nav-group="stations" onclick="switchTab('stationPrecip')">Niederschlag</button>
@@ -2062,6 +2064,67 @@ html[data-theme="dark"] .overview-more-links > summary {
   </section>
 </div>
 <!-- ================= GEBIETSMITTEL ARCHIV END ================= -->
+<!-- ================= STATIONSARCHIV ================= -->
+<div id="stationArchive" class="tab-content">
+  <div class="section-header"><h2>Stationsarchiv</h2><p>Monatswerte der DWD-Stationen seit Messbeginn · Temperatur, Niederschlag und Sonnenschein mit Abweichungen vom Klimamittel.</p><span id="saStatus" class="section-status" role="status">Stationsliste wird geladen …</span></div>
+  <section class="ga-panel ga-controls" aria-label="Station auswählen">
+    <div class="ga-control sa-search"><label for="saSearch">Station suchen</label><input id="saSearch" type="search" autocomplete="off" placeholder="Name oder Stations-ID, z. B. Potsdam"><ul id="saHits" class="sa-hits" aria-label="Suchtreffer"></ul></div>
+    <div class="ga-control"><label for="saState">Bundesland</label><select id="saState"></select></div>
+    <div class="ga-control"><label for="saStation">Station</label><select id="saStation"></select></div>
+    <div class="ga-control"><label for="saYear">Archivjahr</label><select id="saYear"></select></div>
+    <div class="ga-control"><label for="saReference">Referenzperiode</label><select id="saReference"><option value="1991">1991–2020</option><option value="1981">1981–2010</option><option value="1971">1971–2000</option><option value="1961">1961–1990</option></select></div>
+    <div class="ga-control"><label for="saCompareYear">Vergleichsjahr</label><select id="saCompareYear"></select></div>
+    <div class="ga-actions"><button id="saPrev" type="button" class="ga-action" aria-label="Vorheriges Jahr">←</button><button id="saNext" type="button" class="ga-action" aria-label="Nächstes Jahr">→</button></div>
+  </section>
+  <section class="ga-panel">
+    <div class="ga-heading"><h3 id="saStationTitle">Station</h3></div>
+    <p id="saStationInfo" class="sa-info"></p>
+    <p id="saRefNote" class="sa-warn"></p>
+    <h4 id="saYearHeading" style="margin-top:14px">Jahresübersicht wird geladen …</h4>
+    <p class="ga-note">T = Temperaturabweichung in K · N = Niederschlag in % · S = Sonnenschein in % vom Klimamittel. Monat oder Jahreszeit anklicken. N steht bei reinen Niederschlagsstationen allein.</p>
+    <div id="saMonths" class="ga-grid" aria-label="Monate" style="margin-top:12px"></div>
+    <h4 class="ga-subtitle">Jahreszeiten und Jahresbilanz</h4>
+    <div id="saSeasons" class="ga-season-grid" aria-label="Jahreszeiten und Jahr"></div>
+    <div id="saLegends" class="ga-legends"></div>
+  </section>
+  <section class="ga-panel">
+    <div class="ga-heading"><h3 id="saDetailHeading">Monatsbilanz</h3></div>
+    <div id="saDetail" class="ga-detail-grid"></div>
+  </section>
+  <section class="ga-panel">
+    <div class="ga-heading"><h3>Jahresverlauf Januar bis Dezember</h3><div class="ga-actions"><button id="saBarPng" class="ga-action" type="button">PNG</button></div></div>
+    <div class="sa-row">
+      <select id="saBarParam" aria-label="Parameter"></select>
+      <select id="saBarMode" aria-label="Darstellung"><option value="anomaly">Abweichung vom Mittel</option><option value="value">Messwerte mit Mittel</option></select>
+      <select id="saBarAdd" aria-label="Jahr hinzufügen"></select>
+      <button id="saBarLast1" class="ga-action" type="button">Aktuelles Jahr</button>
+      <button id="saBarLast3" class="ga-action" type="button">Letzte 3 Jahre</button>
+      <button id="saBarLast5" class="ga-action" type="button">Letzte 5 Jahre</button>
+    </div>
+    <div id="saBarYears" class="sa-row" aria-label="Gewählte Jahre"></div>
+    <p id="saBarTitle" class="ga-muted"></p>
+    <div class="sa-chart"><canvas id="saBarChart"></canvas></div>
+    <p class="ga-note">Ein Jahr: Farbe nach Abweichung. Mehrere Jahre: eine Farbe je Jahr. Schraffiert = vorläufig aus Tageswerten; bei unvollständigen Monaten zeigen Niederschlag und Sonne keine Abweichung.</p>
+  </section>
+  <section class="ga-panel">
+    <div class="ga-heading"><div><h3>Entwicklung im Zeitverlauf</h3><p class="ga-muted" id="saTsTitle"></p></div><div class="ga-actions"><button id="saTsPng" class="ga-action" type="button">PNG</button></div></div>
+    <div class="sa-row">
+      <select id="saTsParam" aria-label="Parameter"></select>
+      <select id="saTsPeriod" aria-label="Zeitraum"><option value="year">Ganzes Jahr</option><option value="winter">Winter</option><option value="spring">Frühling</option><option value="summer">Sommer</option><option value="autumn">Herbst</option><option value="01">Januar</option><option value="02">Februar</option><option value="03">März</option><option value="04">April</option><option value="05">Mai</option><option value="06">Juni</option><option value="07">Juli</option><option value="08">August</option><option value="09">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Dezember</option></select>
+      <select id="saTsRolling" aria-label="Gleitendes Mittel"><option value="5">5-jähriges Mittel</option><option value="10">10-jähriges Mittel</option><option value="30">30-jähriges Mittel</option><option value="0">Kein gleitendes Mittel</option></select>
+    </div>
+    <div class="sa-chart"><canvas id="saTsChart"></canvas></div>
+    <div id="saTsLegend" class="sa-legend"></div>
+  </section>
+  <section class="ga-panel">
+    <div class="ga-heading"><h3>Historische Gesamtübersicht</h3><div class="ga-actions"><label for="saTableParam" class="ga-muted">Parameter</label><select id="saTableParam"></select><button id="saCsv" class="ga-action" type="button">CSV</button></div></div>
+    <div class="ga-heading"><p id="saTableCaption" class="ga-muted"></p><div id="saTableLegend" class="ga-table-legend"></div></div>
+    <div class="ga-table-wrap" role="region" tabindex="0" aria-label="Historische Abweichungstabelle, horizontal und vertikal scrollbar"><table class="ga-table"><thead id="saTableHead"></thead><tbody id="saTableBody"></tbody></table></div>
+    <p class="ga-note">Alle Jahre der Station · Zelle anklicken für die Jahresübersicht. Winter: Dezember des Vorjahres bis Februar. Abweichungen nur, wenn im Bezugszeitraum mindestens 29 von 30 Jahren vorliegen. Quelle: DWD Climate Data Center, monatliche Stationswerte; * vorläufig aus Tageswerten.</p>
+  </section>
+</div>
+<!-- ================= STATIONSARCHIV END ================= -->
+
 
 <!-- ================= GEBIETSMITTEL ================= -->
 <div id="monthly" class="tab-content">

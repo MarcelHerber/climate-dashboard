@@ -69,6 +69,10 @@ required_root_files=(
   optional_dashboard_modules.js
   gebietsmittel_archiv.js
   gebietsmittel_archiv.css
+  station_archiv.js
+  station_archiv.css
+  station_archive_index.json
+  station_archive_recent.json
   gebietsmittel_kenntage.html
   gebietsmittel_kenntage.js
   stratosphaere.html
@@ -258,6 +262,36 @@ done
 for file in hyras_regional.js hyras_temperature_interactive.js js/loader.js js/core.js js/uebersicht.js js/gebietsmittel.js js/extreme.js js/stationen-kenntage.js js/stationen-auswertungen.js js/schnee.js js/export-karten-vergleich.js js/stationsprofil.js js/hyras.js js/aktuell.js js/era5-land.js js/europa-stationen.js js/dashboard-state.js js/hyras-tmin.js js/bootstrap.js era5_stratosphere.js; do
   node --check "_site/$file"
 done
+
+# Stationsarchiv: nur die im Index ausgewiesenen Stationsdateien veröffentlichen.
+node --check _site/station_archiv.js
+python - <<'CHECK_ARCHIVE'
+import json
+import re
+from pathlib import Path
+from shutil import copyfile
+
+site = Path("_site")
+index = json.loads((site / "station_archive_index.json").read_text(encoding="utf-8"))
+recent = json.loads((site / "station_archive_recent.json").read_text(encoding="utf-8"))
+if not index["stations"] or index["archive_end"] != recent["archive_end"]:
+    raise SystemExit("Stationsarchiv: Index und aktuelle Daten passen nicht zusammen.")
+target = site / "station_archive"
+target.mkdir(exist_ok=True)
+for record in index["stations"]:
+    station = dict(zip(index["columns"], record, strict=True))
+    sid = station["id"]
+    if not re.fullmatch(r"[0-9]{5}", sid):
+        raise SystemExit(f"Ungültige Stations-ID: {sid}")
+    if station["archive"]:
+        src = Path("station_archive") / f"{sid}.json"
+        if json.loads(src.read_bytes())["id"] != sid:
+            raise SystemExit(f"Falsche Stations-ID in {src}")
+        copyfile(src, target / src.name)
+    elif sid not in recent["stations"]:
+        raise SystemExit(f"Keine Daten für Station {sid}")
+print(f"Stationsarchiv: {len(index['stations'])} Stationen geprüft und übernommen.")
+CHECK_ARCHIVE
 
 # WZ public-only table: explicitly validate the allowlisted data schema.
 python - <<'PY'
