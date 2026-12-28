@@ -2,7 +2,7 @@
  "version": 1,
  "ready": true,
  "year": 2026,
- "generated_at": "2026-12-28T22:12:02+00:00",
+ "generated_at": "2026-12-28T23:13:27+00:00",
  "stations_id": "1298911b49c7",
  "station_count": 6075,
  "default_date": "2026-12-26",
@@ -373,7 +373,7 @@
   "12-27": 2544,
   "12-28": 1163
  },
- "complete": true,
+ "complete": false,
  "units": "Temperaturen in Zehntelgrad Celsius (ganzzahlig); Tmean-Mittel gerundet auf Zehntelgrad",
  "references": [
   {
@@ -686,8 +686,9 @@
     "BE"
    ],
    "status": "ok",
-   "message": "30 Stationen, 29 mit Tageswertreihe, 14 mit Daten für 2026",
+   "message": "Aktueller Abruf fehlgeschlagen (JSONDecodeError: Expecting ':' delimiter: line 1 column 81936 (char 81935)). Gezeigt wird der letzte gültige Stand dieser Quelle bis 2026-12-27 (erfolgreicher Abruf 2026-12-28 21:44 UTC); 14 Stationen.",
    "notes": [
+    "Letzter gültiger Stand: Abruf fehlgeschlagen, Werte bis 2026-12-27 aus früheren Abrufen derselben Quelle; keine andere Quelle eingesetzt.",
     "Klimamittel: Außer Uccle nur aus AWS-Daten ab 2000 (die SYNOP-Fenstermaxima/-minima 1952-1999 sind nicht homogen zu AWS). Rekorde und Messjahre nutzen wie bisher alle Jahre."
    ],
    "stations": 14,
@@ -704,6 +705,10 @@
      "1981_2010": 1,
      "1991_2020": 3
     }
+   },
+   "stale": {
+    "reason": "JSONDecodeError: Expecting ':' delimiter: line 1 column 81936 (char 81935)",
+    "last_success_at": "2026-12-28T21:44:22+00:00"
    }
   },
   {
@@ -1022,7 +1027,19 @@
   }
  ],
  "missing": [],
- "stale": [],
+ "stale": [
+  {
+   "source": "rmi_be",
+   "label": "KMI/RMI Belgien",
+   "countries": [
+    "BE"
+   ],
+   "stage": "B2.1",
+   "latest_date": "2026-12-27",
+   "last_success_at": "2026-12-28T21:44:22+00:00",
+   "reason": "JSONDecodeError: Expecting ':' delimiter: line 1 column 81936 (char 81935)"
+  }
+ ],
  "by_country_default_date": {
   "AU": {
    "stations": 452,
@@ -1102,7 +1119,7 @@
  },
  "sizes_bytes": {
   "stations": 129372,
-  "calendar": 39287418,
+  "calendar": 39287429,
   "calendar_ref": 14639087
  },
  "kenntage": {
