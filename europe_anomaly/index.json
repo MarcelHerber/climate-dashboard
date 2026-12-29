@@ -2,13 +2,13 @@
  "version": 1,
  "ready": true,
  "year": 2026,
- "generated_at": "2026-12-28T23:13:27+00:00",
- "stations_id": "1298911b49c7",
- "station_count": 6075,
- "default_date": "2026-12-26",
- "data_through": "2026-12-26",
- "latest_date_any": "2026-12-28",
- "day_count": 362,
+ "generated_at": "2026-12-29T08:14:19+00:00",
+ "stations_id": "e4c6a04b9c58",
+ "station_count": 6077,
+ "default_date": "2026-12-27",
+ "data_through": "2026-12-27",
+ "latest_date_any": "2026-12-29",
+ "day_count": 363,
  "day_station_counts": {
   "01-01": 5931,
   "01-02": 5922,
@@ -367,13 +367,14 @@
   "12-21": 5600,
   "12-22": 5593,
   "12-23": 5589,
-  "12-24": 5446,
-  "12-25": 5444,
-  "12-26": 4638,
-  "12-27": 2544,
-  "12-28": 1163
+  "12-24": 5447,
+  "12-25": 5445,
+  "12-26": 4639,
+  "12-27": 4630,
+  "12-28": 1675,
+  "12-29": 311
  },
- "complete": false,
+ "complete": true,
  "units": "Temperaturen in Zehntelgrad Celsius (ganzzahlig); Tmean-Mittel gerundet auf Zehntelgrad",
  "references": [
   {
@@ -482,13 +483,13 @@
    "latest_date": "2026-12-27",
    "on_default_date": {
     "stations": 461,
-    "with_anomaly": 337,
+    "with_anomaly": 336,
     "by_ref": {
      "1951_1980": 215,
      "1961_1990": 226,
      "1971_2000": 247,
      "1981_2010": 277,
-     "1991_2020": 337
+     "1991_2020": 336
     }
    }
   },
@@ -500,21 +501,21 @@
     "FR"
    ],
    "status": "ok",
-   "message": "5526 Stationen, 5081 mit Tageswertreihe, 1978 mit Daten für 2026",
+   "message": "5528 Stationen, 5081 mit Tageswertreihe, 1980 mit Daten für 2026",
    "notes": [],
-   "stations": 1978,
+   "stations": 1980,
    "stations_with_engine": 1972,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-27",
+   "latest_date": "2026-12-28",
    "on_default_date": {
-    "stations": 1861,
-    "with_anomaly": 978,
+    "stations": 1868,
+    "with_anomaly": 981,
     "by_ref": {
      "1951_1980": 279,
      "1961_1990": 391,
-     "1971_2000": 478,
-     "1981_2010": 733,
-     "1991_2020": 978
+     "1971_2000": 479,
+     "1981_2010": 734,
+     "1991_2020": 981
     }
    }
   },
@@ -531,16 +532,16 @@
    "stations": 270,
    "stations_with_engine": 257,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-26",
+   "latest_date": "2026-12-27",
    "on_default_date": {
-    "stations": 263,
-    "with_anomaly": 167,
+    "stations": 266,
+    "with_anomaly": 169,
     "by_ref": {
-     "1951_1980": 98,
-     "1961_1990": 110,
-     "1971_2000": 129,
-     "1981_2010": 148,
-     "1991_2020": 167
+     "1951_1980": 101,
+     "1961_1990": 114,
+     "1971_2000": 132,
+     "1981_2010": 151,
+     "1991_2020": 169
     }
    }
   },
@@ -639,7 +640,7 @@
    "stations": 149,
    "stations_with_engine": 149,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-27",
+   "latest_date": "2026-12-28",
    "on_default_date": {
     "stations": 149,
     "with_anomaly": 109,
@@ -667,14 +668,14 @@
    "stations_without_meta": 15,
    "latest_date": "2026-12-26",
    "on_default_date": {
-    "stations": 18,
-    "with_anomaly": 18,
+    "stations": 0,
+    "with_anomaly": 0,
     "by_ref": {
-     "1951_1980": 10,
-     "1961_1990": 11,
-     "1971_2000": 11,
-     "1981_2010": 16,
-     "1991_2020": 18
+     "1951_1980": 0,
+     "1961_1990": 0,
+     "1971_2000": 0,
+     "1981_2010": 0,
+     "1991_2020": 0
     }
    }
   },
@@ -686,15 +687,14 @@
     "BE"
    ],
    "status": "ok",
-   "message": "Aktueller Abruf fehlgeschlagen (JSONDecodeError: Expecting ':' delimiter: line 1 column 81936 (char 81935)). Gezeigt wird der letzte gültige Stand dieser Quelle bis 2026-12-27 (erfolgreicher Abruf 2026-12-28 21:44 UTC); 14 Stationen.",
+   "message": "30 Stationen, 29 mit Tageswertreihe, 14 mit Daten für 2026",
    "notes": [
-    "Letzter gültiger Stand: Abruf fehlgeschlagen, Werte bis 2026-12-27 aus früheren Abrufen derselben Quelle; keine andere Quelle eingesetzt.",
     "Klimamittel: Außer Uccle nur aus AWS-Daten ab 2000 (die SYNOP-Fenstermaxima/-minima 1952-1999 sind nicht homogen zu AWS). Rekorde und Messjahre nutzen wie bisher alle Jahre."
    ],
    "stations": 14,
    "stations_with_engine": 14,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-27",
+   "latest_date": "2026-12-28",
    "on_default_date": {
     "stations": 14,
     "with_anomaly": 3,
@@ -705,10 +705,6 @@
      "1981_2010": 1,
      "1991_2020": 3
     }
-   },
-   "stale": {
-    "reason": "JSONDecodeError: Expecting ':' delimiter: line 1 column 81936 (char 81935)",
-    "last_success_at": "2026-12-28T21:44:22+00:00"
    }
   },
   {
@@ -752,7 +748,7 @@
    "stations": 65,
    "stations_with_engine": 63,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-28",
+   "latest_date": "2026-12-29",
    "on_default_date": {
     "stations": 64,
     "with_anomaly": 1,
@@ -783,13 +779,13 @@
    "latest_date": "2026-12-28",
    "on_default_date": {
     "stations": 211,
-    "with_anomaly": 53,
+    "with_anomaly": 51,
     "by_ref": {
-     "1951_1980": 44,
-     "1961_1990": 55,
-     "1971_2000": 61,
-     "1981_2010": 66,
-     "1991_2020": 53
+     "1951_1980": 43,
+     "1961_1990": 54,
+     "1971_2000": 60,
+     "1981_2010": 65,
+     "1991_2020": 51
     }
    }
   },
@@ -808,7 +804,7 @@
    "stations": 265,
    "stations_with_engine": 262,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-28",
+   "latest_date": "2026-12-29",
    "on_default_date": {
     "stations": 256,
     "with_anomaly": 72,
@@ -972,7 +968,7 @@
    "message": "160 Stationen, 160 mit Tageswertreihe, 160 mit Daten für 2026",
    "notes": [
     "Historie: ANM-Portal-Jahresdateien 1878–2025 (nur qc=0), 160 Stationen.",
-    "Laufendes Jahr: 137 Stationen aus der ANM-EDR-API (Datenstand 2026-12-27, Anschlusstest gegen das Portal bestanden), 23 aus der Portal-Jahresdatei (Datenstand 2026-12-26).",
+    "Laufendes Jahr: 137 Stationen aus der ANM-EDR-API (Datenstand 2026-12-27, Anschlusstest gegen das Portal bestanden), 23 aus der Portal-Jahresdatei (Datenstand 2026-12-27).",
     "EDR-Zeitstempel bezeichnen das Tagesende (00 UTC des Folgetags); der Anschlusstest prüft das je Station.",
     "3 EDR-Stationen ohne bestandenen Anschlusstest nutzen das Portal (Details: anm_ro_anschlusstest_2026.json)."
    ],
@@ -1012,7 +1008,7 @@
    "stations": 282,
    "stations_with_engine": 278,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-27",
+   "latest_date": "2026-12-28",
    "on_default_date": {
     "stations": 269,
     "with_anomaly": 64,
@@ -1027,19 +1023,7 @@
   }
  ],
  "missing": [],
- "stale": [
-  {
-   "source": "rmi_be",
-   "label": "KMI/RMI Belgien",
-   "countries": [
-    "BE"
-   ],
-   "stage": "B2.1",
-   "latest_date": "2026-12-27",
-   "last_success_at": "2026-12-28T21:44:22+00:00",
-   "reason": "JSONDecodeError: Expecting ':' delimiter: line 1 column 81936 (char 81935)"
-  }
- ],
+ "stale": [],
  "by_country_default_date": {
   "AU": {
    "stations": 452,
@@ -1057,13 +1041,13 @@
    "source": "meteoswiss_ch"
   },
   "CZ": {
-   "stations": 263,
-   "with_anomaly": 167,
+   "stations": 266,
+   "with_anomaly": 169,
    "source": "chmi_cz"
   },
   "DE": {
    "stations": 461,
-   "with_anomaly": 337,
+   "with_anomaly": 336,
    "source": "dwd_de"
   },
   "DK": {
@@ -1082,8 +1066,8 @@
    "source": "fmi_fi"
   },
   "FR": {
-   "stations": 1861,
-   "with_anomaly": 978,
+   "stations": 1868,
+   "with_anomaly": 981,
    "source": "meteofrance_fr"
   },
   "HU": {
@@ -1095,11 +1079,6 @@
    "stations": 269,
    "with_anomaly": 64,
    "source": "vedur_is"
-  },
-  "NL": {
-   "stations": 18,
-   "with_anomaly": 18,
-   "source": "knmi_nl"
   },
   "NO": {
    "stations": 256,
@@ -1113,14 +1092,14 @@
   },
   "SE": {
    "stations": 211,
-   "with_anomaly": 53,
+   "with_anomaly": 51,
    "source": "smhi_se"
   }
  },
  "sizes_bytes": {
-  "stations": 129372,
-  "calendar": 39287429,
-  "calendar_ref": 14639087
+  "stations": 129367,
+  "calendar": 39342509,
+  "calendar_ref": 14661038
  },
  "kenntage": {
   "history": "kenntage/history.json.gz",
@@ -1192,7 +1171,7 @@
    },
    "meteofrance_fr": {
     "available": 1972,
-    "total": 1978
+    "total": 1980
    },
    "rmi_be": {
     "available": 14,
@@ -1208,7 +1187,7 @@
    }
   },
   "historical_stations": 6035,
-  "current_stations": 6075,
+  "current_stations": 6077,
   "first_year": 1775,
   "last_year": 2025,
   "countries": {
