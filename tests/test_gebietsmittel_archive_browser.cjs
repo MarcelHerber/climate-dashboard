@@ -51,3 +51,55 @@ test('real archive renders, selection, comparative detail and narrow viewport',a
     assert.equal(overflow,false,'Only the historical table may scroll horizontally');
   }finally{await browser.close();}
 });
+
+test('annual card and table use the same provisional months and keep confirmed years authoritative',async()=>{
+  const fragment=markup.match(/<!-- ================= GEBIETSMITTEL ARCHIV START ================= -->([\s\S]*?)<!-- ================= GEBIETSMITTEL ARCHIV END ================= -->/);
+  const overview=fs.readFileSync('js/uebersicht.js','utf8');
+  const executablePath=process.env.CHROMIUM_PATH||(fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined);
+  const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox']});
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    await page.setContent(fragment[1].replace('class="tab-content"','class="tab-content active"'));
+    await page.addStyleTag({path:'gebietsmittel_archiv.css'});
+    await page.addScriptTag({content:overview.slice(overview.indexOf('function seasonForMonth('),overview.indexOf('function liveSeasonValue('))});
+    await page.addScriptTag({path:'gebietsmittel_archiv.js'});
+    await page.evaluate(()=>{
+      window.liveCalendarMonth=()=>'2024-12';
+      window.liveMonthlyLabel=r=>r.source;
+      window.liveMonthlyValue=(a,m,p)=>m==='2024-12'?{
+        value:{temp:10,rain:13,sun:10}[p],through:'2024-12-27',source:'DWD',
+        mode:window.partial?'observed':'forecast',complete:!window.partial
+      }:null;
+      const rows=[];
+      for(let y=1991;y<=2024;y++)for(let m=1;m<=12;m++){
+        const row={area:'Deutschland',date:y+'-'+String(m).padStart(2,'0'),temp:10,rain:1,sun:10};
+        if(y===2024&&m===2)row.temp=30;
+        if(y===2024&&m===12){row.temp=row.rain=null;window.december=row;}
+        if(y===2024&&m===6)window.june=row;
+        rows.push(row);
+      }
+      window.ensureGebietsmittelArchiveLoaded(rows);
+    });
+    const year=page.locator('#gaSeasons [data-period="year"]');
+    const values=()=>year.locator('.ga-band b').allTextContents();
+    const cell=page.locator('#gaTableBody tr').filter({hasText:'2024'}).locator('td:last-child button');
+    // 29 warm February days out of 366, 11 mm + 13 mm, already confirmed sunshine.
+    assert.deepEqual(await values(),['+1,6 K*','200 %*','100 %']);
+    assert.equal(await cell.innerText(),'+1,6 K*');
+    assert.equal(await year.locator('.ga-missing').count(),0);
+    await year.click();
+    assert.match(await page.locator('#gaDetail').innerText(),/Messwerte bis 27.12. · GEFS-Mittel bis 31.12./);
+    assert.equal(await page.locator('#gaDetail button:disabled').count(),2);
+    await page.selectOption('#gaParameter','rain');
+    assert.equal(await cell.innerText(),'200 %*');
+    await page.evaluate(()=>{window.partial=true;window.june.temp=null;window.refreshGebietsmittelArchive();});
+    assert.deepEqual(await values(),['–','24,0 mm*','100 %']);
+    assert.equal(await cell.innerText(),'24,0 mm*');
+    assert.match(await page.locator('#gaDetail').innerText(),/Teiljahr/);
+    await page.evaluate(()=>{window.december.rain=1;window.refreshGebietsmittelArchive();});
+    assert.equal(await cell.innerText(),'100 %');
+    await page.selectOption('#gaYear','2025');
+    assert.deepEqual(await values(),['–','–','–']);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  }finally{await browser.close();}
+});

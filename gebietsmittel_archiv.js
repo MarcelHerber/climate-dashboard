@@ -35,8 +35,39 @@
   function paint(node,d,p){const c=colorFor(d,p);if(c){node.style.backgroundColor=c;node.style.color=fg(c);}else node.classList.add('ga-missing');}
   function optionList(target,items,value){target.replaceChildren(...items.map(([v,l])=>{const opt=el('option','',l);opt.value=String(v);return opt;}));target.value=String(value);}
   function legend(target,p){const item=el('div','ga-legend');item.appendChild(el('strong','',PARAMS[p].label));const scale=el('div','ga-scale');for(const c of PARAMS[p].colors){const swatch=el('span');swatch.style.backgroundColor=c;scale.appendChild(swatch);}item.appendChild(scale);const labels=el('div','ga-scale-labels');for(const value of [PARAMS[p].min,PARAMS[p].neutral,PARAMS[p].max])labels.appendChild(el('span','',p==='temp'?`${value>0?'+':''}${value} K`:`${value} %`));item.appendChild(labels);target.appendChild(item);}
-  function valueCell(y,key,p){const official=valueFor(byDate(),y,key,p),normal=meanFor(key,p);const live=!finite(official)?(/^\d{2}$/.test(key)&&typeof liveMonthlyValue==="function"?liveMonthlyValue(area,dateKey(y,Number(key)),p):typeof liveSeasonValue==="function"&&["winter","spring","summer","autumn"].includes(key)?liveSeasonValue(area,y,key,p):null):null;const value=live?.value??official,d=live&&!live.complete?null:anomaly(value,normal,p);return {value,normal,d,live};}
-  function periodCard(key,name){const b=el('button','ga-period');b.type='button';b.dataset.period=key;b.setAttribute('aria-pressed',String(selected===key));b.appendChild(el('strong','ga-month-name',name));for(const p of params){const {value,d,live}=valueCell(year,key,p);const band=el('span','ga-band');paint(band,d,p);band.append(el('span','ga-abbr',{temp:'T',rain:'N',sun:'S'}[p]),el('b','',live?(live.complete?fmtAnomaly(d,p):fmtValue(value,p))+'*':fmtAnomaly(d,p)));if(live){band.style.outline='1px dashed currentColor';band.style.outlineOffset='-2px';}band.title=`${PARAMS[p].label}: ${fmtValue(value,p)} · ${fmtAnomaly(d,p)}${live?" · vorläufig: "+liveMonthlyLabel(live):""}`;b.appendChild(band);}b.addEventListener('click',()=>{selected=key;renderCards();renderDetail();});return b;}
+  function liveYearValue(y,p){
+    if(typeof liveCalendarMonth!=='function'||typeof combineSeason!=='function'||typeof liveMonthlyValue!=='function')return null;
+    const current=liveCalendarMonth(),currentYear=Number(current.slice(0,4));
+    // Keep a fully observed December visible during the January handover.
+    if(y!==currentYear&&!(y===currentYear-1&&current.endsWith('-01')))return null;
+    const months=keys(y,'year').map(([yr,m])=>dateKey(yr,m));
+    let observedThrough=null;
+    const result=combineSeason(months,current,p,m=>byDate().get(m)?.[p],m=>{
+      const r=liveMonthlyValue(area,m,p);
+      if(r?.mode==='forecast')observedThrough=r.through;
+      return r;
+    });
+    if(!result?.provisional)return null;
+    const {value,complete,through,approximate}=result;
+    const day=d=>d.slice(8)+'.'+d.slice(5,7)+'.';
+    const label=(observedThrough
+      ? 'Messwerte bis '+day(observedThrough)+' · GEFS-Mittel bis '+day(through)
+      : 'Messwerte bis '+day(through))+(complete?'':' · Teiljahr')+(approximate?' · flächengewichtete Näherung':'');
+    return {value,complete,label};
+  }
+  function liveValue(y,key,p){
+    if(key==='year')return liveYearValue(y,p);
+    if(/^\d{2}$/.test(key))return typeof liveMonthlyValue==='function'?liveMonthlyValue(area,dateKey(y,Number(key)),p):null;
+    return typeof liveSeasonValue==='function'?liveSeasonValue(area,y,key,p):null;
+  }
+  function valueCell(y,key,p){
+    const official=valueFor(byDate(),y,key,p),normal=meanFor(key,p);
+    const live=finite(official)?null:liveValue(y,key,p);
+    const value=live?.value??official,d=live&&!live.complete?null:anomaly(value,normal,p);
+    return {value,normal,d,live};
+  }
+  const liveLabel=r=>r.label??liveMonthlyLabel(r);
+  function periodCard(key,name){const b=el('button','ga-period');b.type='button';b.dataset.period=key;b.setAttribute('aria-pressed',String(selected===key));b.appendChild(el('strong','ga-month-name',name));for(const p of params){const {value,d,live}=valueCell(year,key,p);const band=el('span','ga-band');paint(band,d,p);band.append(el('span','ga-abbr',{temp:'T',rain:'N',sun:'S'}[p]),el('b','',live?(live.complete?fmtAnomaly(d,p):fmtValue(value,p))+'*':fmtAnomaly(d,p)));if(live){band.style.outline='1px dashed currentColor';band.style.outlineOffset='-2px';}band.title=`${PARAMS[p].label}: ${fmtValue(value,p)} · ${fmtAnomaly(d,p)}${live?" · vorläufig: "+liveLabel(live):""}`;b.appendChild(band);}b.addEventListener('click',()=>{selected=key;renderCards();renderDetail();});return b;}
   function renderCards(){const grid=$('gaMonths'),season=$('gaSeasons');grid.replaceChildren(...PERIODS.slice(0,12).map(x=>periodCard(...x)));season.replaceChildren(...PERIODS.slice(12).map(x=>periodCard(...x)));$('gaYearHeading').textContent=`${area} · ${year} · ${start}–${start+29}`;}
   function mapAvailable(p){return canCompare(byDate(),year,compareYear,selected,p)&&canCompare(index.get('Deutschland'),year,compareYear,selected,p);}
   function renderDetail(){
@@ -47,16 +78,16 @@
       const card=el('article','ga-detail-card');card.appendChild(el('strong','',PARAMS[p].label));
       const band=el('div','ga-detail-value',live&&!live.complete?fmtValue(value,p)+"*":fmtAnomaly(d,p)+(live?"*":""));paint(band,d,p);card.appendChild(band);
       card.appendChild(el('div','ga-absolute',`${live?"Vorläufig:":"Messwert:"} ${fmtValue(value,p)}`));
-      card.appendChild(el('div','ga-muted',`Klimamittel: ${fmtValue(normal,p)}`));
-      if(live){card.appendChild(el('div','ga-muted',liveMonthlyLabel(live)));if(live.details)card.appendChild(el('div','ga-muted',live.details.join(" · ")));}card.appendChild(el('div','ga-muted',live?'Nicht im bestätigten historischen Ranking':rank?`Rang ${rank.rank} von ${rank.count} (höchste zuerst)`:'Keine vollständigen Messwerte'));
-      if(compareYear!==null){const other=valueCell(compareYear,selected,p);card.appendChild(el('div','ga-muted',`${compareYear}: ${fmtValue(other.value,p)} · ${fmtAnomaly(other.d,p)}`));}
+      if(!live||live.complete)card.appendChild(el('div','ga-muted',`Klimamittel: ${fmtValue(normal,p)}`));
+      if(live){card.appendChild(el('div','ga-muted',liveLabel(live)));if(live.details)card.appendChild(el('div','ga-muted',live.details.join(" · ")));}card.appendChild(el('div','ga-muted',live?'Nicht im bestätigten historischen Ranking':rank?`Rang ${rank.rank} von ${rank.count} (höchste zuerst)`:'Keine vollständigen Messwerte'));
+      if(compareYear!==null){const other=valueCell(compareYear,selected,p);card.appendChild(el('div','ga-muted',`${compareYear}: ${fmtValue(other.value,p)}${other.live?'*':''}${finite(other.d)?' · '+fmtAnomaly(other.d,p):''}${other.live?' · '+liveLabel(other.live):''}`));}
       const map=el('button','ga-action','Kartenvergleich öffnen');map.type='button';map.disabled=!mapAvailable(p);
       if(map.disabled)map.title='Für mindestens eines der Vergleichsjahre fehlen vollständige Messwerte.';
       map.addEventListener('click',()=>openMap(p));card.appendChild(map);host.appendChild(card);
     }
   }
-  function renderTable(){const body=$('gaTableBody'),head=$('gaTableHead');const header=el('tr');header.appendChild(el('th','','Jahr'));for(const [key,label] of PERIODS){const h=el('th','',/^\d/.test(key)?label.slice(0,3):label);h.title=label;header.appendChild(h);}head.replaceChildren(header);const fragment=document.createDocumentFragment();for(const y of [...years].reverse()){const tr=el('tr');const th=el('th','',String(y));th.scope='row';tr.appendChild(th);for(const [key] of PERIODS){const {value,d,live}=valueCell(y,key,param);const td=el('td');const b=el('button','ga-table-cell',live?(live.complete?fmtAnomaly(d,param):fmtValue(value,param))+'*':fmtAnomaly(d,param));if(live){b.style.outline='1px dashed currentColor';b.style.outlineOffset='-2px';}b.type='button';paint(b,d,param);b.title=`${labelFor(key)} ${y}: ${fmtValue(value,param)}${live?" · vorläufig: "+liveMonthlyLabel(live):""}`;b.setAttribute('aria-label',`${labelFor(key)} ${y}, ${fmtAnomaly(d,param)}`);b.addEventListener('click',()=>{year=y;selected=key;$('gaYear').value=String(y);persist('gaYear',y);renderCards();renderDetail();$('gaYearHeading').scrollIntoView({block:'start',behavior:'smooth'});});td.appendChild(b);tr.appendChild(td);}fragment.appendChild(tr);}body.replaceChildren(fragment);$('gaTableLegend').replaceChildren();legend($('gaTableLegend'),param);$('gaTableCaption').textContent=`${PARAMS[param].label} · ${area} · ${start}–${start+29} · ${years[0]}–${years.at(-1)}`;}
-  function renderAll(){recalc();renderCards();renderDetail();renderTable();$('gaStatus').textContent=`DWD-Gebietsmittel · ${years.length} Archivjahre · bestätigte Monatswerte; * vorläufig (GEFS bis Monatsende, sonst bisheriger Messwert ohne Monatsabweichung). Laufende Jahreszeit: bestätigte Monate + vorläufiger aktueller Monat; bei Teiljahreszeiten absolute Werte ohne volle Saisonabweichung. CSV, Jahreswerte und historische Ränge nur bestätigt.`;}
+  function renderTable(){const body=$('gaTableBody'),head=$('gaTableHead');const header=el('tr');header.appendChild(el('th','','Jahr'));for(const [key,label] of PERIODS){const h=el('th','',/^\d/.test(key)?label.slice(0,3):label);h.title=label;header.appendChild(h);}head.replaceChildren(header);const fragment=document.createDocumentFragment();for(const y of [...years].reverse()){const tr=el('tr');const th=el('th','',String(y));th.scope='row';tr.appendChild(th);for(const [key] of PERIODS){const {value,d,live}=valueCell(y,key,param);const td=el('td');const b=el('button','ga-table-cell',live?(live.complete?fmtAnomaly(d,param):fmtValue(value,param))+'*':fmtAnomaly(d,param));if(live){b.style.outline='1px dashed currentColor';b.style.outlineOffset='-2px';}b.type='button';paint(b,d,param);b.title=`${labelFor(key)} ${y}: ${fmtValue(value,param)}${live?" · vorläufig: "+liveLabel(live):""}`;b.setAttribute('aria-label',`${labelFor(key)} ${y}, ${b.textContent}${live?', vorläufig, '+liveLabel(live):''}`);b.addEventListener('click',()=>{year=y;selected=key;$('gaYear').value=String(y);persist('gaYear',y);renderCards();renderDetail();$('gaYearHeading').scrollIntoView({block:'start',behavior:'smooth'});});td.appendChild(b);tr.appendChild(td);}fragment.appendChild(tr);}body.replaceChildren(fragment);$('gaTableLegend').replaceChildren();legend($('gaTableLegend'),param);$('gaTableCaption').textContent=`${PARAMS[param].label} · ${area} · ${start}–${start+29} · ${years[0]}–${years.at(-1)}`;}
+  function renderAll(){recalc();renderCards();renderDetail();renderTable();$('gaStatus').textContent=`DWD-Gebietsmittel · ${years.length} Archivjahre · * vorläufig. Jahreszeiten und Jahr enthalten die bestätigten Monate und den aktuellen Monat, sofern verfügbar mit GEFS-Mittel bis Monatsende. Abweichungen werden nur für vollständige Zeiträume berechnet. CSV und historische Ränge enthalten nur bestätigte Werte.`;}
   function persist(id,v){if(typeof persistDashboardState==='function')persistDashboardState(id,String(v));}
   function openMap(p){if(!mapAvailable(p))return;try{const set=(id,v)=>{const e=$(id);if(e&&[...e.options].some(o=>o.value===String(v))){e.value=String(v);persist(id,v);}};set('monthlyAreaSelect',area);set('paramSelect',p);set('monthSelect',selected);if(typeof monthlyObservedSelectionTouched!=='undefined')monthlyObservedSelectionTouched=true;set('monthlyReferenceSelect',`${start}-${start+29}`);if(typeof switchTab==='function')switchTab('monthly');if(typeof populateRegionalMapYears==='function')populateRegionalMapYears({preserve:false});set('regionalMapYearSelect',year);set('regionalMapYearBSelect',compareYear);set('regionalMapModeSelect',p==='temp'?'anomaly':'percent');const map=$('monthlyMapSection');if(map)map.open=true;if(typeof updateRegionalMap==='function')updateRegionalMap();window.setTimeout(()=>map?.scrollIntoView({behavior:'smooth',block:'start'}),180);}catch(e){console.error('Kartenvergleich Archiv',e);}}
   function download(blob,name){const u=URL.createObjectURL(blob),a=el('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);}
