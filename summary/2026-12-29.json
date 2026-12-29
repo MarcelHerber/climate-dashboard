@@ -1,0 +1,3669 @@
+{
+ "stand": "2026-12-29",
+ "archiv": {
+  "erster_tag": "2026-12-07",
+  "letzter_tag": "2026-12-29",
+  "tage": 23,
+  "fehlende_tage": []
+ },
+ "kriterien": {
+  "anteil_0_5": 0.9,
+  "mittlere_abweichung": 0.2,
+  "mindest_stationstage": 100,
+  "verschlechterung_pp": 2.0,
+  "verschlechterung_grad": 0.1
+ },
+ "intern_kontinent": {
+  "tmax | Afrika | produktion": {
+   "n": 2651,
+   "mean": 0.84,
+   "median": 0.6,
+   "nahe": 0.744,
+   "vortag": 0.05,
+   "folgetag": 0.053
+  },
+  "tmax | Afrika | sim_typisch": {
+   "n": 2638,
+   "mean": 0.82,
+   "median": 0.6,
+   "nahe": 0.743,
+   "vortag": 0.042,
+   "folgetag": 0.058
+  },
+  "tmax | Afrika | sim_morgen": {
+   "n": 2637,
+   "mean": 0.8,
+   "median": 0.6,
+   "nahe": 0.748,
+   "vortag": 0.039,
+   "folgetag": 0.05
+  },
+  "tmax | Afrika | sim_zeitraum": {
+   "n": 2631,
+   "mean": 0.79,
+   "median": 0.6,
+   "nahe": 0.751,
+   "vortag": 0.041,
+   "folgetag": 0.048
+  },
+  "tmax | Antarktis | produktion": {
+   "n": 201,
+   "mean": 0.99,
+   "median": 0.7,
+   "nahe": 0.677,
+   "vortag": 0.1,
+   "folgetag": 0.045
+  },
+  "tmax | Antarktis | sim_typisch": {
+   "n": 198,
+   "mean": 1.09,
+   "median": 0.9,
+   "nahe": 0.596,
+   "vortag": 0.081,
+   "folgetag": 0.086
+  },
+  "tmax | Antarktis | sim_morgen": {
+   "n": 201,
+   "mean": 0.96,
+   "median": 0.7,
+   "nahe": 0.667,
+   "vortag": 0.065,
+   "folgetag": 0.065
+  },
+  "tmax | Antarktis | sim_zeitraum": {
+   "n": 201,
+   "mean": 0.86,
+   "median": 0.6,
+   "nahe": 0.741,
+   "vortag": 0.065,
+   "folgetag": 0.04
+  },
+  "tmax | Asien | produktion": {
+   "n": 16478,
+   "mean": 0.6,
+   "median": 0.4,
+   "nahe": 0.822,
+   "vortag": 0.042,
+   "folgetag": 0.028
+  },
+  "tmax | Asien | sim_typisch": {
+   "n": 16475,
+   "mean": 0.55,
+   "median": 0.3,
+   "nahe": 0.84,
+   "vortag": 0.024,
+   "folgetag": 0.028
+  },
+  "tmax | Asien | sim_morgen": {
+   "n": 16476,
+   "mean": 0.55,
+   "median": 0.3,
+   "nahe": 0.84,
+   "vortag": 0.029,
+   "folgetag": 0.024
+  },
+  "tmax | Asien | sim_zeitraum": {
+   "n": 16457,
+   "mean": 0.52,
+   "median": 0.3,
+   "nahe": 0.853,
+   "vortag": 0.02,
+   "folgetag": 0.021
+  },
+  "tmax | Europa | produktion": {
+   "n": 7335,
+   "mean": 0.24,
+   "median": 0.1,
+   "nahe": 0.949,
+   "vortag": 0.007,
+   "folgetag": 0.006
+  },
+  "tmax | Europa | sim_typisch": {
+   "n": 7336,
+   "mean": 0.26,
+   "median": 0.1,
+   "nahe": 0.941,
+   "vortag": 0.008,
+   "folgetag": 0.016
+  },
+  "tmax | Europa | sim_morgen": {
+   "n": 7336,
+   "mean": 0.24,
+   "median": 0.1,
+   "nahe": 0.948,
+   "vortag": 0.007,
+   "folgetag": 0.011
+  },
+  "tmax | Europa | sim_zeitraum": {
+   "n": 7335,
+   "mean": 0.22,
+   "median": 0.1,
+   "nahe": 0.958,
+   "vortag": 0.004,
+   "folgetag": 0.005
+  },
+  "tmax | Nord- und Mittelamerika | produktion": {
+   "n": 17780,
+   "mean": 2.23,
+   "median": 1.0,
+   "nahe": 0.5,
+   "vortag": 0.369,
+   "folgetag": 0.135
+  },
+  "tmax | Nord- und Mittelamerika | sim_typisch": {
+   "n": 17759,
+   "mean": 1.49,
+   "median": 0.7,
+   "nahe": 0.577,
+   "vortag": 0.089,
+   "folgetag": 0.222
+  },
+  "tmax | Nord- und Mittelamerika | sim_morgen": {
+   "n": 17764,
+   "mean": 0.99,
+   "median": 0.6,
+   "nahe": 0.697,
+   "vortag": 0.053,
+   "folgetag": 0.096
+  },
+  "tmax | Nord- und Mittelamerika | sim_zeitraum": {
+   "n": 17723,
+   "mean": 0.68,
+   "median": 0.4,
+   "nahe": 0.806,
+   "vortag": 0.044,
+   "folgetag": 0.026
+  },
+  "tmax | Ozeanien, Südwestpazifik | produktion": {
+   "n": 4803,
+   "mean": 0.9,
+   "median": 0.7,
+   "nahe": 0.715,
+   "vortag": 0.037,
+   "folgetag": 0.035
+  },
+  "tmax | Ozeanien, Südwestpazifik | sim_typisch": {
+   "n": 4803,
+   "mean": 0.88,
+   "median": 0.7,
+   "nahe": 0.724,
+   "vortag": 0.03,
+   "folgetag": 0.033
+  },
+  "tmax | Ozeanien, Südwestpazifik | sim_morgen": {
+   "n": 4803,
+   "mean": 0.88,
+   "median": 0.7,
+   "nahe": 0.724,
+   "vortag": 0.03,
+   "folgetag": 0.032
+  },
+  "tmax | Ozeanien, Südwestpazifik | sim_zeitraum": {
+   "n": 4794,
+   "mean": 0.88,
+   "median": 0.7,
+   "nahe": 0.726,
+   "vortag": 0.03,
+   "folgetag": 0.031
+  },
+  "tmax | Südamerika | produktion": {
+   "n": 1619,
+   "mean": 0.84,
+   "median": 0.6,
+   "nahe": 0.717,
+   "vortag": 0.047,
+   "folgetag": 0.048
+  },
+  "tmax | Südamerika | sim_typisch": {
+   "n": 1619,
+   "mean": 0.82,
+   "median": 0.6,
+   "nahe": 0.722,
+   "vortag": 0.043,
+   "folgetag": 0.048
+  },
+  "tmax | Südamerika | sim_morgen": {
+   "n": 1619,
+   "mean": 0.75,
+   "median": 0.6,
+   "nahe": 0.747,
+   "vortag": 0.039,
+   "folgetag": 0.04
+  },
+  "tmax | Südamerika | sim_zeitraum": {
+   "n": 1619,
+   "mean": 0.79,
+   "median": 0.6,
+   "nahe": 0.733,
+   "vortag": 0.041,
+   "folgetag": 0.043
+  },
+  "tmin | Afrika | produktion": {
+   "n": 2670,
+   "mean": -0.56,
+   "median": -0.3,
+   "nahe": 0.838,
+   "vortag": 0.034,
+   "folgetag": 0.03
+  },
+  "tmin | Afrika | sim_typisch": {
+   "n": 2671,
+   "mean": -0.59,
+   "median": -0.3,
+   "nahe": 0.827,
+   "vortag": 0.036,
+   "folgetag": 0.038
+  },
+  "tmin | Afrika | sim_morgen": {
+   "n": 2670,
+   "mean": -0.56,
+   "median": -0.3,
+   "nahe": 0.838,
+   "vortag": 0.034,
+   "folgetag": 0.03
+  },
+  "tmin | Afrika | sim_zeitraum": {
+   "n": 2646,
+   "mean": -0.52,
+   "median": -0.2,
+   "nahe": 0.85,
+   "vortag": 0.031,
+   "folgetag": 0.031
+  },
+  "tmin | Antarktis | produktion": {
+   "n": 204,
+   "mean": -0.72,
+   "median": -0.5,
+   "nahe": 0.696,
+   "vortag": 0.064,
+   "folgetag": 0.039
+  },
+  "tmin | Antarktis | sim_typisch": {
+   "n": 205,
+   "mean": -0.75,
+   "median": -0.5,
+   "nahe": 0.673,
+   "vortag": 0.063,
+   "folgetag": 0.063
+  },
+  "tmin | Antarktis | sim_morgen": {
+   "n": 204,
+   "mean": -0.72,
+   "median": -0.5,
+   "nahe": 0.696,
+   "vortag": 0.064,
+   "folgetag": 0.039
+  },
+  "tmin | Antarktis | sim_zeitraum": {
+   "n": 205,
+   "mean": -0.54,
+   "median": -0.3,
+   "nahe": 0.78,
+   "vortag": 0.044,
+   "folgetag": 0.059
+  },
+  "tmin | Asien | produktion": {
+   "n": 16508,
+   "mean": -0.76,
+   "median": -0.4,
+   "nahe": 0.767,
+   "vortag": 0.056,
+   "folgetag": 0.031
+  },
+  "tmin | Asien | sim_typisch": {
+   "n": 16507,
+   "mean": -0.77,
+   "median": -0.4,
+   "nahe": 0.761,
+   "vortag": 0.055,
+   "folgetag": 0.035
+  },
+  "tmin | Asien | sim_morgen": {
+   "n": 16508,
+   "mean": -0.76,
+   "median": -0.4,
+   "nahe": 0.767,
+   "vortag": 0.056,
+   "folgetag": 0.031
+  },
+  "tmin | Asien | sim_zeitraum": {
+   "n": 16468,
+   "mean": -0.73,
+   "median": -0.4,
+   "nahe": 0.774,
+   "vortag": 0.051,
+   "folgetag": 0.031
+  },
+  "tmin | Europa | produktion": {
+   "n": 7339,
+   "mean": -0.51,
+   "median": -0.1,
+   "nahe": 0.839,
+   "vortag": 0.054,
+   "folgetag": 0.019
+  },
+  "tmin | Europa | sim_typisch": {
+   "n": 7339,
+   "mean": -0.52,
+   "median": -0.1,
+   "nahe": 0.836,
+   "vortag": 0.054,
+   "folgetag": 0.021
+  },
+  "tmin | Europa | sim_morgen": {
+   "n": 7339,
+   "mean": -0.51,
+   "median": -0.1,
+   "nahe": 0.839,
+   "vortag": 0.054,
+   "folgetag": 0.019
+  },
+  "tmin | Europa | sim_zeitraum": {
+   "n": 7339,
+   "mean": -0.49,
+   "median": -0.1,
+   "nahe": 0.848,
+   "vortag": 0.051,
+   "folgetag": 0.018
+  },
+  "tmin | Nord- und Mittelamerika | produktion": {
+   "n": 17678,
+   "mean": -1.78,
+   "median": -0.8,
+   "nahe": 0.545,
+   "vortag": 0.241,
+   "folgetag": 0.123
+  },
+  "tmin | Nord- und Mittelamerika | sim_typisch": {
+   "n": 17675,
+   "mean": -1.57,
+   "median": -1.1,
+   "nahe": 0.488,
+   "vortag": 0.149,
+   "folgetag": 0.148
+  },
+  "tmin | Nord- und Mittelamerika | sim_morgen": {
+   "n": 17678,
+   "mean": -1.78,
+   "median": -0.8,
+   "nahe": 0.545,
+   "vortag": 0.241,
+   "folgetag": 0.123
+  },
+  "tmin | Nord- und Mittelamerika | sim_zeitraum": {
+   "n": 17667,
+   "mean": -0.89,
+   "median": -0.6,
+   "nahe": 0.679,
+   "vortag": 0.053,
+   "folgetag": 0.063
+  },
+  "tmin | Ozeanien, Südwestpazifik | produktion": {
+   "n": 4833,
+   "mean": -0.4,
+   "median": -0.2,
+   "nahe": 0.904,
+   "vortag": 0.023,
+   "folgetag": 0.013
+  },
+  "tmin | Ozeanien, Südwestpazifik | sim_typisch": {
+   "n": 4833,
+   "mean": -0.4,
+   "median": -0.2,
+   "nahe": 0.904,
+   "vortag": 0.023,
+   "folgetag": 0.013
+  },
+  "tmin | Ozeanien, Südwestpazifik | sim_morgen": {
+   "n": 4833,
+   "mean": -0.4,
+   "median": -0.2,
+   "nahe": 0.904,
+   "vortag": 0.023,
+   "folgetag": 0.013
+  },
+  "tmin | Ozeanien, Südwestpazifik | sim_zeitraum": {
+   "n": 4720,
+   "mean": -0.4,
+   "median": -0.2,
+   "nahe": 0.907,
+   "vortag": 0.022,
+   "folgetag": 0.013
+  },
+  "tmin | Südamerika | produktion": {
+   "n": 1644,
+   "mean": -0.48,
+   "median": -0.3,
+   "nahe": 0.871,
+   "vortag": 0.028,
+   "folgetag": 0.026
+  },
+  "tmin | Südamerika | sim_typisch": {
+   "n": 1644,
+   "mean": -0.48,
+   "median": -0.3,
+   "nahe": 0.871,
+   "vortag": 0.028,
+   "folgetag": 0.026
+  },
+  "tmin | Südamerika | sim_morgen": {
+   "n": 1644,
+   "mean": -0.48,
+   "median": -0.3,
+   "nahe": 0.871,
+   "vortag": 0.028,
+   "folgetag": 0.026
+  },
+  "tmin | Südamerika | sim_zeitraum": {
+   "n": 1627,
+   "mean": -0.21,
+   "median": 0.0,
+   "nahe": 0.938,
+   "vortag": 0.015,
+   "folgetag": 0.015
+  }
+ },
+ "umfang": {
+  "stationstage": 25159,
+  "stationen": 819,
+  "ortstage": [
+   "2026-12-08",
+   "2026-12-23"
+  ],
+  "einzelmeldungen": 98611
+ },
+ "produktion_kontinent": {
+  "tmax | Nord- und Mittelamerika": {
+   "n": 12486,
+   "within": 0.518,
+   "mean": 1.64,
+   "median": 0.0,
+   "vortag": 0.442,
+   "folgetag": 0.002,
+   "keiner": 0.039,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Ozeanien, Südwestpazifik": {
+   "n": 96,
+   "within": 0.583,
+   "mean": -0.37,
+   "median": -0.1,
+   "vortag": 0.115,
+   "folgetag": 0.031,
+   "keiner": 0.271,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika": {
+   "n": 12481,
+   "within": 0.632,
+   "mean": -0.83,
+   "median": 0.0,
+   "vortag": 0.218,
+   "folgetag": 0.01,
+   "keiner": 0.14,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Ozeanien, Südwestpazifik": {
+   "n": 96,
+   "within": 0.646,
+   "mean": 0.24,
+   "median": 0.0,
+   "vortag": 0.083,
+   "folgetag": 0.021,
+   "keiner": 0.25,
+   "status": "zu wenige Daten"
+  }
+ },
+ "produktion_quelle": {
+  "tmax | Nord- und Mittelamerika | derived": {
+   "n": 65,
+   "within": 0.585,
+   "mean": -0.54,
+   "median": -0.5,
+   "vortag": 0.031,
+   "folgetag": 0.062,
+   "keiner": 0.323,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Nord- und Mittelamerika | reported": {
+   "n": 12421,
+   "within": 0.517,
+   "mean": 1.65,
+   "median": 0.0,
+   "vortag": 0.444,
+   "folgetag": 0.001,
+   "keiner": 0.037,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Ozeanien, Südwestpazifik | derived": {
+   "n": 51,
+   "within": 0.275,
+   "mean": -0.73,
+   "median": -0.6,
+   "vortag": 0.157,
+   "folgetag": 0.059,
+   "keiner": 0.51,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | reported": {
+   "n": 45,
+   "within": 0.933,
+   "mean": 0.04,
+   "median": 0.0,
+   "vortag": 0.067,
+   "folgetag": 0.0,
+   "keiner": 0.0,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika | derived": {
+   "n": 69,
+   "within": 0.319,
+   "mean": 0.97,
+   "median": 0.7,
+   "vortag": 0.072,
+   "folgetag": 0.043,
+   "keiner": 0.565,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika | reported": {
+   "n": 12412,
+   "within": 0.634,
+   "mean": -0.84,
+   "median": 0.0,
+   "vortag": 0.219,
+   "folgetag": 0.01,
+   "keiner": 0.137,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Ozeanien, Südwestpazifik | derived": {
+   "n": 51,
+   "within": 0.412,
+   "mean": 0.52,
+   "median": 0.6,
+   "vortag": 0.137,
+   "folgetag": 0.039,
+   "keiner": 0.412,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | reported": {
+   "n": 45,
+   "within": 0.911,
+   "mean": -0.08,
+   "median": 0.0,
+   "vortag": 0.022,
+   "folgetag": 0.0,
+   "keiner": 0.067,
+   "status": "zu wenige Daten"
+  }
+ },
+ "produktion_ghcn_quelle": {
+  "tmax | Nord- und Mittelamerika | 1": {
+   "n": 2516,
+   "within": 0.574,
+   "mean": 1.55,
+   "median": 0.0,
+   "vortag": 0.386,
+   "folgetag": 0.003,
+   "keiner": 0.037,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | C": {
+   "n": 9677,
+   "within": 0.497,
+   "mean": 1.7,
+   "median": 0.2,
+   "vortag": 0.466,
+   "folgetag": 0.001,
+   "keiner": 0.036,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | D": {
+   "n": 137,
+   "within": 0.781,
+   "mean": 0.32,
+   "median": 0.0,
+   "vortag": 0.109,
+   "folgetag": 0.007,
+   "keiner": 0.102,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | H": {
+   "n": 46,
+   "within": 0.63,
+   "mean": 0.64,
+   "median": 0.0,
+   "vortag": 0.087,
+   "folgetag": 0.043,
+   "keiner": 0.239,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Nord- und Mittelamerika | R": {
+   "n": 16,
+   "within": 0.5,
+   "mean": 2.08,
+   "median": 0.95,
+   "vortag": 0.5,
+   "folgetag": 0.0,
+   "keiner": 0.0,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Nord- und Mittelamerika | d": {
+   "n": 94,
+   "within": 0.67,
+   "mean": 0.88,
+   "median": 0.0,
+   "vortag": 0.16,
+   "folgetag": 0.0,
+   "keiner": 0.17,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | 1": {
+   "n": 31,
+   "within": 0.581,
+   "mean": -0.24,
+   "median": 0.0,
+   "vortag": 0.161,
+   "folgetag": 0.032,
+   "keiner": 0.226,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | D": {
+   "n": 48,
+   "within": 0.562,
+   "mean": -0.56,
+   "median": -0.5,
+   "vortag": 0.062,
+   "folgetag": 0.042,
+   "keiner": 0.333,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | H": {
+   "n": 17,
+   "within": 0.647,
+   "mean": -0.09,
+   "median": -0.1,
+   "vortag": 0.176,
+   "folgetag": 0.0,
+   "keiner": 0.176,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika | 1": {
+   "n": 2512,
+   "within": 0.676,
+   "mean": -0.6,
+   "median": 0.0,
+   "vortag": 0.147,
+   "folgetag": 0.009,
+   "keiner": 0.168,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | C": {
+   "n": 9677,
+   "within": 0.622,
+   "mean": -0.89,
+   "median": 0.0,
+   "vortag": 0.238,
+   "folgetag": 0.01,
+   "keiner": 0.13,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | D": {
+   "n": 136,
+   "within": 0.64,
+   "mean": -0.86,
+   "median": 0.0,
+   "vortag": 0.235,
+   "folgetag": 0.007,
+   "keiner": 0.118,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | H": {
+   "n": 46,
+   "within": 0.37,
+   "mean": -0.33,
+   "median": 0.0,
+   "vortag": 0.13,
+   "folgetag": 0.0,
+   "keiner": 0.5,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika | R": {
+   "n": 16,
+   "within": 0.75,
+   "mean": -0.14,
+   "median": -0.1,
+   "vortag": 0.0,
+   "folgetag": 0.0,
+   "keiner": 0.25,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika | d": {
+   "n": 94,
+   "within": 0.596,
+   "mean": -1.14,
+   "median": 0.0,
+   "vortag": 0.17,
+   "folgetag": 0.021,
+   "keiner": 0.213,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | 1": {
+   "n": 31,
+   "within": 0.677,
+   "mean": 0.35,
+   "median": 0.0,
+   "vortag": 0.065,
+   "folgetag": 0.032,
+   "keiner": 0.226,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | D": {
+   "n": 48,
+   "within": 0.604,
+   "mean": 0.34,
+   "median": 0.0,
+   "vortag": 0.083,
+   "folgetag": 0.0,
+   "keiner": 0.312,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | H": {
+   "n": 17,
+   "within": 0.706,
+   "mean": -0.25,
+   "median": -0.1,
+   "vortag": 0.118,
+   "folgetag": 0.059,
+   "keiner": 0.118,
+   "status": "zu wenige Daten"
+  }
+ },
+ "produktion_block": {
+  "tmax | 70": {
+   "n": 289,
+   "within": 0.747,
+   "mean": 0.47,
+   "median": 0.0,
+   "vortag": 0.104,
+   "folgetag": 0.003,
+   "keiner": 0.145,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 71": {
+   "n": 8860,
+   "within": 0.497,
+   "mean": 1.7,
+   "median": 0.2,
+   "vortag": 0.468,
+   "folgetag": 0.001,
+   "keiner": 0.035,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 72": {
+   "n": 2473,
+   "within": 0.569,
+   "mean": 1.58,
+   "median": 0.0,
+   "vortag": 0.39,
+   "folgetag": 0.004,
+   "keiner": 0.037,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 73": {
+   "n": 833,
+   "within": 0.508,
+   "mean": 1.65,
+   "median": 0.1,
+   "vortag": 0.444,
+   "folgetag": 0.001,
+   "keiner": 0.047,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 70": {
+   "n": 288,
+   "within": 0.635,
+   "mean": -1.06,
+   "median": 0.0,
+   "vortag": 0.181,
+   "folgetag": 0.01,
+   "keiner": 0.174,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 71": {
+   "n": 8860,
+   "within": 0.63,
+   "mean": -0.86,
+   "median": 0.0,
+   "vortag": 0.231,
+   "folgetag": 0.011,
+   "keiner": 0.128,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 72": {
+   "n": 2469,
+   "within": 0.669,
+   "mean": -0.58,
+   "median": 0.0,
+   "vortag": 0.148,
+   "folgetag": 0.009,
+   "keiner": 0.175,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 73": {
+   "n": 833,
+   "within": 0.535,
+   "mean": -1.18,
+   "median": 0.0,
+   "vortag": 0.304,
+   "folgetag": 0.006,
+   "keiner": 0.155,
+   "status": "nicht erfüllt"
+  }
+ },
+ "abgeleitet_kontinent": {
+  "tmax | Nord- und Mittelamerika": {
+   "n": 12332,
+   "within": 0.585,
+   "mean": -0.61,
+   "median": -0.5,
+   "vortag": 0.047,
+   "folgetag": 0.035,
+   "keiner": 0.334,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Ozeanien, Südwestpazifik": {
+   "n": 82,
+   "within": 0.256,
+   "mean": -0.85,
+   "median": -0.6,
+   "vortag": 0.134,
+   "folgetag": 0.061,
+   "keiner": 0.549,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika": {
+   "n": 12330,
+   "within": 0.466,
+   "mean": 0.85,
+   "median": 0.6,
+   "vortag": 0.065,
+   "folgetag": 0.044,
+   "keiner": 0.425,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Ozeanien, Südwestpazifik": {
+   "n": 82,
+   "within": 0.39,
+   "mean": 0.62,
+   "median": 0.6,
+   "vortag": 0.159,
+   "folgetag": 0.061,
+   "keiner": 0.39,
+   "status": "zu wenige Daten"
+  }
+ },
+ "meldungen_utc": {
+  "tmax | Nord- und Mittelamerika | 00 UTC": {
+   "n": 12150,
+   "within": 0.715,
+   "mean": -0.62,
+   "median": 0.0,
+   "vortag": 0.02,
+   "folgetag": 0.02,
+   "keiner": 0.246,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 06 UTC": {
+   "n": 12337,
+   "within": 0.505,
+   "mean": -0.42,
+   "median": 0.0,
+   "vortag": 0.342,
+   "folgetag": 0.008,
+   "keiner": 0.145,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 09 UTC": {
+   "n": 259,
+   "within": 0.934,
+   "mean": 0.0,
+   "median": 0.0,
+   "vortag": 0.054,
+   "folgetag": 0.0,
+   "keiner": 0.012,
+   "status": "erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 12 UTC": {
+   "n": 11991,
+   "within": 0.13,
+   "mean": 0.29,
+   "median": 0.1,
+   "vortag": 0.868,
+   "folgetag": 0.0,
+   "keiner": 0.002,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 18 UTC": {
+   "n": 12290,
+   "within": 0.489,
+   "mean": -1.38,
+   "median": -0.6,
+   "vortag": 0.063,
+   "folgetag": 0.029,
+   "keiner": 0.418,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Ozeanien, Südwestpazifik | 00 UTC": {
+   "n": 30,
+   "within": 0.967,
+   "mean": -0.04,
+   "median": 0.0,
+   "vortag": 0.0,
+   "folgetag": 0.0,
+   "keiner": 0.033,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | 06 UTC": {
+   "n": 31,
+   "within": 0.581,
+   "mean": -0.46,
+   "median": -0.5,
+   "vortag": 0.097,
+   "folgetag": 0.032,
+   "keiner": 0.29,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | 12 UTC": {
+   "n": 14,
+   "within": 0.5,
+   "mean": -0.18,
+   "median": -0.35,
+   "vortag": 0.429,
+   "folgetag": 0.0,
+   "keiner": 0.071,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | 18 UTC": {
+   "n": 31,
+   "within": 0.0,
+   "mean": -4.05,
+   "median": -3.9,
+   "vortag": 0.0,
+   "folgetag": 0.0,
+   "keiner": 1.0,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika | 00 UTC": {
+   "n": 12177,
+   "within": 0.627,
+   "mean": 0.91,
+   "median": 0.0,
+   "vortag": 0.047,
+   "folgetag": 0.015,
+   "keiner": 0.311,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 06 UTC": {
+   "n": 12336,
+   "within": 0.554,
+   "mean": 0.13,
+   "median": 0.0,
+   "vortag": 0.378,
+   "folgetag": 0.008,
+   "keiner": 0.06,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 09 UTC": {
+   "n": 260,
+   "within": 0.931,
+   "mean": 0.09,
+   "median": 0.1,
+   "vortag": 0.05,
+   "folgetag": 0.004,
+   "keiner": 0.015,
+   "status": "erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 12 UTC": {
+   "n": 12321,
+   "within": 0.37,
+   "mean": 1.35,
+   "median": 0.5,
+   "vortag": 0.148,
+   "folgetag": 0.024,
+   "keiner": 0.458,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 18 UTC": {
+   "n": 12247,
+   "within": 0.465,
+   "mean": 0.68,
+   "median": 0.0,
+   "vortag": 0.133,
+   "folgetag": 0.019,
+   "keiner": 0.383,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Ozeanien, Südwestpazifik | 00 UTC": {
+   "n": 44,
+   "within": 0.455,
+   "mean": 0.5,
+   "median": 0.55,
+   "vortag": 0.205,
+   "folgetag": 0.091,
+   "keiner": 0.25,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | 06 UTC": {
+   "n": 31,
+   "within": 0.419,
+   "mean": 0.77,
+   "median": 0.6,
+   "vortag": 0.258,
+   "folgetag": 0.129,
+   "keiner": 0.194,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | 12 UTC": {
+   "n": 31,
+   "within": 0.387,
+   "mean": 0.82,
+   "median": 0.6,
+   "vortag": 0.29,
+   "folgetag": 0.129,
+   "keiner": 0.194,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | 18 UTC": {
+   "n": 31,
+   "within": 0.935,
+   "mean": 0.02,
+   "median": 0.0,
+   "vortag": 0.0,
+   "folgetag": 0.0,
+   "keiner": 0.065,
+   "status": "zu wenige Daten"
+  }
+ },
+ "meldungen_ortszeit": {
+  "tmax | Nord- und Mittelamerika | 00–05 Uhr": {
+   "n": 12030,
+   "within": 0.126,
+   "mean": 0.06,
+   "median": 0.0,
+   "vortag": 0.808,
+   "folgetag": 0.003,
+   "keiner": 0.064,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 06–11 Uhr": {
+   "n": 12257,
+   "within": 0.268,
+   "mean": -0.93,
+   "median": -0.7,
+   "vortag": 0.431,
+   "folgetag": 0.02,
+   "keiner": 0.28,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 12–17 Uhr": {
+   "n": 12204,
+   "within": 0.667,
+   "mean": -0.72,
+   "median": 0.0,
+   "vortag": 0.035,
+   "folgetag": 0.02,
+   "keiner": 0.277,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 18–23 Uhr": {
+   "n": 12536,
+   "within": 0.78,
+   "mean": -0.53,
+   "median": 0.0,
+   "vortag": 0.018,
+   "folgetag": 0.014,
+   "keiner": 0.188,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Ozeanien, Südwestpazifik | 00–05 Uhr": {
+   "n": 14,
+   "within": 0.5,
+   "mean": -0.18,
+   "median": -0.35,
+   "vortag": 0.429,
+   "folgetag": 0.0,
+   "keiner": 0.071,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | 06–11 Uhr": {
+   "n": 31,
+   "within": 0.0,
+   "mean": -4.05,
+   "median": -3.9,
+   "vortag": 0.0,
+   "folgetag": 0.0,
+   "keiner": 1.0,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | 12–17 Uhr": {
+   "n": 30,
+   "within": 0.967,
+   "mean": -0.04,
+   "median": 0.0,
+   "vortag": 0.0,
+   "folgetag": 0.0,
+   "keiner": 0.033,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | 18–23 Uhr": {
+   "n": 31,
+   "within": 0.581,
+   "mean": -0.46,
+   "median": -0.5,
+   "vortag": 0.097,
+   "folgetag": 0.032,
+   "keiner": 0.29,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika | 00–05 Uhr": {
+   "n": 12327,
+   "within": 0.244,
+   "mean": 0.91,
+   "median": 0.6,
+   "vortag": 0.455,
+   "folgetag": 0.018,
+   "keiner": 0.284,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 06–11 Uhr": {
+   "n": 12258,
+   "within": 0.455,
+   "mean": 0.84,
+   "median": 0.0,
+   "vortag": 0.133,
+   "folgetag": 0.018,
+   "keiner": 0.393,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 12–17 Uhr": {
+   "n": 12217,
+   "within": 0.53,
+   "mean": 0.89,
+   "median": 0.0,
+   "vortag": 0.09,
+   "folgetag": 0.02,
+   "keiner": 0.36,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 18–23 Uhr": {
+   "n": 12539,
+   "within": 0.789,
+   "mean": 0.42,
+   "median": 0.0,
+   "vortag": 0.029,
+   "folgetag": 0.011,
+   "keiner": 0.171,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Ozeanien, Südwestpazifik | 00–05 Uhr": {
+   "n": 31,
+   "within": 0.387,
+   "mean": 0.82,
+   "median": 0.6,
+   "vortag": 0.29,
+   "folgetag": 0.129,
+   "keiner": 0.194,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | 06–11 Uhr": {
+   "n": 31,
+   "within": 0.935,
+   "mean": 0.02,
+   "median": 0.0,
+   "vortag": 0.0,
+   "folgetag": 0.0,
+   "keiner": 0.065,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | 12–17 Uhr": {
+   "n": 44,
+   "within": 0.455,
+   "mean": 0.5,
+   "median": 0.55,
+   "vortag": 0.205,
+   "folgetag": 0.091,
+   "keiner": 0.25,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | 18–23 Uhr": {
+   "n": 31,
+   "within": 0.419,
+   "mean": 0.77,
+   "median": 0.6,
+   "vortag": 0.258,
+   "folgetag": 0.129,
+   "keiner": 0.194,
+   "status": "zu wenige Daten"
+  }
+ },
+ "meldungen_zeitraum": {
+  "tmax | Nord- und Mittelamerika | nicht bestimmbar": {
+   "n": 1,
+   "within": 0.0,
+   "mean": -4.0,
+   "median": -4.0,
+   "vortag": 1.0,
+   "folgetag": 0.0,
+   "keiner": 0.0,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Nord- und Mittelamerika | unvereinbar schon mit 6 h": {
+   "n": 1281,
+   "within": 0.02,
+   "mean": -4.48,
+   "median": -3.9,
+   "vortag": 0.948,
+   "folgetag": 0.004,
+   "keiner": 0.028,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | vereinbar mit 12 h, nicht 24 h": {
+   "n": 8126,
+   "within": 0.396,
+   "mean": -1.63,
+   "median": -1.0,
+   "vortag": 0.009,
+   "folgetag": 0.046,
+   "keiner": 0.549,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | vereinbar mit 24 h": {
+   "n": 37985,
+   "within": 0.511,
+   "mean": -0.03,
+   "median": 0.0,
+   "vortag": 0.376,
+   "folgetag": 0.007,
+   "keiner": 0.106,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | vereinbar mit 6 h, nicht 12 h": {
+   "n": 1634,
+   "within": 0.032,
+   "mean": -3.74,
+   "median": -3.3,
+   "vortag": 0.06,
+   "folgetag": 0.043,
+   "keiner": 0.865,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Ozeanien, Südwestpazifik | vereinbar mit 12 h, nicht 24 h": {
+   "n": 31,
+   "within": 0.0,
+   "mean": -4.05,
+   "median": -3.9,
+   "vortag": 0.0,
+   "folgetag": 0.0,
+   "keiner": 1.0,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | vereinbar mit 24 h": {
+   "n": 74,
+   "within": 0.73,
+   "mean": -0.24,
+   "median": 0.0,
+   "vortag": 0.122,
+   "folgetag": 0.014,
+   "keiner": 0.135,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | vereinbar mit 6 h, nicht 12 h": {
+   "n": 1,
+   "within": 0.0,
+   "mean": -0.6,
+   "median": -0.6,
+   "vortag": 0.0,
+   "folgetag": 0.0,
+   "keiner": 1.0,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika | nicht bestimmbar": {
+   "n": 1,
+   "within": 1.0,
+   "mean": 0.0,
+   "median": 0.0,
+   "vortag": 0.0,
+   "folgetag": 0.0,
+   "keiner": 0.0,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika | unvereinbar schon mit 6 h": {
+   "n": 10,
+   "within": 0.1,
+   "mean": 1.31,
+   "median": 0.35,
+   "vortag": 0.1,
+   "folgetag": 0.1,
+   "keiner": 0.7,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika | vereinbar mit 12 h, nicht 24 h": {
+   "n": 4622,
+   "within": 0.381,
+   "mean": 1.23,
+   "median": 0.1,
+   "vortag": 0.008,
+   "folgetag": 0.032,
+   "keiner": 0.578,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | vereinbar mit 24 h": {
+   "n": 44267,
+   "within": 0.524,
+   "mean": 0.69,
+   "median": 0.0,
+   "vortag": 0.195,
+   "folgetag": 0.014,
+   "keiner": 0.267,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | vereinbar mit 6 h, nicht 12 h": {
+   "n": 441,
+   "within": 0.036,
+   "mean": 2.62,
+   "median": 2.2,
+   "vortag": 0.091,
+   "folgetag": 0.061,
+   "keiner": 0.812,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Ozeanien, Südwestpazifik | vereinbar mit 12 h, nicht 24 h": {
+   "n": 16,
+   "within": 0.375,
+   "mean": 1.16,
+   "median": 1.1,
+   "vortag": 0.188,
+   "folgetag": 0.125,
+   "keiner": 0.312,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | vereinbar mit 24 h": {
+   "n": 114,
+   "within": 0.588,
+   "mean": 0.39,
+   "median": 0.35,
+   "vortag": 0.175,
+   "folgetag": 0.07,
+   "keiner": 0.167,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Ozeanien, Südwestpazifik | vereinbar mit 6 h, nicht 12 h": {
+   "n": 7,
+   "within": 0.143,
+   "mean": 1.17,
+   "median": 1.1,
+   "vortag": 0.429,
+   "folgetag": 0.286,
+   "keiner": 0.143,
+   "status": "zu wenige Daten"
+  }
+ },
+ "meldungen_abstand": {
+  "tmax | Nord- und Mittelamerika | 12 h": {
+   "n": 184,
+   "within": 0.19,
+   "mean": -2.05,
+   "median": -1.7,
+   "vortag": 0.163,
+   "folgetag": 0.049,
+   "keiner": 0.598,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 24 h": {
+   "n": 81,
+   "within": 0.556,
+   "mean": -0.62,
+   "median": 0.0,
+   "vortag": 0.309,
+   "folgetag": 0.012,
+   "keiner": 0.123,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Nord- und Mittelamerika | 3 h": {
+   "n": 253,
+   "within": 0.933,
+   "mean": 0.0,
+   "median": 0.0,
+   "vortag": 0.055,
+   "folgetag": 0.0,
+   "keiner": 0.012,
+   "status": "erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 6 h": {
+   "n": 48137,
+   "within": 0.462,
+   "mean": -0.53,
+   "median": 0.0,
+   "vortag": 0.323,
+   "folgetag": 0.014,
+   "keiner": 0.2,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | andere": {
+   "n": 372,
+   "within": 0.43,
+   "mean": -1.18,
+   "median": 0.0,
+   "vortag": 0.081,
+   "folgetag": 0.024,
+   "keiner": 0.465,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Ozeanien, Südwestpazifik | 12 h": {
+   "n": 32,
+   "within": 0.031,
+   "mean": -3.93,
+   "median": -3.9,
+   "vortag": 0.0,
+   "folgetag": 0.0,
+   "keiner": 0.969,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | 24 h": {
+   "n": 14,
+   "within": 0.5,
+   "mean": -0.18,
+   "median": -0.35,
+   "vortag": 0.429,
+   "folgetag": 0.0,
+   "keiner": 0.071,
+   "status": "zu wenige Daten"
+  },
+  "tmax | Ozeanien, Südwestpazifik | 6 h": {
+   "n": 60,
+   "within": 0.767,
+   "mean": -0.26,
+   "median": 0.0,
+   "vortag": 0.05,
+   "folgetag": 0.017,
+   "keiner": 0.167,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika | 12 h": {
+   "n": 231,
+   "within": 0.429,
+   "mean": 0.49,
+   "median": 0.1,
+   "vortag": 0.19,
+   "folgetag": 0.039,
+   "keiner": 0.342,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 24 h": {
+   "n": 99,
+   "within": 0.535,
+   "mean": 0.52,
+   "median": 0.0,
+   "vortag": 0.172,
+   "folgetag": 0.0,
+   "keiner": 0.293,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Nord- und Mittelamerika | 3 h": {
+   "n": 509,
+   "within": 0.572,
+   "mean": 0.87,
+   "median": 0.1,
+   "vortag": 0.165,
+   "folgetag": 0.006,
+   "keiner": 0.257,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 6 h": {
+   "n": 48403,
+   "within": 0.506,
+   "mean": 0.76,
+   "median": 0.0,
+   "vortag": 0.177,
+   "folgetag": 0.017,
+   "keiner": 0.301,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | andere": {
+   "n": 99,
+   "within": 0.465,
+   "mean": 1.11,
+   "median": 0.3,
+   "vortag": 0.081,
+   "folgetag": 0.01,
+   "keiner": 0.444,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | 12 h": {
+   "n": 1,
+   "within": 1.0,
+   "mean": 0.5,
+   "median": 0.5,
+   "vortag": 0.0,
+   "folgetag": 0.0,
+   "keiner": 0.0,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | 24 h": {
+   "n": 14,
+   "within": 0.714,
+   "mean": -0.11,
+   "median": -0.05,
+   "vortag": 0.071,
+   "folgetag": 0.0,
+   "keiner": 0.214,
+   "status": "zu wenige Daten"
+  },
+  "tmin | Ozeanien, Südwestpazifik | 6 h": {
+   "n": 122,
+   "within": 0.516,
+   "mean": 0.59,
+   "median": 0.5,
+   "vortag": 0.205,
+   "folgetag": 0.098,
+   "keiner": 0.18,
+   "status": "nicht erfüllt"
+  }
+ },
+ "meldungen_block_utc": {
+  "tmax | 70 | 00 UTC": {
+   "n": 232,
+   "within": 0.578,
+   "mean": -0.95,
+   "median": -0.25,
+   "vortag": 0.039,
+   "folgetag": 0.039,
+   "keiner": 0.345,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 70 | 06 UTC": {
+   "n": 281,
+   "within": 0.555,
+   "mean": -0.21,
+   "median": 0.0,
+   "vortag": 0.071,
+   "folgetag": 0.032,
+   "keiner": 0.342,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 70 | 09 UTC": {
+   "n": 259,
+   "within": 0.934,
+   "mean": 0.0,
+   "median": 0.0,
+   "vortag": 0.054,
+   "folgetag": 0.0,
+   "keiner": 0.012,
+   "status": "erfüllt"
+  },
+  "tmax | 70 | 18 UTC": {
+   "n": 250,
+   "within": 0.384,
+   "mean": -1.52,
+   "median": 0.0,
+   "vortag": 0.076,
+   "folgetag": 0.02,
+   "keiner": 0.52,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 71 | 00 UTC": {
+   "n": 8808,
+   "within": 0.673,
+   "mean": -0.71,
+   "median": 0.0,
+   "vortag": 0.023,
+   "folgetag": 0.022,
+   "keiner": 0.282,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 71 | 06 UTC": {
+   "n": 8823,
+   "within": 0.612,
+   "mean": 0.11,
+   "median": 0.0,
+   "vortag": 0.388,
+   "folgetag": 0.0,
+   "keiner": 0.0,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 71 | 12 UTC": {
+   "n": 8715,
+   "within": 0.13,
+   "mean": 0.37,
+   "median": 0.2,
+   "vortag": 0.87,
+   "folgetag": 0.0,
+   "keiner": 0.0,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 71 | 18 UTC": {
+   "n": 8808,
+   "within": 0.553,
+   "mean": -1.19,
+   "median": -0.3,
+   "vortag": 0.06,
+   "folgetag": 0.025,
+   "keiner": 0.361,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 72 | 00 UTC": {
+   "n": 2250,
+   "within": 0.897,
+   "mean": -0.2,
+   "median": 0.0,
+   "vortag": 0.004,
+   "folgetag": 0.008,
+   "keiner": 0.09,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 72 | 06 UTC": {
+   "n": 2374,
+   "within": 0.137,
+   "mean": -2.57,
+   "median": -2.3,
+   "vortag": 0.125,
+   "folgetag": 0.039,
+   "keiner": 0.699,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 72 | 12 UTC": {
+   "n": 2393,
+   "within": 0.126,
+   "mean": 0.04,
+   "median": -0.5,
+   "vortag": 0.864,
+   "folgetag": 0.001,
+   "keiner": 0.01,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 72 | 18 UTC": {
+   "n": 2372,
+   "within": 0.212,
+   "mean": -2.25,
+   "median": -1.7,
+   "vortag": 0.077,
+   "folgetag": 0.048,
+   "keiner": 0.664,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 73 | 00 UTC": {
+   "n": 833,
+   "within": 0.695,
+   "mean": -0.7,
+   "median": 0.0,
+   "vortag": 0.016,
+   "folgetag": 0.024,
+   "keiner": 0.265,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 73 | 06 UTC": {
+   "n": 829,
+   "within": 0.423,
+   "mean": 0.12,
+   "median": 0.0,
+   "vortag": 0.577,
+   "folgetag": 0.0,
+   "keiner": 0.0,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 73 | 12 UTC": {
+   "n": 827,
+   "within": 0.133,
+   "mean": 0.22,
+   "median": 0.1,
+   "vortag": 0.867,
+   "folgetag": 0.0,
+   "keiner": 0.0,
+   "status": "nicht erfüllt"
+  },
+  "tmax | 73 | 18 UTC": {
+   "n": 833,
+   "within": 0.612,
+   "mean": -0.96,
+   "median": -0.2,
+   "vortag": 0.052,
+   "folgetag": 0.023,
+   "keiner": 0.313,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 70 | 00 UTC": {
+   "n": 260,
+   "within": 0.385,
+   "mean": 1.18,
+   "median": 0.5,
+   "vortag": 0.1,
+   "folgetag": 0.019,
+   "keiner": 0.496,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 70 | 06 UTC": {
+   "n": 281,
+   "within": 0.466,
+   "mean": 0.45,
+   "median": 0.0,
+   "vortag": 0.082,
+   "folgetag": 0.021,
+   "keiner": 0.431,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 70 | 09 UTC": {
+   "n": 260,
+   "within": 0.931,
+   "mean": 0.09,
+   "median": 0.1,
+   "vortag": 0.05,
+   "folgetag": 0.004,
+   "keiner": 0.015,
+   "status": "erfüllt"
+  },
+  "tmin | 70 | 12 UTC": {
+   "n": 284,
+   "within": 0.215,
+   "mean": 1.69,
+   "median": 0.6,
+   "vortag": 0.257,
+   "folgetag": 0.011,
+   "keiner": 0.518,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 70 | 18 UTC": {
+   "n": 250,
+   "within": 0.24,
+   "mean": 0.6,
+   "median": 0.5,
+   "vortag": 0.16,
+   "folgetag": 0.024,
+   "keiner": 0.576,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 71 | 00 UTC": {
+   "n": 8808,
+   "within": 0.673,
+   "mean": 0.85,
+   "median": 0.0,
+   "vortag": 0.041,
+   "folgetag": 0.01,
+   "keiner": 0.275,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 71 | 06 UTC": {
+   "n": 8822,
+   "within": 0.614,
+   "mean": 0.08,
+   "median": 0.0,
+   "vortag": 0.386,
+   "folgetag": 0.0,
+   "keiner": 0.0,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 71 | 12 UTC": {
+   "n": 8791,
+   "within": 0.354,
+   "mean": 1.38,
+   "median": 0.5,
+   "vortag": 0.16,
+   "folgetag": 0.023,
+   "keiner": 0.462,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 71 | 18 UTC": {
+   "n": 8762,
+   "within": 0.463,
+   "mean": 0.55,
+   "median": 0.0,
+   "vortag": 0.153,
+   "folgetag": 0.018,
+   "keiner": 0.365,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 72 | 00 UTC": {
+   "n": 2249,
+   "within": 0.462,
+   "mean": 1.12,
+   "median": 0.6,
+   "vortag": 0.064,
+   "folgetag": 0.036,
+   "keiner": 0.438,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 72 | 06 UTC": {
+   "n": 2374,
+   "within": 0.389,
+   "mean": 0.33,
+   "median": 0.1,
+   "vortag": 0.315,
+   "folgetag": 0.036,
+   "keiner": 0.26,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 72 | 12 UTC": {
+   "n": 2385,
+   "within": 0.443,
+   "mean": 1.18,
+   "median": 0.5,
+   "vortag": 0.089,
+   "folgetag": 0.033,
+   "keiner": 0.435,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 72 | 18 UTC": {
+   "n": 2374,
+   "within": 0.511,
+   "mean": 1.14,
+   "median": 0.0,
+   "vortag": 0.051,
+   "folgetag": 0.024,
+   "keiner": 0.415,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 73 | 00 UTC": {
+   "n": 833,
+   "within": 0.652,
+   "mean": 0.92,
+   "median": 0.0,
+   "vortag": 0.05,
+   "folgetag": 0.011,
+   "keiner": 0.287,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 73 | 06 UTC": {
+   "n": 829,
+   "within": 0.423,
+   "mean": 0.01,
+   "median": 0.0,
+   "vortag": 0.577,
+   "folgetag": 0.0,
+   "keiner": 0.0,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 73 | 12 UTC": {
+   "n": 833,
+   "within": 0.359,
+   "mean": 1.42,
+   "median": 0.4,
+   "vortag": 0.156,
+   "folgetag": 0.01,
+   "keiner": 0.475,
+   "status": "nicht erfüllt"
+  },
+  "tmin | 73 | 18 UTC": {
+   "n": 832,
+   "within": 0.431,
+   "mean": 0.74,
+   "median": 0.0,
+   "vortag": 0.143,
+   "folgetag": 0.014,
+   "keiner": 0.411,
+   "status": "nicht erfüllt"
+  }
+ },
+ "meldungen_profil": {
+  "tmax | Nord- und Mittelamerika | 00 UTC | 12 h": {
+   "n": 6785,
+   "within": 0.643,
+   "mean": -0.82,
+   "median": 0.0,
+   "vortag": 0.025,
+   "folgetag": 0.024,
+   "keiner": 0.308,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 00 UTC | 18 h": {
+   "n": 4219,
+   "within": 0.779,
+   "mean": -0.43,
+   "median": 0.0,
+   "vortag": 0.013,
+   "folgetag": 0.018,
+   "keiner": 0.191,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 00 UTC | 24 h": {
+   "n": 1146,
+   "within": 0.906,
+   "mean": -0.15,
+   "median": 0.0,
+   "vortag": 0.011,
+   "folgetag": 0.005,
+   "keiner": 0.078,
+   "status": "erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 06 UTC | 12 h": {
+   "n": 121,
+   "within": 0.537,
+   "mean": -0.24,
+   "median": 0.0,
+   "vortag": 0.116,
+   "folgetag": 0.058,
+   "keiner": 0.289,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 06 UTC | 24 h": {
+   "n": 9794,
+   "within": 0.595,
+   "mean": 0.11,
+   "median": 0.0,
+   "vortag": 0.399,
+   "folgetag": 0.0,
+   "keiner": 0.005,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 06 UTC | 6 h": {
+   "n": 2420,
+   "within": 0.138,
+   "mean": -2.56,
+   "median": -2.3,
+   "vortag": 0.122,
+   "folgetag": 0.038,
+   "keiner": 0.702,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 09 UTC | 24 h": {
+   "n": 259,
+   "within": 0.934,
+   "mean": 0.0,
+   "median": 0.0,
+   "vortag": 0.054,
+   "folgetag": 0.0,
+   "keiner": 0.012,
+   "status": "erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 12 UTC | 24 h": {
+   "n": 3193,
+   "within": 0.128,
+   "mean": 0.22,
+   "median": 0.0,
+   "vortag": 0.867,
+   "folgetag": 0.0,
+   "keiner": 0.005,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 12 UTC | 3 h": {
+   "n": 695,
+   "within": 0.135,
+   "mean": 0.44,
+   "median": 0.2,
+   "vortag": 0.865,
+   "folgetag": 0.0,
+   "keiner": 0.0,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 12 UTC | nicht bestimmbar": {
+   "n": 8073,
+   "within": 0.13,
+   "mean": 0.31,
+   "median": 0.2,
+   "vortag": 0.869,
+   "folgetag": 0.0,
+   "keiner": 0.002,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 18 UTC | 12 h": {
+   "n": 10780,
+   "within": 0.49,
+   "mean": -1.41,
+   "median": -0.6,
+   "vortag": 0.061,
+   "folgetag": 0.028,
+   "keiner": 0.42,
+   "status": "nicht erfüllt"
+  },
+  "tmax | Nord- und Mittelamerika | 18 UTC | 18 h": {
+   "n": 1483,
+   "within": 0.473,
+   "mean": -1.17,
+   "median": -0.6,
+   "vortag": 0.076,
+   "folgetag": 0.038,
+   "keiner": 0.413,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 00 UTC | 18 h": {
+   "n": 7350,
+   "within": 0.647,
+   "mean": 0.89,
+   "median": 0.0,
+   "vortag": 0.044,
+   "folgetag": 0.012,
+   "keiner": 0.297,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 00 UTC | 24 h": {
+   "n": 3917,
+   "within": 0.652,
+   "mean": 0.83,
+   "median": 0.0,
+   "vortag": 0.042,
+   "folgetag": 0.011,
+   "keiner": 0.295,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 00 UTC | 6 h": {
+   "n": 880,
+   "within": 0.35,
+   "mean": 1.37,
+   "median": 0.7,
+   "vortag": 0.097,
+   "folgetag": 0.061,
+   "keiner": 0.492,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 06 UTC | 12 h": {
+   "n": 707,
+   "within": 0.482,
+   "mean": 0.62,
+   "median": 0.5,
+   "vortag": 0.081,
+   "folgetag": 0.064,
+   "keiner": 0.373,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 06 UTC | 24 h": {
+   "n": 11542,
+   "within": 0.56,
+   "mean": 0.1,
+   "median": 0.0,
+   "vortag": 0.398,
+   "folgetag": 0.004,
+   "keiner": 0.038,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 09 UTC | 24 h": {
+   "n": 260,
+   "within": 0.931,
+   "mean": 0.09,
+   "median": 0.1,
+   "vortag": 0.05,
+   "folgetag": 0.004,
+   "keiner": 0.015,
+   "status": "erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 12 UTC | 12 h": {
+   "n": 4708,
+   "within": 0.337,
+   "mean": 1.37,
+   "median": 0.5,
+   "vortag": 0.175,
+   "folgetag": 0.022,
+   "keiner": 0.466,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 12 UTC | 18 h": {
+   "n": 7430,
+   "within": 0.387,
+   "mean": 1.35,
+   "median": 0.5,
+   "vortag": 0.132,
+   "folgetag": 0.026,
+   "keiner": 0.456,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 12 UTC | 24 h": {
+   "n": 183,
+   "within": 0.53,
+   "mean": 0.86,
+   "median": 0.0,
+   "vortag": 0.109,
+   "folgetag": 0.005,
+   "keiner": 0.355,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 18 UTC | 12 h": {
+   "n": 495,
+   "within": 0.4,
+   "mean": 0.85,
+   "median": 0.5,
+   "vortag": 0.079,
+   "folgetag": 0.022,
+   "keiner": 0.499,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 18 UTC | 24 h": {
+   "n": 10174,
+   "within": 0.472,
+   "mean": 0.57,
+   "median": 0.0,
+   "vortag": 0.146,
+   "folgetag": 0.018,
+   "keiner": 0.364,
+   "status": "nicht erfüllt"
+  },
+  "tmin | Nord- und Mittelamerika | 18 UTC | 6 h": {
+   "n": 1568,
+   "within": 0.438,
+   "mean": 1.32,
+   "median": 0.5,
+   "vortag": 0.061,
+   "folgetag": 0.029,
+   "keiner": 0.472,
+   "status": "nicht erfüllt"
+  }
+ },
+ "simulationen": {
+  "sim_typisch": {
+   "tmax | Nord- und Mittelamerika": {
+    "n": 12487,
+    "within": 0.702,
+    "mean": 0.86,
+    "median": 0.0,
+    "vortag": 0.021,
+    "folgetag": 0.11,
+    "keiner": 0.167,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Ozeanien, Südwestpazifik": {
+    "n": 96,
+    "within": 0.49,
+    "mean": -0.37,
+    "median": -0.5,
+    "vortag": 0.104,
+    "folgetag": 0.115,
+    "keiner": 0.292,
+    "status": "zu wenige Daten"
+   },
+   "tmin | Nord- und Mittelamerika": {
+    "n": 12484,
+    "within": 0.724,
+    "mean": -0.68,
+    "median": 0.0,
+    "vortag": 0.079,
+    "folgetag": 0.036,
+    "keiner": 0.161,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Ozeanien, Südwestpazifik": {
+    "n": 96,
+    "within": 0.635,
+    "mean": 0.22,
+    "median": 0.0,
+    "vortag": 0.094,
+    "folgetag": 0.021,
+    "keiner": 0.25,
+    "status": "zu wenige Daten"
+   }
+  },
+  "sim_morgen": {
+   "tmax | Nord- und Mittelamerika": {
+    "n": 12488,
+    "within": 0.867,
+    "mean": 0.35,
+    "median": 0.0,
+    "vortag": 0.011,
+    "folgetag": 0.035,
+    "keiner": 0.088,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Ozeanien, Südwestpazifik": {
+    "n": 96,
+    "within": 0.604,
+    "mean": -0.4,
+    "median": -0.15,
+    "vortag": 0.083,
+    "folgetag": 0.031,
+    "keiner": 0.281,
+    "status": "zu wenige Daten"
+   },
+   "tmin | Nord- und Mittelamerika": {
+    "n": 12481,
+    "within": 0.632,
+    "mean": -0.83,
+    "median": 0.0,
+    "vortag": 0.218,
+    "folgetag": 0.01,
+    "keiner": 0.14,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Ozeanien, Südwestpazifik": {
+    "n": 96,
+    "within": 0.646,
+    "mean": 0.24,
+    "median": 0.0,
+    "vortag": 0.083,
+    "folgetag": 0.021,
+    "keiner": 0.25,
+    "status": "zu wenige Daten"
+   }
+  },
+  "sim_zeitraum": {
+   "tmax | Nord- und Mittelamerika": {
+    "n": 12484,
+    "within": 0.92,
+    "mean": 0.06,
+    "median": 0.0,
+    "vortag": 0.033,
+    "folgetag": 0.004,
+    "keiner": 0.043,
+    "status": "erfüllt"
+   },
+   "tmax | Ozeanien, Südwestpazifik": {
+    "n": 96,
+    "within": 0.479,
+    "mean": -0.54,
+    "median": -0.55,
+    "vortag": 0.115,
+    "folgetag": 0.042,
+    "keiner": 0.365,
+    "status": "zu wenige Daten"
+   },
+   "tmin | Nord- und Mittelamerika": {
+    "n": 12484,
+    "within": 0.938,
+    "mean": -0.01,
+    "median": 0.0,
+    "vortag": 0.008,
+    "folgetag": 0.006,
+    "keiner": 0.048,
+    "status": "erfüllt"
+   },
+   "tmin | Ozeanien, Südwestpazifik": {
+    "n": 96,
+    "within": 0.5,
+    "mean": 0.37,
+    "median": 0.5,
+    "vortag": 0.156,
+    "folgetag": 0.052,
+    "keiner": 0.292,
+    "status": "zu wenige Daten"
+   }
+  }
+ },
+ "verschlechterung": {
+  "sim_typisch": [],
+  "sim_morgen": [],
+  "sim_zeitraum": []
+ },
+ "ssod": {
+  "kontinent": {
+   "tmax | Afrika | produktion": {
+    "n": 554,
+    "within": 0.191,
+    "mean": 2.94,
+    "median": 2.0,
+    "vortag": 0.06,
+    "folgetag": 0.076,
+    "keiner": 0.673,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Afrika | abgeleitet": {
+    "n": 173,
+    "within": 0.717,
+    "mean": 0.48,
+    "median": 0.0,
+    "vortag": 0.052,
+    "folgetag": 0.04,
+    "keiner": 0.191,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Afrika | sim_typisch": {
+    "n": 554,
+    "within": 0.184,
+    "mean": 2.66,
+    "median": 2.0,
+    "vortag": 0.083,
+    "folgetag": 0.072,
+    "keiner": 0.661,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Afrika | sim_morgen": {
+    "n": 554,
+    "within": 0.204,
+    "mean": 1.86,
+    "median": 1.6,
+    "vortag": 0.085,
+    "folgetag": 0.069,
+    "keiner": 0.643,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Afrika | sim_zeitraum": {
+    "n": 554,
+    "within": 0.204,
+    "mean": 1.9,
+    "median": 1.6,
+    "vortag": 0.083,
+    "folgetag": 0.07,
+    "keiner": 0.643,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Antarktis | produktion": {
+    "n": 284,
+    "within": 0.511,
+    "mean": 0.64,
+    "median": 0.4,
+    "vortag": 0.116,
+    "folgetag": 0.049,
+    "keiner": 0.324,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Antarktis | abgeleitet": {
+    "n": 194,
+    "within": 0.784,
+    "mean": 0.01,
+    "median": 0.0,
+    "vortag": 0.062,
+    "folgetag": 0.031,
+    "keiner": 0.124,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Antarktis | sim_typisch": {
+    "n": 284,
+    "within": 0.489,
+    "mean": 0.64,
+    "median": 0.5,
+    "vortag": 0.109,
+    "folgetag": 0.07,
+    "keiner": 0.331,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Antarktis | sim_morgen": {
+    "n": 284,
+    "within": 0.507,
+    "mean": 0.6,
+    "median": 0.5,
+    "vortag": 0.102,
+    "folgetag": 0.063,
+    "keiner": 0.327,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Antarktis | sim_zeitraum": {
+    "n": 284,
+    "within": 0.549,
+    "mean": 0.51,
+    "median": 0.4,
+    "vortag": 0.088,
+    "folgetag": 0.056,
+    "keiner": 0.306,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | produktion": {
+    "n": 3466,
+    "within": 0.335,
+    "mean": 1.17,
+    "median": 0.9,
+    "vortag": 0.104,
+    "folgetag": 0.07,
+    "keiner": 0.492,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | abgeleitet": {
+    "n": 2463,
+    "within": 0.681,
+    "mean": 0.47,
+    "median": 0.0,
+    "vortag": 0.05,
+    "folgetag": 0.035,
+    "keiner": 0.235,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | sim_typisch": {
+    "n": 3466,
+    "within": 0.344,
+    "mean": 1.11,
+    "median": 0.8,
+    "vortag": 0.101,
+    "folgetag": 0.078,
+    "keiner": 0.478,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | sim_morgen": {
+    "n": 3466,
+    "within": 0.345,
+    "mean": 1.12,
+    "median": 0.8,
+    "vortag": 0.102,
+    "folgetag": 0.074,
+    "keiner": 0.479,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | sim_zeitraum": {
+    "n": 3402,
+    "within": 0.356,
+    "mean": 1.11,
+    "median": 0.8,
+    "vortag": 0.096,
+    "folgetag": 0.072,
+    "keiner": 0.475,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Europa | produktion": {
+    "n": 1086,
+    "within": 0.617,
+    "mean": 0.61,
+    "median": 0.4,
+    "vortag": 0.062,
+    "folgetag": 0.055,
+    "keiner": 0.266,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Europa | abgeleitet": {
+    "n": 676,
+    "within": 0.817,
+    "mean": 0.17,
+    "median": 0.0,
+    "vortag": 0.031,
+    "folgetag": 0.015,
+    "keiner": 0.138,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Europa | sim_typisch": {
+    "n": 1086,
+    "within": 0.614,
+    "mean": 0.63,
+    "median": 0.4,
+    "vortag": 0.061,
+    "folgetag": 0.055,
+    "keiner": 0.27,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Europa | sim_morgen": {
+    "n": 1086,
+    "within": 0.619,
+    "mean": 0.61,
+    "median": 0.3,
+    "vortag": 0.062,
+    "folgetag": 0.054,
+    "keiner": 0.265,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Europa | sim_zeitraum": {
+    "n": 1086,
+    "within": 0.628,
+    "mean": 0.58,
+    "median": 0.3,
+    "vortag": 0.058,
+    "folgetag": 0.052,
+    "keiner": 0.262,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Nord- und Mittelamerika | produktion": {
+    "n": 134,
+    "within": 0.44,
+    "mean": 1.07,
+    "median": 0.5,
+    "vortag": 0.075,
+    "folgetag": 0.045,
+    "keiner": 0.44,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Nord- und Mittelamerika | abgeleitet": {
+    "n": 127,
+    "within": 0.535,
+    "mean": -0.37,
+    "median": -0.2,
+    "vortag": 0.0,
+    "folgetag": 0.039,
+    "keiner": 0.425,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Nord- und Mittelamerika | sim_typisch": {
+    "n": 133,
+    "within": 0.421,
+    "mean": 0.55,
+    "median": 0.0,
+    "vortag": 0.008,
+    "folgetag": 0.09,
+    "keiner": 0.481,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Nord- und Mittelamerika | sim_morgen": {
+    "n": 132,
+    "within": 0.5,
+    "mean": 0.24,
+    "median": 0.0,
+    "vortag": 0.008,
+    "folgetag": 0.045,
+    "keiner": 0.447,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Nord- und Mittelamerika | sim_zeitraum": {
+    "n": 134,
+    "within": 0.56,
+    "mean": 0.05,
+    "median": 0.0,
+    "vortag": 0.007,
+    "folgetag": 0.037,
+    "keiner": 0.396,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Ozeanien, Südwestpazifik | produktion": {
+    "n": 401,
+    "within": 0.319,
+    "mean": 1.04,
+    "median": 0.8,
+    "vortag": 0.137,
+    "folgetag": 0.067,
+    "keiner": 0.476,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Ozeanien, Südwestpazifik | abgeleitet": {
+    "n": 386,
+    "within": 0.648,
+    "mean": 0.14,
+    "median": 0.0,
+    "vortag": 0.096,
+    "folgetag": 0.047,
+    "keiner": 0.21,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Ozeanien, Südwestpazifik | sim_typisch": {
+    "n": 404,
+    "within": 0.295,
+    "mean": 1.02,
+    "median": 0.8,
+    "vortag": 0.144,
+    "folgetag": 0.072,
+    "keiner": 0.49,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Ozeanien, Südwestpazifik | sim_morgen": {
+    "n": 404,
+    "within": 0.295,
+    "mean": 1.02,
+    "median": 0.8,
+    "vortag": 0.144,
+    "folgetag": 0.072,
+    "keiner": 0.49,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Ozeanien, Südwestpazifik | sim_zeitraum": {
+    "n": 404,
+    "within": 0.295,
+    "mean": 1.02,
+    "median": 0.8,
+    "vortag": 0.144,
+    "folgetag": 0.072,
+    "keiner": 0.49,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Südamerika | produktion": {
+    "n": 143,
+    "within": 0.483,
+    "mean": 0.77,
+    "median": 0.6,
+    "vortag": 0.07,
+    "folgetag": 0.049,
+    "keiner": 0.399,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Südamerika | abgeleitet": {
+    "n": 106,
+    "within": 0.708,
+    "mean": -0.07,
+    "median": 0.0,
+    "vortag": 0.028,
+    "folgetag": 0.019,
+    "keiner": 0.245,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Südamerika | sim_typisch": {
+    "n": 143,
+    "within": 0.462,
+    "mean": 0.78,
+    "median": 0.6,
+    "vortag": 0.063,
+    "folgetag": 0.056,
+    "keiner": 0.42,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Südamerika | sim_morgen": {
+    "n": 143,
+    "within": 0.448,
+    "mean": 0.75,
+    "median": 0.6,
+    "vortag": 0.063,
+    "folgetag": 0.056,
+    "keiner": 0.434,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Südamerika | sim_zeitraum": {
+    "n": 143,
+    "within": 0.462,
+    "mean": 0.73,
+    "median": 0.6,
+    "vortag": 0.07,
+    "folgetag": 0.049,
+    "keiner": 0.42,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Afrika | produktion": {
+    "n": 555,
+    "within": 0.44,
+    "mean": -0.75,
+    "median": -0.6,
+    "vortag": 0.092,
+    "folgetag": 0.061,
+    "keiner": 0.407,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Afrika | abgeleitet": {
+    "n": 173,
+    "within": 0.59,
+    "mean": -0.87,
+    "median": -0.3,
+    "vortag": 0.087,
+    "folgetag": 0.058,
+    "keiner": 0.266,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Afrika | sim_typisch": {
+    "n": 555,
+    "within": 0.391,
+    "mean": -0.95,
+    "median": -0.7,
+    "vortag": 0.097,
+    "folgetag": 0.097,
+    "keiner": 0.414,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Afrika | sim_morgen": {
+    "n": 555,
+    "within": 0.44,
+    "mean": -0.75,
+    "median": -0.6,
+    "vortag": 0.092,
+    "folgetag": 0.061,
+    "keiner": 0.407,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Afrika | sim_zeitraum": {
+    "n": 546,
+    "within": 0.359,
+    "mean": -0.38,
+    "median": -0.4,
+    "vortag": 0.101,
+    "folgetag": 0.119,
+    "keiner": 0.421,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Antarktis | produktion": {
+    "n": 283,
+    "within": 0.495,
+    "mean": -0.6,
+    "median": -0.3,
+    "vortag": 0.226,
+    "folgetag": 0.049,
+    "keiner": 0.23,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Antarktis | abgeleitet": {
+    "n": 193,
+    "within": 0.575,
+    "mean": -0.15,
+    "median": 0.0,
+    "vortag": 0.259,
+    "folgetag": 0.036,
+    "keiner": 0.13,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Antarktis | sim_typisch": {
+    "n": 283,
+    "within": 0.491,
+    "mean": -0.62,
+    "median": -0.4,
+    "vortag": 0.223,
+    "folgetag": 0.064,
+    "keiner": 0.223,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Antarktis | sim_morgen": {
+    "n": 283,
+    "within": 0.495,
+    "mean": -0.6,
+    "median": -0.3,
+    "vortag": 0.226,
+    "folgetag": 0.049,
+    "keiner": 0.23,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Antarktis | sim_zeitraum": {
+    "n": 283,
+    "within": 0.527,
+    "mean": -0.48,
+    "median": -0.2,
+    "vortag": 0.208,
+    "folgetag": 0.064,
+    "keiner": 0.201,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | produktion": {
+    "n": 3451,
+    "within": 0.308,
+    "mean": -0.86,
+    "median": -0.6,
+    "vortag": 0.17,
+    "folgetag": 0.049,
+    "keiner": 0.473,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | abgeleitet": {
+    "n": 2458,
+    "within": 0.388,
+    "mean": -0.3,
+    "median": 0.0,
+    "vortag": 0.244,
+    "folgetag": 0.036,
+    "keiner": 0.332,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | sim_typisch": {
+    "n": 3451,
+    "within": 0.31,
+    "mean": -0.87,
+    "median": -0.6,
+    "vortag": 0.167,
+    "folgetag": 0.049,
+    "keiner": 0.474,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | sim_morgen": {
+    "n": 3451,
+    "within": 0.308,
+    "mean": -0.86,
+    "median": -0.6,
+    "vortag": 0.17,
+    "folgetag": 0.049,
+    "keiner": 0.473,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | sim_zeitraum": {
+    "n": 3318,
+    "within": 0.316,
+    "mean": -0.84,
+    "median": -0.5,
+    "vortag": 0.167,
+    "folgetag": 0.05,
+    "keiner": 0.467,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Europa | produktion": {
+    "n": 1081,
+    "within": 0.576,
+    "mean": -0.49,
+    "median": -0.2,
+    "vortag": 0.105,
+    "folgetag": 0.026,
+    "keiner": 0.292,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Europa | abgeleitet": {
+    "n": 674,
+    "within": 0.789,
+    "mean": -0.05,
+    "median": 0.0,
+    "vortag": 0.052,
+    "folgetag": 0.009,
+    "keiner": 0.15,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Europa | sim_typisch": {
+    "n": 1081,
+    "within": 0.576,
+    "mean": -0.5,
+    "median": -0.2,
+    "vortag": 0.105,
+    "folgetag": 0.028,
+    "keiner": 0.291,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Europa | sim_morgen": {
+    "n": 1081,
+    "within": 0.576,
+    "mean": -0.49,
+    "median": -0.2,
+    "vortag": 0.105,
+    "folgetag": 0.026,
+    "keiner": 0.292,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Europa | sim_zeitraum": {
+    "n": 1081,
+    "within": 0.582,
+    "mean": -0.45,
+    "median": -0.2,
+    "vortag": 0.1,
+    "folgetag": 0.025,
+    "keiner": 0.293,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Nord- und Mittelamerika | produktion": {
+    "n": 134,
+    "within": 0.463,
+    "mean": -1.31,
+    "median": -0.5,
+    "vortag": 0.052,
+    "folgetag": 0.037,
+    "keiner": 0.448,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Nord- und Mittelamerika | abgeleitet": {
+    "n": 127,
+    "within": 0.48,
+    "mean": -0.27,
+    "median": 0.0,
+    "vortag": 0.008,
+    "folgetag": 0.039,
+    "keiner": 0.472,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Nord- und Mittelamerika | sim_typisch": {
+    "n": 134,
+    "within": 0.418,
+    "mean": -1.28,
+    "median": -0.6,
+    "vortag": 0.03,
+    "folgetag": 0.082,
+    "keiner": 0.47,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Nord- und Mittelamerika | sim_morgen": {
+    "n": 134,
+    "within": 0.463,
+    "mean": -1.31,
+    "median": -0.5,
+    "vortag": 0.052,
+    "folgetag": 0.037,
+    "keiner": 0.448,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Nord- und Mittelamerika | sim_zeitraum": {
+    "n": 134,
+    "within": 0.433,
+    "mean": -1.01,
+    "median": -0.4,
+    "vortag": 0.037,
+    "folgetag": 0.067,
+    "keiner": 0.463,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Ozeanien, Südwestpazifik | produktion": {
+    "n": 407,
+    "within": 0.346,
+    "mean": -0.72,
+    "median": -0.5,
+    "vortag": 0.342,
+    "folgetag": 0.049,
+    "keiner": 0.263,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Ozeanien, Südwestpazifik | abgeleitet": {
+    "n": 386,
+    "within": 0.453,
+    "mean": -0.21,
+    "median": 0.0,
+    "vortag": 0.35,
+    "folgetag": 0.028,
+    "keiner": 0.168,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Ozeanien, Südwestpazifik | sim_typisch": {
+    "n": 407,
+    "within": 0.346,
+    "mean": -0.72,
+    "median": -0.5,
+    "vortag": 0.342,
+    "folgetag": 0.049,
+    "keiner": 0.263,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Ozeanien, Südwestpazifik | sim_morgen": {
+    "n": 407,
+    "within": 0.346,
+    "mean": -0.72,
+    "median": -0.5,
+    "vortag": 0.342,
+    "folgetag": 0.049,
+    "keiner": 0.263,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Ozeanien, Südwestpazifik | sim_zeitraum": {
+    "n": 405,
+    "within": 0.353,
+    "mean": -0.71,
+    "median": -0.5,
+    "vortag": 0.336,
+    "folgetag": 0.049,
+    "keiner": 0.262,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Südamerika | produktion": {
+    "n": 145,
+    "within": 0.469,
+    "mean": -1.0,
+    "median": -0.6,
+    "vortag": 0.11,
+    "folgetag": 0.097,
+    "keiner": 0.324,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Südamerika | abgeleitet": {
+    "n": 106,
+    "within": 0.613,
+    "mean": -0.67,
+    "median": -0.2,
+    "vortag": 0.075,
+    "folgetag": 0.075,
+    "keiner": 0.236,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Südamerika | sim_typisch": {
+    "n": 145,
+    "within": 0.469,
+    "mean": -1.0,
+    "median": -0.6,
+    "vortag": 0.11,
+    "folgetag": 0.097,
+    "keiner": 0.324,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Südamerika | sim_morgen": {
+    "n": 145,
+    "within": 0.469,
+    "mean": -1.0,
+    "median": -0.6,
+    "vortag": 0.11,
+    "folgetag": 0.097,
+    "keiner": 0.324,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Südamerika | sim_zeitraum": {
+    "n": 145,
+    "within": 0.566,
+    "mean": -0.63,
+    "median": -0.2,
+    "vortag": 0.103,
+    "folgetag": 0.069,
+    "keiner": 0.262,
+    "status": "nicht erfüllt"
+   }
+  },
+  "meldungen_utc": {
+   "tmax | Afrika | 00 UTC": {
+    "n": 318,
+    "within": 0.094,
+    "mean": 2.52,
+    "median": 2.25,
+    "vortag": 0.06,
+    "folgetag": 0.047,
+    "keiner": 0.799,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Afrika | 12 UTC": {
+    "n": 319,
+    "within": 0.15,
+    "mean": 1.8,
+    "median": 1.8,
+    "vortag": 0.066,
+    "folgetag": 0.05,
+    "keiner": 0.734,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Afrika | 18 UTC": {
+    "n": 535,
+    "within": 0.185,
+    "mean": 1.87,
+    "median": 1.6,
+    "vortag": 0.088,
+    "folgetag": 0.071,
+    "keiner": 0.656,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Antarktis | 00 UTC": {
+    "n": 114,
+    "within": 0.395,
+    "mean": 0.57,
+    "median": 0.5,
+    "vortag": 0.114,
+    "folgetag": 0.096,
+    "keiner": 0.395,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Antarktis | 12 UTC": {
+    "n": 149,
+    "within": 0.369,
+    "mean": 0.34,
+    "median": 0.4,
+    "vortag": 0.148,
+    "folgetag": 0.081,
+    "keiner": 0.403,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 01 UTC": {
+    "n": 152,
+    "within": 0.447,
+    "mean": 0.55,
+    "median": 0.4,
+    "vortag": 0.362,
+    "folgetag": 0.013,
+    "keiner": 0.178,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 02 UTC": {
+    "n": 151,
+    "within": 0.444,
+    "mean": 0.55,
+    "median": 0.4,
+    "vortag": 0.364,
+    "folgetag": 0.013,
+    "keiner": 0.179,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 03 UTC": {
+    "n": 342,
+    "within": 0.249,
+    "mean": 1.01,
+    "median": 1.0,
+    "vortag": 0.161,
+    "folgetag": 0.073,
+    "keiner": 0.518,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 04 UTC": {
+    "n": 153,
+    "within": 0.464,
+    "mean": 0.57,
+    "median": 0.5,
+    "vortag": 0.34,
+    "folgetag": 0.013,
+    "keiner": 0.183,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 05 UTC": {
+    "n": 152,
+    "within": 0.487,
+    "mean": 0.61,
+    "median": 0.5,
+    "vortag": 0.322,
+    "folgetag": 0.02,
+    "keiner": 0.171,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 07 UTC": {
+    "n": 154,
+    "within": 0.539,
+    "mean": 0.67,
+    "median": 0.4,
+    "vortag": 0.26,
+    "folgetag": 0.026,
+    "keiner": 0.175,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 08 UTC": {
+    "n": 144,
+    "within": 0.59,
+    "mean": 0.6,
+    "median": 0.5,
+    "vortag": 0.215,
+    "folgetag": 0.035,
+    "keiner": 0.16,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 10 UTC": {
+    "n": 152,
+    "within": 0.684,
+    "mean": 0.49,
+    "median": 0.4,
+    "vortag": 0.086,
+    "folgetag": 0.072,
+    "keiner": 0.158,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 11 UTC": {
+    "n": 151,
+    "within": 0.695,
+    "mean": 0.47,
+    "median": 0.4,
+    "vortag": 0.086,
+    "folgetag": 0.06,
+    "keiner": 0.159,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 12 UTC": {
+    "n": 2178,
+    "within": 0.332,
+    "mean": 1.12,
+    "median": 0.9,
+    "vortag": 0.099,
+    "folgetag": 0.084,
+    "keiner": 0.484,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 13 UTC": {
+    "n": 151,
+    "within": 0.695,
+    "mean": 0.47,
+    "median": 0.4,
+    "vortag": 0.086,
+    "folgetag": 0.06,
+    "keiner": 0.159,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 14 UTC": {
+    "n": 150,
+    "within": 0.693,
+    "mean": 0.47,
+    "median": 0.4,
+    "vortag": 0.087,
+    "folgetag": 0.06,
+    "keiner": 0.16,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 15 UTC": {
+    "n": 181,
+    "within": 0.376,
+    "mean": 0.99,
+    "median": 0.7,
+    "vortag": 0.066,
+    "folgetag": 0.061,
+    "keiner": 0.497,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 16 UTC": {
+    "n": 152,
+    "within": 0.697,
+    "mean": 0.46,
+    "median": 0.4,
+    "vortag": 0.086,
+    "folgetag": 0.059,
+    "keiner": 0.158,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 17 UTC": {
+    "n": 151,
+    "within": 0.636,
+    "mean": 0.49,
+    "median": 0.4,
+    "vortag": 0.159,
+    "folgetag": 0.04,
+    "keiner": 0.166,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 18 UTC": {
+    "n": 1106,
+    "within": 0.396,
+    "mean": 0.92,
+    "median": 0.7,
+    "vortag": 0.072,
+    "folgetag": 0.054,
+    "keiner": 0.477,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 19 UTC": {
+    "n": 151,
+    "within": 0.437,
+    "mean": 0.57,
+    "median": 0.5,
+    "vortag": 0.371,
+    "folgetag": 0.013,
+    "keiner": 0.179,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 20 UTC": {
+    "n": 151,
+    "within": 0.437,
+    "mean": 0.57,
+    "median": 0.5,
+    "vortag": 0.371,
+    "folgetag": 0.013,
+    "keiner": 0.179,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 22 UTC": {
+    "n": 150,
+    "within": 0.433,
+    "mean": 0.6,
+    "median": 0.5,
+    "vortag": 0.373,
+    "folgetag": 0.013,
+    "keiner": 0.18,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Asien | 23 UTC": {
+    "n": 151,
+    "within": 0.437,
+    "mean": 0.6,
+    "median": 0.5,
+    "vortag": 0.371,
+    "folgetag": 0.013,
+    "keiner": 0.179,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Europa | 06 UTC": {
+    "n": 128,
+    "within": 0.211,
+    "mean": -1.84,
+    "median": -1.4,
+    "vortag": 0.164,
+    "folgetag": 0.07,
+    "keiner": 0.555,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Europa | 18 UTC": {
+    "n": 1033,
+    "within": 0.591,
+    "mean": 0.42,
+    "median": 0.3,
+    "vortag": 0.048,
+    "folgetag": 0.061,
+    "keiner": 0.3,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Ozeanien, Südwestpazifik | 12 UTC": {
+    "n": 256,
+    "within": 0.344,
+    "mean": 1.12,
+    "median": 0.8,
+    "vortag": 0.121,
+    "folgetag": 0.066,
+    "keiner": 0.469,
+    "status": "nicht erfüllt"
+   },
+   "tmax | Südamerika | 00 UTC": {
+    "n": 142,
+    "within": 0.465,
+    "mean": 0.71,
+    "median": 0.6,
+    "vortag": 0.063,
+    "folgetag": 0.049,
+    "keiner": 0.423,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Afrika | 00 UTC": {
+    "n": 319,
+    "within": 0.317,
+    "mean": 0.96,
+    "median": 0.8,
+    "vortag": 0.132,
+    "folgetag": 0.066,
+    "keiner": 0.486,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Afrika | 06 UTC": {
+    "n": 537,
+    "within": 0.419,
+    "mean": -0.66,
+    "median": -0.5,
+    "vortag": 0.088,
+    "folgetag": 0.063,
+    "keiner": 0.43,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Afrika | 12 UTC": {
+    "n": 319,
+    "within": 0.467,
+    "mean": -0.1,
+    "median": -0.4,
+    "vortag": 0.075,
+    "folgetag": 0.05,
+    "keiner": 0.408,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Afrika | 18 UTC": {
+    "n": 320,
+    "within": 0.075,
+    "mean": 5.13,
+    "median": 4.3,
+    "vortag": 0.025,
+    "folgetag": 0.016,
+    "keiner": 0.884,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Antarktis | 00 UTC": {
+    "n": 157,
+    "within": 0.369,
+    "mean": -0.36,
+    "median": -0.1,
+    "vortag": 0.223,
+    "folgetag": 0.076,
+    "keiner": 0.331,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Antarktis | 12 UTC": {
+    "n": 102,
+    "within": 0.588,
+    "mean": -0.5,
+    "median": -0.4,
+    "vortag": 0.108,
+    "folgetag": 0.049,
+    "keiner": 0.255,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 00 UTC": {
+    "n": 1528,
+    "within": 0.23,
+    "mean": -0.23,
+    "median": -0.2,
+    "vortag": 0.339,
+    "folgetag": 0.042,
+    "keiner": 0.389,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 01 UTC": {
+    "n": 152,
+    "within": 0.658,
+    "mean": -0.05,
+    "median": -0.2,
+    "vortag": 0.257,
+    "folgetag": 0.033,
+    "keiner": 0.053,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 02 UTC": {
+    "n": 151,
+    "within": 0.669,
+    "mean": -0.02,
+    "median": -0.2,
+    "vortag": 0.238,
+    "folgetag": 0.026,
+    "keiner": 0.066,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 03 UTC": {
+    "n": 908,
+    "within": 0.191,
+    "mean": -0.99,
+    "median": -1.2,
+    "vortag": 0.107,
+    "folgetag": 0.058,
+    "keiner": 0.644,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 04 UTC": {
+    "n": 153,
+    "within": 0.68,
+    "mean": 0.03,
+    "median": -0.2,
+    "vortag": 0.242,
+    "folgetag": 0.026,
+    "keiner": 0.052,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 05 UTC": {
+    "n": 152,
+    "within": 0.684,
+    "mean": 0.03,
+    "median": -0.2,
+    "vortag": 0.243,
+    "folgetag": 0.026,
+    "keiner": 0.046,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 06 UTC": {
+    "n": 1119,
+    "within": 0.372,
+    "mean": -0.03,
+    "median": -0.2,
+    "vortag": 0.123,
+    "folgetag": 0.04,
+    "keiner": 0.465,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 07 UTC": {
+    "n": 154,
+    "within": 0.675,
+    "mean": 0.02,
+    "median": -0.2,
+    "vortag": 0.247,
+    "folgetag": 0.026,
+    "keiner": 0.052,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 08 UTC": {
+    "n": 144,
+    "within": 0.674,
+    "mean": 0.02,
+    "median": -0.2,
+    "vortag": 0.25,
+    "folgetag": 0.028,
+    "keiner": 0.049,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 10 UTC": {
+    "n": 152,
+    "within": 0.691,
+    "mean": 0.03,
+    "median": -0.2,
+    "vortag": 0.237,
+    "folgetag": 0.026,
+    "keiner": 0.046,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 11 UTC": {
+    "n": 151,
+    "within": 0.689,
+    "mean": 0.03,
+    "median": -0.2,
+    "vortag": 0.232,
+    "folgetag": 0.026,
+    "keiner": 0.053,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 13 UTC": {
+    "n": 151,
+    "within": 0.695,
+    "mean": 0.04,
+    "median": -0.2,
+    "vortag": 0.232,
+    "folgetag": 0.026,
+    "keiner": 0.046,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 14 UTC": {
+    "n": 150,
+    "within": 0.7,
+    "mean": 0.04,
+    "median": -0.15,
+    "vortag": 0.227,
+    "folgetag": 0.027,
+    "keiner": 0.047,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 16 UTC": {
+    "n": 152,
+    "within": 0.711,
+    "mean": 0.01,
+    "median": -0.2,
+    "vortag": 0.224,
+    "folgetag": 0.026,
+    "keiner": 0.039,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 17 UTC": {
+    "n": 151,
+    "within": 0.682,
+    "mean": 0.01,
+    "median": -0.1,
+    "vortag": 0.205,
+    "folgetag": 0.026,
+    "keiner": 0.086,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 19 UTC": {
+    "n": 151,
+    "within": 0.517,
+    "mean": -0.1,
+    "median": 0.0,
+    "vortag": 0.311,
+    "folgetag": 0.053,
+    "keiner": 0.119,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 20 UTC": {
+    "n": 151,
+    "within": 0.543,
+    "mean": -0.13,
+    "median": -0.1,
+    "vortag": 0.311,
+    "folgetag": 0.033,
+    "keiner": 0.113,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 22 UTC": {
+    "n": 150,
+    "within": 0.56,
+    "mean": -0.25,
+    "median": -0.2,
+    "vortag": 0.347,
+    "folgetag": 0.02,
+    "keiner": 0.073,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Asien | 23 UTC": {
+    "n": 151,
+    "within": 0.556,
+    "mean": -0.32,
+    "median": -0.3,
+    "vortag": 0.358,
+    "folgetag": 0.02,
+    "keiner": 0.066,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Europa | 03 UTC": {
+    "n": 193,
+    "within": 0.29,
+    "mean": 0.23,
+    "median": 0.1,
+    "vortag": 0.269,
+    "folgetag": 0.01,
+    "keiner": 0.43,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Europa | 06 UTC": {
+    "n": 1032,
+    "within": 0.458,
+    "mean": 0.04,
+    "median": -0.2,
+    "vortag": 0.143,
+    "folgetag": 0.031,
+    "keiner": 0.367,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Europa | 18 UTC": {
+    "n": 131,
+    "within": 0.443,
+    "mean": 0.64,
+    "median": 0.5,
+    "vortag": 0.084,
+    "folgetag": 0.023,
+    "keiner": 0.45,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Nord- und Mittelamerika | 12 UTC": {
+    "n": 104,
+    "within": 0.519,
+    "mean": 0.85,
+    "median": 0.0,
+    "vortag": 0.038,
+    "folgetag": 0.01,
+    "keiner": 0.433,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Ozeanien, Südwestpazifik | 00 UTC": {
+    "n": 263,
+    "within": 0.266,
+    "mean": -0.66,
+    "median": -0.7,
+    "vortag": 0.392,
+    "folgetag": 0.049,
+    "keiner": 0.293,
+    "status": "nicht erfüllt"
+   },
+   "tmin | Südamerika | 12 UTC": {
+    "n": 142,
+    "within": 0.465,
+    "mean": -0.75,
+    "median": -0.4,
+    "vortag": 0.148,
+    "folgetag": 0.085,
+    "keiner": 0.303,
+    "status": "nicht erfüllt"
+   }
+  }
+ },
+ "ghcn_abdeckung": {
+  "Afrika": {
+   "stationen": 317,
+   "mit_nationalen_werten": 0,
+   "mit_ssod": 51,
+   "quellen": {
+    "2": 51
+   },
+   "median_letzter_tag": null
+  },
+  "Antarktis": {
+   "stationen": 31,
+   "mit_nationalen_werten": 0,
+   "mit_ssod": 27,
+   "quellen": {
+    "2": 27
+   },
+   "median_letzter_tag": null
+  },
+  "Asien": {
+   "stationen": 1049,
+   "mit_nationalen_werten": 0,
+   "mit_ssod": 309,
+   "quellen": {
+    "2": 309
+   },
+   "median_letzter_tag": null
+  },
+  "Europa": {
+   "stationen": 461,
+   "mit_nationalen_werten": 0,
+   "mit_ssod": 94,
+   "quellen": {
+    "2": 94
+   },
+   "median_letzter_tag": null
+  },
+  "Nord- und Mittelamerika": {
+   "stationen": 931,
+   "mit_nationalen_werten": 806,
+   "mit_ssod": 54,
+   "quellen": {
+    "D": 9,
+    "2": 54,
+    "d": 9,
+    "1": 168,
+    "H": 3,
+    "C": 619,
+    "R": 1
+   },
+   "median_letzter_tag": "2026-12-23"
+  },
+  "Ozeanien, Südwestpazifik": {
+   "stationen": 322,
+   "mit_nationalen_werten": 6,
+   "mit_ssod": 42,
+   "quellen": {
+    "D": 3,
+    "1": 2,
+    "2": 42,
+    "H": 1
+   },
+   "median_letzter_tag": "2026-12-23"
+  },
+  "Südamerika": {
+   "stationen": 148,
+   "mit_nationalen_werten": 0,
+   "mit_ssod": 13,
+   "quellen": {
+    "2": 13
+   },
+   "median_letzter_tag": null
+  }
+ },
+ "replik_abgleich": {
+  "verglichen": 18913,
+  "gleich": 1.0,
+  "tage": [
+   "2026-12-26",
+   "2026-12-27",
+   "2026-12-28"
+  ]
+ }
+}
