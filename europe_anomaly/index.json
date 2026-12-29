@@ -2,7 +2,7 @@
  "version": 1,
  "ready": true,
  "year": 2026,
- "generated_at": "2026-12-29T08:14:19+00:00",
+ "generated_at": "2026-12-29T15:40:19+00:00",
  "stations_id": "e4c6a04b9c58",
  "station_count": 6077,
  "default_date": "2026-12-27",
@@ -364,15 +364,15 @@
   "12-18": 5605,
   "12-19": 5594,
   "12-20": 5603,
-  "12-21": 5600,
+  "12-21": 5601,
   "12-22": 5593,
   "12-23": 5589,
   "12-24": 5447,
   "12-25": 5445,
   "12-26": 4639,
-  "12-27": 4630,
-  "12-28": 1675,
-  "12-29": 311
+  "12-27": 4649,
+  "12-28": 2548,
+  "12-29": 309
  },
  "complete": true,
  "units": "Temperaturen in Zehntelgrad Celsius (ganzzahlig); Tmean-Mittel gerundet auf Zehntelgrad",
@@ -480,7 +480,7 @@
    "stations": 469,
    "stations_with_engine": 468,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-27",
+   "latest_date": "2026-12-28",
    "on_default_date": {
     "stations": 461,
     "with_anomaly": 336,
@@ -666,16 +666,16 @@
    "stations": 19,
    "stations_with_engine": 19,
    "stations_without_meta": 15,
-   "latest_date": "2026-12-26",
+   "latest_date": "2026-12-27",
    "on_default_date": {
-    "stations": 0,
-    "with_anomaly": 0,
+    "stations": 18,
+    "with_anomaly": 18,
     "by_ref": {
-     "1951_1980": 0,
-     "1961_1990": 0,
-     "1971_2000": 0,
-     "1981_2010": 0,
-     "1991_2020": 0
+     "1951_1980": 10,
+     "1961_1990": 11,
+     "1971_2000": 11,
+     "1981_2010": 16,
+     "1991_2020": 18
     }
    }
   },
@@ -778,14 +778,14 @@
    "stations_without_meta": 0,
    "latest_date": "2026-12-28",
    "on_default_date": {
-    "stations": 211,
-    "with_anomaly": 51,
+    "stations": 212,
+    "with_anomaly": 52,
     "by_ref": {
-     "1951_1980": 43,
-     "1961_1990": 54,
-     "1971_2000": 60,
-     "1981_2010": 65,
-     "1991_2020": 51
+     "1951_1980": 44,
+     "1961_1990": 55,
+     "1971_2000": 61,
+     "1981_2010": 66,
+     "1991_2020": 52
     }
    }
   },
@@ -860,7 +860,7 @@
    "stations": 256,
    "stations_with_engine": 256,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-27",
+   "latest_date": "2026-12-28",
    "on_default_date": {
     "stations": 249,
     "with_anomaly": 0,
@@ -916,7 +916,7 @@
    "stations": 25,
    "stations_with_engine": 25,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-27",
+   "latest_date": "2026-12-28",
    "on_default_date": {
     "stations": 25,
     "with_anomaly": 23,
@@ -968,14 +968,14 @@
    "message": "160 Stationen, 160 mit Tageswertreihe, 160 mit Daten für 2026",
    "notes": [
     "Historie: ANM-Portal-Jahresdateien 1878–2025 (nur qc=0), 160 Stationen.",
-    "Laufendes Jahr: 137 Stationen aus der ANM-EDR-API (Datenstand 2026-12-27, Anschlusstest gegen das Portal bestanden), 23 aus der Portal-Jahresdatei (Datenstand 2026-12-27).",
+    "Laufendes Jahr: 137 Stationen aus der ANM-EDR-API (Datenstand 2026-12-28, Anschlusstest gegen das Portal bestanden), 23 aus der Portal-Jahresdatei (Datenstand 2026-12-27).",
     "EDR-Zeitstempel bezeichnen das Tagesende (00 UTC des Folgetags); der Anschlusstest prüft das je Station.",
     "3 EDR-Stationen ohne bestandenen Anschlusstest nutzen das Portal (Details: anm_ro_anschlusstest_2026.json)."
    ],
    "stations": 160,
    "stations_with_engine": 160,
    "stations_without_meta": 0,
-   "latest_date": "2026-12-27",
+   "latest_date": "2026-12-28",
    "on_default_date": {
     "stations": 159,
     "with_anomaly": 156,
@@ -1080,6 +1080,11 @@
    "with_anomaly": 64,
    "source": "vedur_is"
   },
+  "NL": {
+   "stations": 18,
+   "with_anomaly": 18,
+   "source": "knmi_nl"
+  },
   "NO": {
    "stations": 256,
    "with_anomaly": 72,
@@ -1091,15 +1096,15 @@
    "source": "anm_ro"
   },
   "SE": {
-   "stations": 211,
-   "with_anomaly": 51,
+   "stations": 212,
+   "with_anomaly": 52,
    "source": "smhi_se"
   }
  },
  "sizes_bytes": {
-  "stations": 129367,
-  "calendar": 39342509,
-  "calendar_ref": 14661038
+  "stations": 129382,
+  "calendar": 39358482,
+  "calendar_ref": 14669498
  },
  "kenntage": {
   "history": "kenntage/history.json.gz",
