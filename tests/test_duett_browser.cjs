@@ -14,8 +14,9 @@ function fixture(){
   }));
   const header=Buffer.alloc(4);
   header.writeUInt32LE(meta.length);
-  const fields=[20000,16000,12500].map(v=>Buffer.from(new Uint16Array(n).fill(v).buffer));
+  const fields=[20000,16000,2500].map(v=>Buffer.from(new Uint16Array(n).fill(v).buffer));
   fields[0].writeUInt16LE(18750,(322*740+553)*2);
+  fields[2].writeUInt16LE(12500,(322*740+553)*2);
   return gzipSync(Buffer.concat([header,meta,...fields]));
 }
 
@@ -44,6 +45,7 @@ test('DUETT tab, references, station lookup, mobile clicks and PNG export',async
     assert.match(await page.innerText('#duStats'),/Potsdam[\s\S]+1.875,0 h[\s\S]+117,2 %/);
     await page.selectOption('#duRef','1961-1990');
     assert.match(await page.innerText('#duStats'),/150,0 %/);
+    assert.deepEqual(await page.locator('#duLegend .du-ticks span').allTextContents(),['≤ 0','50','100','500','≥ 900']);
     await page.selectOption('#duMode','delta');
     assert.match(await page.innerText('#duStats'),/\+625,0 h/);
     await page.locator('#duCanvas').click({position:{x:120,y:200}});

@@ -91,10 +91,13 @@
     const center=mode==='percent'?100:0;
     const span=mode==='hours'?(hi-lo)/4:Math.max(Math.abs(hi-center),Math.abs(lo-center))/2;
     const step=[.5,1,2,5,10,15,20,25,30,40,50,75,100,125,150,200,250,300,400,500,750,1000,2000].find(x=>x>=span)||Math.ceil(span);
-    const left=mode==='hours'?Math.max(0,Math.round((hi+lo)/2/step)-2)*step:center-2*step;
-    const ticks=Array.from({length:5},(_,i)=>left+i*step);
+    // Early in the year a single clear day may exceed 500 % of the normal.
+    // Keep 100 % at the neutral colour without inventing negative percentages.
+    const lowerStep=mode==='percent'?Math.min(50,step):step;
+    const middle=mode==='hours'?Math.max(2,Math.round((hi+lo)/2/step))*step:center;
+    const ticks=Array.from({length:5},(_,i)=>middle+(i-2)*(i<2?lowerStep:step));
     const labels=ticks.map((v,i)=>(i===0?'≤ ':i===4?'≥ ':'')+(mode==='delta'&&v>0?'+':'')+fmt(v,Number.isInteger(v)?0:1));
-    return {left,width:4*step,labels,colors:mode==='hours'?sun:diff};
+    return {middle,lowerStep,step,labels,colors:mode==='hours'?sun:diff};
   }
   function paint(){
     if(!meta)return;
@@ -119,7 +122,7 @@
     for(let i=0;i<N;i++){
       const v=values[i];
       if(!Number.isFinite(v)&&obs[i]===missing&&normal[i]===missing)continue;
-      const color=Number.isFinite(v)?lut[Math.max(0,Math.min(256,Math.round((v-scale.left)*256/scale.width)))]:[210,215,220];
+      const color=Number.isFinite(v)?lut[Math.max(0,Math.min(256,Math.round(128+64*(v-scale.middle)/(v<scale.middle?scale.lowerStep:scale.step))))]:[210,215,220];
       const k=i*4;
       image.data[k]=color[0];image.data[k+1]=color[1];image.data[k+2]=color[2];image.data[k+3]=255;
     }
