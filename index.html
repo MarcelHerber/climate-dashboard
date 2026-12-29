@@ -1348,6 +1348,7 @@ html[data-theme="dark"] .overview-more-links > summary {
   }
 }
 </style>
+<link rel="stylesheet" href="duett.css?v=1">
 </head>
 <body>
 
@@ -1369,6 +1370,7 @@ html[data-theme="dark"] .overview-more-links > summary {
           <button class="tab-button" data-nav-group="germany" onclick="switchTab('index')">Klima-Index</button>
           <button class="tab-button" data-nav-group="germany" onclick="switchTab('accumulation')">Seit Jahresbeginn</button>
           <button class="tab-button" data-sub="HYRAS" data-nav-group="germany" onclick="switchTab('hyras')">Flächenkarten</button>
+          <button class="tab-button" data-sub="DUETT" data-nav-group="germany" onclick="switchTab('duett')">Sonnenkarte</button>
           <div class="nav-menu-divider"></div>
           <div class="nav-menu-heading">Extreme &amp; Rekorde</div>
           <button class="tab-button" data-nav-group="germany" type="button" onclick="window.location.href='rekorduebersicht.html'">Rekordübersicht</button>
@@ -2651,10 +2653,63 @@ html[data-theme="dark"] .overview-more-links > summary {
 </div>
 
 
+<!-- DUETT Sonnenstunden -->
+<div id="duett" class="tab-content">
+  <div class="section-header">
+    <h2>Sonnenschein seit Jahresbeginn</h2>
+    <p>Deutschland im 1-km-Raster · DWD DUETT · Satelliten- und Stationsdaten</p>
+    <span class="section-status" id="duStatus" role="status">Die Sonnenkarte wird geladen …</span>
+  </div>
+  <div class="du-layout" id="duLayout" hidden>
+    <section class="du-tools">
+      <div class="du-control">
+        <label for="duYear">Jahr</label>
+        <select id="duYear"></select>
+        <label for="duMode">Kartendarstellung</label>
+        <select id="duMode">
+          <option value="hours">Sonnenstunden</option>
+          <option value="percent">Anteil am Klimamittel (%)</option>
+          <option value="delta">Abweichung in Stunden</option>
+        </select>
+        <label for="duRef">Referenzperiode</label>
+        <select id="duRef"><option value="1991-2020">1991–2020</option><option value="1961-1990">1961–1990</option></select>
+        <label class="du-check"><input type="checkbox" id="duCities" checked> Städte einblenden</label>
+        <button type="button" class="du-save" id="duSave">Karte als PNG speichern</button>
+      </div>
+      <div class="du-location">
+        <label for="duSearch">Ort oder DWD-Stations-ID</label>
+        <div class="du-row">
+          <input type="text" role="searchbox" id="duSearch" placeholder="z. B. München" list="duList" autocomplete="off">
+          <button type="button" id="duReset" aria-label="Ortsauswahl aufheben">×</button>
+        </div>
+        <datalist id="duList"></datalist>
+        <p id="duHelp">Ortsnamen eingeben oder in die Karte tippen. Angezeigt wird der Rasterwert am Stationsort.</p>
+        <div id="duStats" aria-live="polite"></div>
+      </div>
+    </section>
+    <div class="du-view">
+      <div id="duFrame">
+        <canvas id="duCanvas" width="1480" height="1880" role="img" aria-label="Deutschlandkarte der Sonnenscheindauer"></canvas>
+        <div id="duTooltip" hidden></div>
+        <div id="duMarker" hidden></div>
+      </div>
+      <div id="duLegend"></div>
+    </div>
+    <details class="du-info" open>
+      <summary>Datengrundlage und Klimavergleich</summary>
+      <p id="duQuality"></p>
+      <p>Die Vergleichskarten nutzen die stationsbasierten Monatsraster des DWD, auf das DUETT-Gitter übertragen. Die unterschiedlichen Messverfahren können den Vergleich beeinflussen. Graue Flächen stehen für fehlende Werte.</p>
+      <p><a href="https://opendata.dwd.de/climate_environment/CDC/grids_germany/hourly/duett/sunshine_duration/recent/">DWD DUETT</a> · <a href="https://opendata.dwd.de/climate_environment/CDC/grids_germany/multi_annual/sunshine_duration/">DWD Klimamittel</a> · Grenzen von <a href="https://github.com/isellsoap/deutschlandGeoJSON">deutschlandGeoJSON</a></p>
+    </details>
+  </div>
+</div>
+<!-- Ende DUETT Sonnenstunden -->
+
 <!-- ================= HYRAS-FLÄCHENKARTEN ================= -->
 <div id="hyras" class="tab-content">
   <div class="section-header">
     <h2>HYRAS-Flächenkarten</h2>
+    <button class="monthly-section-link" type="button" onclick="switchTab('duett')">Sonnenschein seit Jahresbeginn · DUETT →</button>
     <p>Flächendeckender Niederschlag und Temperatur auf dem HYRAS-DE-Raster des Deutschen Wetterdienstes.</p>
     <span class="section-status">Niederschlag · Tmean · Tmax · Tmin · Historie ab 1931/1951 · Referenzen 1961–1990 und 1991–2020</span>
   </div>

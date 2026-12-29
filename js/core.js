@@ -320,6 +320,7 @@ function switchTab(tab,{persist=true}={}){
   if(tab==="daily"||tab==="extremes"||tab==="compare") ensureDailyDashboardLoaded();
   if(tab==="current") whenTabModulesReady(tab,()=>ensureCurrentConditions());
   if(tab==="stationObservations") ensureStationObservationsLoaded();
+  if(tab==="duett") whenTabModulesReady(tab,()=>window.ensureDuettMap());
   if(tab==="hyras") whenTabModulesReady(tab,()=>ensureHyrasLoaded());
   if(tab==="era5Europe") whenTabModulesReady(tab,()=>Promise.all([ensureEra5EuropeLoaded(),ensureEra5RunningTemperatureRanksLoaded().catch(()=>{})]));
   if(tab==="era5Atmosphere") whenTabModulesReady(tab,()=>ensureEra5AtmosphereLoaded());

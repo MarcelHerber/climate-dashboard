@@ -8,7 +8,7 @@
   const CATEGORIES=[
     {id:"germany",name:"Deutschland",items:[
       ["monthly","Gebietsmittel"],["gebietsmittelArchive","Gebietsmittel Archiv"],["gebietsmittel_kenntage.html","Klimatische Kenntage · Jahresarchiv"],["rekorduebersicht.html","Rekordübersicht"],["bundeslaender_rekord.html","Bundesländer-Rekordmonitor"],["index","Klima-Index"],["accumulation","Seit Jahresbeginn"],
-      ["hyras","HYRAS-Flächenkarten"],["daily","Tageshöchstwerte"],["extremes","Deutschland-Kenntage"],
+      ["hyras","HYRAS-Flächenkarten"],["duett","DUETT-Sonnenkarte"],["daily","Tageshöchstwerte"],["extremes","Deutschland-Kenntage"],
       ["jahresextremwerte.html","Jahresextreme"],["dekadenrekorde.html","Dekadenrekorde"],
       ["feiertagsextremwerte.html","Feiertags-Extreme"],["weisse_weihnachten.html","Weiße Weihnachten"]]},
     {id:"stations",name:"Stationen",items:[
