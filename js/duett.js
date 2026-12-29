@@ -20,6 +20,7 @@
   const node=(tag,text,cls='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;};
   let meta,grids,catalog,scale,selected,area,request=0,loaded=0;
   let mode,ref,title;
+  const classes=new Int16Array(N);
   function unpack(buf,year){
     const view=new DataView(buf),len=view.getUint32(0,true);
     if(buf.byteLength!==4+len+6*N)throw Error('Unvollständiges Kartenraster');
@@ -39,7 +40,7 @@
   async function loadYear(year){
     const id=++request;
     $('Status').textContent='Sonnenscheindauer '+year+' wird geladen …';
-    $('Save').disabled=true;
+    $('Save').disabled=pdfButton.disabled=true;
     try{
       const response=await fetchFile(year+'.bin.gz');
       const buf=await response.arrayBuffer();
@@ -53,7 +54,7 @@
         (Object.values(meta.fractions).some(f=>f<1)?' Für den laufenden Monat ist der Anteil am Monatsmittel näherungsweise aus dem deutschlandweiten Tagesverlauf der jeweiligen Klimaperiode berechnet.':'');
       $('Layout').hidden=false;
       paint();loaded=Date.now();
-    }finally{if(id===request)$('Save').disabled=false;}
+    }finally{if(id===request)$('Save').disabled=pdfButton.disabled=false;}
   }
   function failed(e){
     loaded=0;
@@ -118,11 +119,13 @@
     area=[sum/count/10,baseSum/pairs/10,pairedSum/pairs/10];
     title=mode==='hours'?'Sonnenscheindauer in Stunden':(mode==='percent'?'Anteil am Mittel in %':'Abweichung in Stunden')+' · '+ref.replace('-','–');
     scale=domain(values);
+    classes.fill(-1);
     const lut=palette(scale.colors),surface=raster.getContext('2d'),image=surface.createImageData(W,H);
     for(let i=0;i<N;i++){
       const v=values[i];
       if(!Number.isFinite(v)&&obs[i]===missing&&normal[i]===missing)continue;
-      const color=Number.isFinite(v)?lut[Math.max(0,Math.min(256,Math.round(128+64*(v-scale.middle)/(v<scale.middle?scale.lowerStep:scale.step))))]:[210,215,220];
+      classes[i]=Number.isFinite(v)?Math.max(0,Math.min(256,Math.round(128+64*(v-scale.middle)/(v<scale.middle?scale.lowerStep:scale.step)))):257;
+      const color=lut[classes[i]]||[210,215,220];
       const k=i*4;
       image.data[k]=color[0];image.data[k+1]=color[1];image.data[k+2]=color[2];image.data[k+3]=255;
     }
@@ -233,6 +236,119 @@
   $('Ref').onchange=$('Mode').onchange=paint;
   $('Cities').onchange=draw;
   $('Year').onchange=()=>{if(catalog?.[$('Year').value])loadYear($('Year').value).catch(failed);};
+  // The PDF uses the same class indices as the map, never a bitmap or canvas snapshot.
+  // Emit one compact PDF rectangle per horizontal run. The next painted run
+  // covers the bleed on shared edges, preventing white seams in PDF viewers.
+  function pdfGrid(pdf,x,y,unit){
+    const colors=palette(scale.colors).concat([[210,215,220]])
+      .map(rgb=>rgb.map(v=>(v/255).toFixed(4)).join(' ')+' rg ');
+    const write=s=>pdf.internal.write(s);
+    write('q '+unit+' 0 0 -'+unit+' '+x+' '+(pdf.internal.pageSize.getHeight()-y)+' cm');
+    for(let row=0;row<H;row++){
+      const offset=row*W;
+      let commands='';
+      for(let col=0;col<W;){
+        const index=classes[offset+col];
+        if(index<0){col++;continue;}
+        let end=col+1;
+        while(end<W&&classes[offset+end]===index)end++;
+        const right=end<W&&classes[offset+end]>=0?end+1:end;
+        let bottom=row+1<H;
+        for(let i=col;bottom&&i<right;i++)bottom=classes[offset+W+i]>=0;
+        commands+=colors[index]+col+' '+row+' '+(right-col)+' '+(bottom?2:1)+' re f\n';
+        col=end;
+      }
+      if(commands)write(commands);
+    }
+    write('Q');
+  }
+
+  function vectorPDF(){
+    const PDF=window.jspdf?.jsPDF;
+    if(!PDF)throw Error('PDF-Modul nicht geladen. Bitte die Seite neu laden.');
+    const pdf=new PDF({unit:'pt',format:'a3',orientation:'portrait',compress:true,precision:3,putOnlyUsedFonts:true});
+    const width=pdf.internal.pageSize.getWidth(),height=pdf.internal.pageSize.getHeight();
+    const date='01.01.'+meta.through.slice(0,4)+' – '+de(meta.through);
+    const heading=mode==='hours'?'Sonnenstunden':mode==='delta'?'Abweichung in Stunden':'Anteil am Klimamittel';
+    const comparison=mode==='hours'?'Summe seit Jahresbeginn':'Referenzperiode '+ref.replace('-','–');
+    const text=(s,x,y,sz,bold=false,align='left',color=ink)=>{
+      pdf.setTextColor(color).setFont('helvetica',bold?'bold':'normal').setFontSize(sz);
+      pdf.text(s,x,y,{align});
+    };
+    pdf.setProperties({title:'Deutschland · '+title+' · '+date,author:'Climate Dashboard Deutschland'});
+    pdf.setFillColor('#ed9c19').rect(48,38,28,5,'F');
+    text('DEUTSCHLAND    /    SONNENSCHEIN',88,45,13,true);
+    text(date,width-48,45,15,true,'right');
+    text(heading,48,89,35,true);
+    text(comparison,width-48,87,16,false,'right','#395267');
+    pdf.setDrawColor('#cad7df').setLineWidth(.9).line(48,110,width-48,110);
+    const unit=.98,x0=(width-W*unit)/2,y0=109;
+    pdfGrid(pdf,x0,y0,unit);
+    const borders=[];
+    for(const ring of meta.borders){
+      ring.forEach(([x,y],i)=>borders.push({op:i?'l':'m',c:[x0+x*unit,y0+y*unit]}));
+      borders.push({op:'h',c:[]});
+    }
+    if(borders.length){
+      pdf.setLineJoin('round');
+      pdf.setDrawColor('#ffffff').setLineWidth(1.6).path(borders).stroke();
+      pdf.setDrawColor('#526476').setLineWidth(.7).path(borders).stroke();
+    }
+    if($('Cities').checked){
+      for(const [name,x,y] of cities){
+        const cx=x0+x*unit,cy=y0+y*unit;
+        pdf.setDrawColor('#ffffff').setLineWidth(1.6).setFillColor(ink).circle(cx,cy,3.8,'FD');
+        pdf.setFont('helvetica','bold').setFontSize(14);
+        const w=pdf.getTextWidth(name)+10;
+        pdf.setFillColor('#ffffff').roundedRect(cx-w/2,cy-26,w,18,3,3,'F');
+        text(name,cx,cy-12.5,14,true,'center');
+      }
+    }
+    const barX=80,barWidth=width-2*barX;
+    text(mode==='percent'?'Prozent des Klimamittels':mode==='delta'?'Differenz zum Klimamittel in Stunden':'Sonnenscheindauer in Stunden',width/2,1035,15,true,'center');
+    const lut=palette(scale.colors);
+    lut.forEach((rgb,i)=>{
+      const x=barX+barWidth*i/lut.length;
+      pdf.setFillColor(...rgb).rect(x,1046,barWidth/lut.length+(i<lut.length-1 ? .6 : 0),16,'F');
+    });
+    scale.labels.forEach((label,i)=>text(label.replace('≤','bis').replace('≥','ab'),barX+i*barWidth/4,1083,14,true,'center'));
+    pdf.setDrawColor('#cad7df').setLineWidth(.9).line(48,1101,width-48,1101);
+    const n=meta.substitutes.length;
+    text('DWD DUETT · 1 km · '+n+(n===1?' Stunde':' Stunden')+' mit 2-km-Ersatz · ohne Prognose',48,1123,13,true);
+    const note=mode==='hours'?'Satelliten- und Stationsdaten · Summe der stündlichen Sonnenscheindauer':
+      'DWD-Stationsraster als Referenz'+(meta.fractions[ref]<1?' · Teilmonat anhand des deutschen Tagesverlaufs angenähert':'');
+    text(note,48,1143,12,false,'left','#445668');
+    text('Grenzen: deutschlandGeoJSON',48,1163,12,false,'left','#445668');
+    const url='marcelherber.github.io/climate-dashboard/';
+    text(url,width-48,1163,12,false,'right','#145eaa');
+    const linkWidth=pdf.getTextWidth(url);
+    pdf.link(width-48-linkWidth,1150,linkWidth,17,{url:'https://'+url+'?tab=duett'});
+    return pdf;
+  }
+
+  const png=$('Save'),pdfButton=node('button','PDF (Vektor)','du-save');
+  const exports=node('div','');
+  exports.style.cssText='display:flex;gap:6px;grid-column:1/-1';
+  png.before(exports);
+  png.textContent='PNG';
+  png.setAttribute('aria-label','Karte als PNG speichern');
+  pdfButton.id='duPdf';pdfButton.type='button';
+  pdfButton.title='Aktuelle Ansicht als Vektor-PDF im Format A3 speichern';
+  exports.append(png,pdfButton);
+  pdfButton.onclick=async()=>{
+    if(!meta||pdfButton.disabled)return;
+    pdfButton.disabled=true;pdfButton.textContent='PDF wird erstellt …';
+    try{
+      await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+      const filename='DUETT_'+meta.through+'_'+mode+(mode==='hours'?'':'_'+ref)+'.pdf';
+      vectorPDF().save(filename);
+    }catch(error){
+      $('Status').textContent='PDF-Export fehlgeschlagen. '+error.message;
+    }finally{
+      pdfButton.disabled=false;pdfButton.textContent='PDF (Vektor)';
+    }
+  };
+
   $('Save').onclick=()=>{
     if(!meta)return;
     const out=document.createElement('canvas');

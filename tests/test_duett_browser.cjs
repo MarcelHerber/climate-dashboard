@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {gzipSync}=require('node:zlib');
+const {gzipSync,inflateSync}=require('node:zlib');
 const {chromium}=require('playwright');
 
 function fixture(){
@@ -20,7 +20,7 @@ function fixture(){
   return gzipSync(Buffer.concat([header,meta,...fields]));
 }
 
-test('DUETT tab, references, station lookup, mobile clicks and PNG export',async()=>{
+test('DUETT tab, references, station lookup, mobile clicks, PNG and vector PDF exports',async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
   try{
     const page=await browser.newPage({viewport:{width:390,height:900}});
@@ -36,6 +36,7 @@ test('DUETT tab, references, station lookup, mobile clicks and PNG export',async
       headers:{'Access-Control-Allow-Origin':'*'},
       body:route.request().url().includes('index.json')?'{"2026":"2026-12-28"}':fixture()
     }));
+    await page.addScriptTag({path:'vendor/jspdf/4.2.1/dist/jspdf.umd.min.js'});
     await page.addScriptTag({path:'js/duett.js'});
     await page.evaluate(()=>window.ensureDuettMap());
     assert.match(await page.innerText('#duStatus'),/28.12.2026 · 1 Ersatzstunde /);
@@ -54,6 +55,20 @@ test('DUETT tab, references, station lookup, mobile clicks and PNG export',async
     const [download]=await Promise.all([page.waitForEvent('download'),page.click('#duSave')]);
     assert.equal(download.suggestedFilename(),'DUETT_2026-12-28_delta_1961-1990.png');
     assert.equal(fs.readFileSync(await download.path()).readUInt32BE(16),1600);
+    for(const showCities of [true,false]){
+      await page.locator('#duCities').setChecked(showCities);
+      const [file]=await Promise.all([page.waitForEvent('download',{timeout:10000}),page.click('#duPdf')]);
+      assert.equal(file.suggestedFilename(),'DUETT_2026-12-28_delta_1961-1990.pdf');
+      const doc=fs.readFileSync(await file.path()).toString('latin1');
+      assert.ok(doc.startsWith('%PDF-'));
+      assert.doesNotMatch(doc,/\/Subtype\s*\/Image/);
+      const stream=doc.match(/stream\r?\n([\s\S]*?)\r?\nendstream/);
+      const ops=inflateSync(Buffer.from(stream[1],'latin1')).toString('latin1');
+      assert.match(ops,/553 322 2 2 re f/);
+      assert.match(ops,/Abweichung in Stunden/);
+      assert.equal(ops.includes('Berlin'),showCities);
+      assert.match(ops,/marcelherber.github.io/);
+    }
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}
 });
