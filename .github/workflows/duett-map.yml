@@ -1,0 +1,72 @@
+name: DUETT Sonnenstunden – Jahreskarte
+on:
+  workflow_run:
+    workflows: ['DUETT Sonnenstunden – Monatsraster']
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/duett_map.py
+      - .github/workflows/duett-map.yml
+      - tests/test_duett_map.py
+
+permissions:
+  contents: write
+concurrency:
+  group: duett-map
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            scripts
+            tests
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements-hyras.txt
+      - run: |
+          python -m pip install -q -r requirements-hyras.txt
+          python -m unittest discover -s tests -p test_duett_map.py -v
+      - name: DUETT und Tagesanteile beider Klimaperioden laden
+        id: data
+        run: |
+          set -eu
+          if ! git ls-remote --exit-code origin refs/heads/duett-grids; then
+            echo "Die Erstauswertung der Monatsraster läuft noch."
+            exit 0
+          fi
+          git fetch --depth=1 origin refs/heads/duett-grids
+          git worktree add --detach grids FETCH_HEAD
+          mkdir refs
+          git fetch --depth=1 origin refs/heads/state-monthly-reference-1961-1990
+          git show FETCH_HEAD:daily_sun_reference_1961_1990.json > refs/daily_sun_reference_1961_1990.json
+          git fetch --depth=1 origin refs/heads/state-monthly-daily-sun
+          git show FETCH_HEAD:daily_sun_reference_1991_2020.json > refs/daily_sun_reference_1991_2020.json
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Jahreskarte berechnen und veröffentlichen
+        if: steps.data.outputs.ready == 'true'
+        run: |
+          set -eu
+          if git ls-remote --exit-code origin refs/heads/duett-data; then
+            git fetch --depth=1 origin refs/heads/duett-data
+            git worktree add -b duett-data maps FETCH_HEAD
+          else
+            git worktree add --orphan -b duett-data maps
+          fi
+          python scripts/duett_map.py
+          cd maps
+          git add -f -- index.json *.bin.gz
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'DUETT Jahreskarten mit DWD-Klimamitteln'
+            git push origin HEAD:refs/heads/duett-data
+          fi
