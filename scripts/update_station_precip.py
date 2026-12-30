@@ -47,7 +47,7 @@ RR_RECENT_PATTERN = re.compile(
 )
 RR_STATION_ID_PATTERN = re.compile(r"tageswerte_RR_(\d{5})_", re.IGNORECASE)
 
-STATE_VERSION = 5
+STATE_VERSION = 6
 MIN_REFERENCE_YEARS = 5
 MIN_HISTORY_YEARS = 5
 MIN_CURRENT_STATIONS = 500
@@ -302,8 +302,8 @@ def observations_to_monthly_history(observations, current_year: int) -> list[dic
     return history
 
 
-def observations_to_year_daily_tenths(observations, current_year: int) -> dict[str, str]:
-    """Complete measured calendar years, losslessly encoded in tenths of a millimetre."""
+def observations_to_year_daily_tenths(observations, current_year: int, *, partial: bool = False) -> dict[str, str]:
+    """Keep incomplete series separate. 65535 is outside the valid range 0..10000."""
     by_year: dict[int, dict[int, int]] = defaultdict(dict)
     for row in observations:
         year = row.day.year
@@ -314,9 +314,9 @@ def observations_to_year_daily_tenths(observations, current_year: int) -> dict[s
     result = {}
     for year, values in sorted(by_year.items()):
         days = 366 if calendar.isleap(year) else 365
-        if len(values) != days or not all(i in values for i in range(days)):
+        if (len(values) < days) != partial:
             continue
-        packed = struct.pack(f">{days}H", *(values[i] for i in range(days)))
+        packed = struct.pack(f">{days}H", *(values.get(i, 65535) for i in range(days)))
         result[str(year)] = base64.b64encode(packed).decode("ascii")
     return result
 
@@ -387,6 +387,7 @@ def build_profile_payload(
         "reference_year_list": reference_years,
         "monthly_history": monthly_history,
         "historical_year_daily_tenths": observations_to_year_daily_tenths(observations, current_year),
+        "partial_year_daily_tenths": observations_to_year_daily_tenths(observations, current_year, partial=True),
         "climate_mean_cumulative": climate_mean,
         "historical_min_cumulative": historical_min,
         "historical_max_cumulative": historical_max,
