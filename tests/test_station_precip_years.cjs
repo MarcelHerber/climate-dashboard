@@ -5,7 +5,7 @@ const path = require("node:path");
 const source = globalThis.TEST_SOURCE || require("./dashboard_source.cjs")();
 const start = source.indexOf("function stationPrecipCalendarLabels(");
 const stop = source.indexOf("function stationPrecipFormat(",start);
-const api = start < 0 ? {} : new Function(source.slice(start,stop)+"\nreturn {stationPrecipCalendarLabels, stationPrecipDecodeYear, stationPrecipYearView, stationPrecipHistoricalDatasets};")();
+const api = start < 0 ? {} : new Function(source.slice(start,stop)+"\nreturn {stationPrecipSelectableYears,stationPrecipOfficialMonths,stationPrecipCalendarLabels, stationPrecipDecodeYear, stationPrecipYearView, stationPrecipHistoricalDatasets};")();
 function encode(year, entries) {
   const length = (year%4===0&&year%100!==0)||year%400===0?366:365;
   const buffer = Buffer.alloc(length*2);
@@ -54,4 +54,36 @@ test("fewer than five exact reference years preserve the published climate norma
   assert.equal(view.climate.at(-1),8);
   assert.equal(view.referenceCount,0);
   assert.equal(view.curves["2000"].at(-1),2);
+});
+
+test("ten missing days are visible, eleven require opt-in and neither changes records",()=>{
+  const gaps=n=>Array.from({length:n},(_,i)=>[i+1,65535]);
+  const profile={historical_year_daily_tenths:{2001:encode(2001,[[0,120]])},
+    partial_year_daily_tenths:{2002:encode(2002,gaps(10)),2003:encode(2003,gaps(11))}};
+  const v=api.stationPrecipYearView({year:2026,dataThrough:"2026-01-03",currentDaily:[],profile});
+  assert.deepEqual(api.stationPrecipSelectableYears(v),[2002,2001]);
+  assert.deepEqual(api.stationPrecipSelectableYears(v,true),[2003,2002,2001]);
+  assert.equal(v.curves[2002][2],null);
+  assert.equal(v.dryYear,2001);
+  assert.equal(v.minimum.at(-1),12);
+  const [line]=api.stationPrecipHistoricalDatasets(v,new Set([2002]));
+  assert.equal(line.label,"2002*");
+  assert.ok(line.unsecured&&line.borderDash.length);
+});
+test("confirmed month closes a leap-day gap only at month end, never in the daily reference",()=>{
+  const officialMonths=api.stationPrecipOfficialMonths("01346",
+    {id:"01346",start:"2000-02",rain:[8]},{start:"2026-01",rain:[15]});
+  const profile={officialMonths,historical_year_daily_tenths:{2001:encode(2001,[[0,120]])},
+    partial_year_daily_tenths:{2000:encode(2000,[[31,25],[59,65535]]),2002:encode(2002,[[1,65535],[34,65535]])}};
+  officialMonths[2002]=[4];
+  const v=api.stationPrecipYearView({year:2026,dataThrough:"2026-02-01",currentDaily:[2],profile});
+  assert.equal(v.curves[2000][58],2.5);
+  assert.equal(v.curves[2000][59],8);
+  assert.equal(v.dryYear,2000);
+  assert.equal(v.minimum[59],12);
+  assert.equal(v.records[2002],undefined);
+  assert.equal(v.current[30],15);
+  assert.equal(v.total,15);
+  assert.equal(v.current[0],2);
+  assert.equal(v.details[2000].missing,1);
 });

@@ -302,43 +302,94 @@ function stationPrecipCalendarLabels(year){
   return labels;
 }
 
-function stationPrecipDecodeYear(encoded,year,labels){
-  try{
-    const sourceLabels=stationPrecipCalendarLabels(year);
-    const bytes=atob(encoded);
-    if(bytes.length!==sourceLabels.length*2)return null;
-    let total=0;
-    const cumulative=new Map();
-    for(let i=0;i<sourceLabels.length;i++){
-      total+=bytes.charCodeAt(i*2)*256+bytes.charCodeAt(i*2+1);
-      cumulative.set(sourceLabels[i],total/10);
+const stationPrecipGapLimit=10;
+
+// At a confirmed month end, replace only that month's subtotal. Never split
+// a monthly correction into synthetic daily amounts or erase earlier gaps.
+function stationPrecipAccumulate(days,labels,official=[],through=labels.length-1){
+  let base=0,subtotal=0,missing=0,monthMissing=false,secure=true;
+  const adjusted=[],missingDates=[];
+  const data=labels.map((label,i)=>{
+    if(i>through)return null;
+    const month=Number(label.slice(0,2))-1;
+    const valid=Number.isFinite(days[i]);
+    if(valid)subtotal+=Math.round(days[i]*10);
+    else{missing++;monthMissing=true;missingDates.push(label);}
+    if(i===labels.length-1||labels[i+1].endsWith("-01")){
+      const confirmed=Number.isFinite(official[month])&&official[month]>=0;
+      const total=confirmed?Math.round(official[month]*10):subtotal;
+      if(confirmed&&(monthMissing||total!==subtotal))adjusted.push(month+1);
+      if(monthMissing&&!confirmed)secure=false;
+      base+=total;
+      subtotal=0;monthMissing=false;
+      return valid||confirmed?base/10:null;
     }
-    // On non-leap comparison axes, the 29 February amount enters the
-    // cumulative value on 1 March. Annual totals never lose precipitation.
-    return labels.map(label=>cumulative.get(label)??(label==="02-29"?cumulative.get("02-28"):null));
-  }catch(error){return null;}
+    return valid?(base+subtotal)/10:null;
+  });
+  return {data,missing,secure,openGap:monthMissing,adjusted,missingDates,total:(base+subtotal)/10};
+}
+
+function stationPrecipOfficialMonths(stationId,...sources){
+  const years={};
+  for(const src of sources){
+    if(!src||src.id&&src.id!==stationId||!Array.isArray(src.rain)||!/^\d{4}-\d{2}$/.test(src.start))continue;
+    const [y,m]=src.start.split("-").map(Number);
+    src.rain.forEach((v,i)=>{
+      if(!Number.isFinite(v)||v<0)return;
+      const offset=m-1+i;
+      (years[y+Math.floor(offset/12)]??=Array(12).fill(null))[offset%12]=v;
+    });
+  }
+  return years;
+}
+
+function stationPrecipMergeMonths(months,official){
+  const merged=months.map((v,i)=>Number.isFinite(official?.[i])?official[i]:v);
+  return {months:merged,annual:merged.length===12&&merged.every(Number.isFinite)
+    ?merged.reduce((s,v)=>s+Math.round(v*10),0)/10:null};
+}
+
+function stationPrecipReadYear(encoded,year,labels,official){
+  try{
+    const source=stationPrecipCalendarLabels(year),bytes=atob(encoded);
+    if(bytes.length!==source.length*2)return null;
+    const days=source.map((_,i)=>{
+      const n=bytes.charCodeAt(2*i)*256+bytes.charCodeAt(2*i+1);
+      if(n===65535)return null;
+      if(n>10000)throw Error("Ungültiger Niederschlagswert");
+      return n/10;
+    });
+    const row=stationPrecipAccumulate(days,source,official);
+    if(row.missing===days.length)return null;
+    const map=new Map(source.map((d,i)=>[d,row.data[i]]));
+    // Keep leap-day precipitation even on a 365-day axis.
+    row.data=labels.map(d=>map.get(d==="02-29"&&!map.has(d)?"02-28":d)??null);
+    return row;
+  }catch{return null;}
+}
+
+function stationPrecipDecodeYear(encoded,year,labels){
+  return stationPrecipReadYear(encoded,year,labels)?.data??null;
 }
 
 function stationPrecipYearView({year,dataThrough,currentDaily,profile}){
   const labels=stationPrecipCalendarLabels(year);
-  const current=[];
-  const missingDates=[];
-  let total=0;
-  for(let i=0;i<labels.length;i++){
-    const iso=year+"-"+labels[i],value=currentDaily[i];
-    if(iso>dataThrough){current.push(null);continue;}
-    if(value==null||!Number.isFinite(Number(value))){current.push(null);missingDates.push(iso);continue;}
-    total+=Math.round(Number(value)*10);
-    current.push(total/10);
+  const official=profile.officialMonths||{};
+  const active=stationPrecipAccumulate(currentDaily,labels,official[year],labels.indexOf(dataThrough.slice(5)));
+  const current=active.data,missingDates=active.missingDates.map(d=>year+"-"+d);
+  const curves={},details={},records={};
+  const source={...profile.partial_year_daily_tenths,...profile.historical_year_daily_tenths};
+  for(const [key,encoded] of Object.entries(source)){
+    const y=Number(key);
+    if(!Number.isInteger(y)||y<1||y>=year)continue;
+    const row=stationPrecipReadYear(encoded,y,labels,official[y]);
+    if(!row)continue;
+    curves[key]=row.data;
+    details[key]=row;
+    if(row.secure&&Number.isFinite(row.data.at(-1)))records[key]=row.data;
   }
-  const curves={};
-  for(const [key,encoded] of Object.entries(profile.historical_year_daily_tenths||{})){
-    const historyYear=Number(key);
-    if(!Number.isInteger(historyYear)||historyYear<1||historyYear>=year)continue;
-    const curve=stationPrecipDecodeYear(encoded,historyYear,labels);
-    if(curve&&Number.isFinite(curve.at(-1)))curves[key]=curve;
-  }
-  const entries=Object.entries(curves);
+  // Day-specific extremes and normals require complete daily observations.
+  const entries=Object.entries(curves).filter(([y])=>!details[y].missing);
   const reference=entries.filter(([key])=>Number(key)>=1991&&Number(key)<=2020);
   const legacyLabels=stationPrecipCalendarLabels(2001);
   const legacy=(key)=>{
@@ -348,16 +399,27 @@ function stationPrecipYearView({year,dataThrough,currentDaily,profile}){
   const climate=reference.length>=5?labels.map((_,i)=>Math.round(reference.reduce((sum,[,data])=>sum+data[i],0)/reference.length*10)/10):legacy("climate_mean_cumulative");
   const minimum=entries.length?labels.map((_,i)=>Math.min(...entries.map(([,data])=>data[i]))):legacy("historical_min_cumulative");
   const maximum=entries.length?labels.map((_,i)=>Math.max(...entries.map(([,data])=>data[i]))):legacy("historical_max_cumulative");
-  const annualOrder=entries.slice().sort((a,b)=>a[1].at(-1)-b[1].at(-1)||Number(a[0])-Number(b[0]));
-  return {labels,current,climate,minimum,maximum,curves,missingDates,total:total/10,referenceCount:reference.length>=5?reference.length:0,
+  const annualOrder=Object.entries(records).sort((a,b)=>a[1].at(-1)-b[1].at(-1)||Number(a[0])-Number(b[0]));
+  if(annualOrder.length){
+    minimum[labels.length-1]=annualOrder[0][1].at(-1);
+    maximum[labels.length-1]=annualOrder.at(-1)[1].at(-1);
+  }
+  return {labels,current,climate,minimum,maximum,curves,details,records,active,missingDates,total:active.total,referenceCount:reference.length>=5?reference.length:0,
     dryYear:annualOrder.length?Number(annualOrder[0][0]):null,
     wetYear:annualOrder.length?Number(annualOrder.at(-1)[0]):null};
+}
+
+function stationPrecipSelectableYears(view,includeLong=false){
+  return Object.keys(view.curves).map(Number)
+    .filter(y=>includeLong||view.details[y].missing<=stationPrecipGapLimit).sort((a,b)=>b-a);
 }
 
 function stationPrecipHistoricalDatasets(view,selected){
   return Object.entries(view.curves).filter(([year])=>selected.has(Number(year))).map(([year,data])=>{
     const wet=Number(year)===view.wetYear,dry=Number(year)===view.dryYear;
-    return {label:year,data,borderColor:wet?"#1680cf":dry?"#df861c":selected.size>10?"rgba(130,140,150,.35)":"rgba(125,135,145,.85)",
+    const row=view.details?.[year],partial=!!row?.missing;
+    return {label:year+(partial?"*":"")+(row?.adjusted.length?"†":""),data,yearNumber:Number(year),
+      borderDash:partial?[5,4]:[],unsecured:row?.secure===false,borderColor:wet?"#1680cf":dry?"#df861c":selected.size>10?"rgba(130,140,150,.35)":"rgba(125,135,145,.85)",
       borderWidth:wet||dry?2.1:1,pointRadius:0,tension:0,spanGaps:false,fill:false,order:wet||dry?2:3,historyYear:true,historyExtreme:wet||dry};
   });
 }
@@ -369,10 +431,10 @@ function stationPrecipHistoryApply(){
   const selected=stationPrecipHistorySelection,view=stationPrecipHistoryView;
   const history=stationPrecipHistoricalDatasets(view,selected);
   stationPrecipChart.data.datasets=stationPrecipChart.data.datasets.filter(dataset=>!dataset.historyYear).concat(history);
-  document.getElementById("stationPrecipHistoryCount").textContent=`(${history.length}/${Object.keys(view.curves).length})`;
+  document.getElementById("stationPrecipHistoryCount").textContent=`(${history.length}/${view.visibleCount})`;
   document.querySelectorAll("#stationPrecipHistoryYears input").forEach(input=>{input.checked=selected.has(Number(input.value));});
   stationPrecipChart.options.plugins.subtitle.text=history.length
-    ?`Vollständige historische Messjahre · ${history.length} eingeblendet · Einzelsummen ab 1. Januar`
+    ?`${history.length} Jahreslinien · * Fehltage · † DWD-Monatswert`
     :"Niederschlagssumme ab 1. Januar · aktuelles Jahr nur bis zum Datenstand.";
   stationPrecipChart.update("none");
 }
@@ -387,10 +449,29 @@ function stationPrecipHistoryControls(stationId,view){
     stationPrecipHistorySelection.clear();
     control.open=false;
   }
-  const years=Object.keys(view.curves).map(Number).sort((a,b)=>b-a);
-  stationPrecipHistorySelection=new Set([...stationPrecipHistorySelection].filter(year=>years.includes(year)));
+  const allYears=stationPrecipSelectableYears(view,true);
+  const count=y=>view.details[y].missing;
+  const extra=allYears.filter(y=>count(y)>stationPrecipGapLimit);
   const target=document.getElementById("stationPrecipHistoryYears");
+  let toggle=document.getElementById("stationPrecipMoreGaps");
+  if(!toggle){
+    const wrapper=document.createElement("label");
+    wrapper.style.cssText="display:block;margin:6px 0";
+    toggle=document.createElement("input");
+    toggle.type="checkbox";toggle.id="stationPrecipMoreGaps";
+    wrapper.append(toggle,document.createElement("span"));
+    target.before(wrapper);
+  }
+  if(toggle.dataset.station!==stationId)toggle.checked=false;
+  toggle.dataset.station=stationId;
+  toggle.parentElement.style.display=extra.length?"block":"none";
+  toggle.nextElementSibling.textContent=" Auch Jahre mit über 10 Fehltagen ("+extra.length+")";
+  toggle.onchange=()=>stationPrecipHistoryControls(stationId,view);
+  const years=stationPrecipSelectableYears(view,toggle.checked);
+  view.visibleCount=years.length;
+  stationPrecipHistorySelection=new Set([...stationPrecipHistorySelection].filter(year=>years.includes(year)));
   target.replaceChildren();
+  target.style.gridTemplateColumns="repeat(auto-fill,minmax(125px,1fr))";
   for(const year of years){
     const label=document.createElement("label");
     label.style.cssText="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer";
@@ -400,13 +481,20 @@ function stationPrecipHistoryControls(stationId,view){
       if(input.checked)stationPrecipHistorySelection.add(year);else stationPrecipHistorySelection.delete(year);
       stationPrecipHistoryApply();
     });
-    label.append(input,document.createTextNode(String(year)));
-    if(year===view.wetYear||year===view.dryYear)label.title=year===view.wetYear?"Nassestes vollständiges Jahr":"Trockenstes vollständiges Jahr";
+    const row=view.details[year];
+    label.append(input,document.createTextNode(year+(row.missing?"* ("+row.missing+")":"")+(row.adjusted.length?" †":"")));
+    const hint=[];
+    if(year===view.wetYear)hint.push("Nassestes abgesichertes Jahr");
+    if(year===view.dryYear)hint.push("Trockenstes abgesichertes Jahr");
+    if(row.missing)hint.push("Fehltage "+row.missingDates.slice(0,10).map(d=>d.slice(3)+"."+d.slice(0,2)+".").join(", ")+(row.missing>10?" …":""));
+    if(row.adjusted.length)hint.push("DWD-Monatswerte für Monat "+row.adjusted.join(", "));
+    hint.push(row.secure?"Jahressumme abgesichert":"Teilsumme ohne Jahreswertung");
+    label.title=hint.join(" · ");
     target.append(label);
   }
-  document.getElementById("stationPrecipHistoryNote").textContent=years.length
-    ?"Graue Linien = historische Messjahre · blau = nassestes, orange = trockenstes vollständiges Jahr. Schaltjahre: Der 29. Februar zählt vollständig zur Jahressumme."
-    :"Für diese Station sind noch keine vollständigen Einzeljahreskurven veröffentlicht.";
+  document.getElementById("stationPrecipHistoryNote").textContent=allYears.length
+    ?"Gestrichelte Linien (*) haben Messlücken. Die Zahl in Klammern nennt die Fehltage. † Am Monatsende wurde die DWD-Summe übernommen. Bei offenen Lücken bleibt die Kurve eine Teilsumme. Blau und Orange markieren das nasseste und trockenste abgesicherte Jahr. Tagesextreme und Mittel beruhen auf vollständigen Tagesreihen. Der 29. Februar zählt mit."
+    :"Keine historischen Tagesreihen verfügbar.";
   document.getElementById("stationPrecipHistoryAll").disabled=!years.length;
   document.getElementById("stationPrecipHistoryNone").disabled=!years.length;
   document.getElementById("stationPrecipHistoryAll").onclick=()=>{
@@ -691,10 +779,12 @@ function stationPrecipCurrentMonthlyRow(stationId){
   const months=Array(12).fill(null);
   for(let month=1;month<=12;month++){
     const values=byMonth.get(month)?.stations?.[stationId];
-    if(!Array.isArray(values)) continue;
     const days=new Date(currentYear,month,0).getDate();
     const end=`${currentYear}-${String(month).padStart(2,"0")}-${String(days).padStart(2,"0")}`;
-    if(!dataThrough || dataThrough<end || values.length<days) continue;
+    if(!dataThrough || dataThrough<end) continue;
+    const official=stationPrecipProfile?.officialMonths?.[currentYear]?.[month-1];
+    if(Number.isFinite(official)){months[month-1]=official;continue;}
+    if(!Array.isArray(values)||values.length<days)continue;
     const part=values.slice(0,days);
     if(!part.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)))) continue;
     months[month-1]=Math.round(part.reduce((s,v)=>s+Number(v),0)*10)/10;
@@ -706,7 +796,7 @@ function stationPrecipCurrentMonthlyRow(stationId){
 function stationPrecipMonthlyExtrema(rows){
   const extrema=Array.from({length:12},()=>({min:null,max:null}));
   for(let monthIndex=0;monthIndex<12;monthIndex++){
-    const values=rows.map(row=>Number(row.months?.[monthIndex])).filter(value=>Number.isFinite(value));
+    const values=rows.map(row=>row.months?.[monthIndex]).filter(Number.isFinite);
     if(values.length) extrema[monthIndex]={min:Math.min(...values),max:Math.max(...values)};
   }
   return extrema;
@@ -745,7 +835,7 @@ function updateStationPrecipMonthlyTable(stationId){
     const ok=row.annual!==null&&row.annual!==undefined&&Number.isFinite(Number(row.annual));
     return `<tr class="${row.current?"current-year":""}"><td class="year-cell">${row.year}</td>${cells}<td class="annual-cell ${ok?"":"no-value"}">${ok?stationPrecipMonthlyFormat(row.annual):"-"}</td></tr>`;
   }).join("");
-  if(note) note.textContent="Monatsmaxima sind grün, Monatsminima braun markiert. Noch nicht begonnene oder unvollständige Monate werden mit '-' angezeigt. Die Jahressumme erscheint nur bei zwölf vollständigen Monaten.";
+  if(note) note.textContent="Bestätigte DWD-Monatswerte haben Vorrang. Monatsmaxima sind grün, Monatsminima braun markiert. Noch nicht begonnene oder unvollständige Monate werden mit '-' angezeigt. Die Jahressumme erscheint nur bei zwölf vollständigen Monaten.";
 }
 
 async function updateStationPrecipitation(){
@@ -766,13 +856,25 @@ async function updateStationPrecipitation(){
   const station=stationPrecipIndex.stations.find(item=>item.id===stationId);
   document.getElementById("stationPrecipSummary").textContent=`${station.name}: Daten für ${range.displayLabel} werden geladen …`;
   try{
-    const [profileResponse]=await Promise.all([
+    const optional=async path=>{
+      try{
+        const response=await dashboardFetch(path,{cache:"no-store"});
+        return response.ok?await response.json():null;
+      }catch{return null;}
+    };
+    const [profileResponse,archive,recent]=await Promise.all([
       dashboardFetch(station.file,{cache:"no-store"}),
+      optional("station_archive/"+stationId+".json"),
+      optional("station_archive_recent.json"),
       loadStationPrecipCurrentMonths()
     ]);
     if(!profileResponse.ok) throw new Error(`Klimadatei konnte nicht geladen werden (HTTP ${profileResponse.status}).`);
     const profile=await profileResponse.json();
     if(requestId!==stationPrecipRequestId)return;
+    profile.officialMonths=stationPrecipOfficialMonths(stationId,archive,recent?.stations?.[stationId]?.confirmed);
+    for(const row of profile.monthly_history||[]){
+      Object.assign(row,stationPrecipMergeMonths(row.months,profile.officialMonths[row.year]));
+    }
     stationPrecipProfile=profile;
     updateStationPrecipMonthlyTable(stationId);
 
@@ -785,7 +887,7 @@ async function updateStationPrecipitation(){
     const climate=yearView?yearView.climate.slice(0,range.endIndex+1):stationPrecipRangeCurveFromCumulative(stationPrecipProfile.climate_mean_cumulative||[],range);
     const chartCurrent=yearView?yearView.current:currentCumulative;
     const chartClimate=yearView?yearView.climate:climate;
-    const currentValue=currentCumulative.total;
+    const currentValue=yearView?yearView.total:currentCumulative.total;
     const climateValue=climate.length?climate[climate.length-1]:null;
     const deviation=Number.isFinite(currentValue)&&Number.isFinite(climateValue)?currentValue-climateValue:null;
     const percentage=deviation!==null&&climateValue>0?deviation/climateValue*100:null;
@@ -802,7 +904,7 @@ async function updateStationPrecipitation(){
       historicalMax=yearView.maximum;
       minValue=historicalMin[range.endIndex]??null;
       maxValue=historicalMax[range.endIndex]??null;
-      const candidates=Object.entries(yearView.curves).map(([year,curve])=>[Number(year),curve[range.endIndex]]).filter(([,value])=>Number.isFinite(value)).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+      const candidates=Object.entries(range.endIndex===labels.length-1?yearView.records:yearView.curves).filter(([y])=>range.endIndex===labels.length-1||!yearView.details[y].missing).map(([year,curve])=>[Number(year),curve[range.endIndex]]).filter(([,value])=>Number.isFinite(value)).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
       const legacyIndex=stationPrecipCalendarLabels(2001).indexOf(labels[range.endIndex]==="02-29"?"02-28":labels[range.endIndex]);
       minYear=candidates[0]?.[0]??stationPrecipProfile.historical_min_year?.[legacyIndex]??null;
       maxYear=candidates.at(-1)?.[0]??stationPrecipProfile.historical_max_year?.[legacyIndex]??null;
@@ -847,6 +949,8 @@ async function updateStationPrecipitation(){
       const moreDates=missingCount>shownDates.length?` und ${missingCount-shownDates.length} weitere`:"";
       gapText=` Es fehlen ${missingCount} ${missingCount===1?"Tageswert":"Tageswerte"} (${shownDates.join(", ")}${moreDates}). Fehlende Tage werden nicht als 0 mm gewertet.`;
     }else gapText=" Für den gewählten Zeitraum liegen bis zum Datenstand alle Tageswerte vor.";
+    if(yearView?.active.adjusted.length)gapText+=" DWD-Monatssummen berücksichtigt für Monat "+yearView.active.adjusted.join(", ")+".";
+    if(yearView&&(!yearView.active.secure||yearView.active.openGap))gapText+=" Die laufende Summe ist unvollständig.";
     if(!historicalCompatible) gapText+=" Der historische Min-Max-Spannbereich ist derzeit für Seit Jahresbeginn sowie Frühling, Sommer und Herbst verfügbar.";
     document.getElementById("stationPrecipSummary").textContent=metaParts.join(" · ")+`.${gapText}`;
 
@@ -872,12 +976,12 @@ async function updateStationPrecipitation(){
         legend:{labels:{filter:(item,data)=>{const dataset=data.datasets[item.datasetIndex];return !dataset?.historyYear||dataset.historyExtreme||stationPrecipHistorySelection.size<=10;}},
           onClick:(event,item,legend)=>{
             const dataset=legend.chart.data.datasets[item.datasetIndex];
-            if(dataset?.historyYear){stationPrecipHistorySelection.delete(Number(dataset.label));stationPrecipHistoryApply();return;}
+            if(dataset?.historyYear){stationPrecipHistorySelection.delete(dataset.yearNumber);stationPrecipHistoryApply();return;}
             Chart.defaults.plugins.legend.onClick(event,item,legend);
           }},
         title:{display:true,text:`Kumulierte Niederschlagssumme – ${station.name} – ${range.displayLabel}`},
         subtitle:{display:true,text:"Die Summe startet am ersten Tag des gewählten Zeitraums wieder bei 0 mm.",color:"#666",font:{size:12}},
-        datalabels:{display:false},tooltip:{callbacks:{label:context=>`${context.dataset.label}: ${stationPrecipFormat(context.parsed.y)} mm`}},
+        datalabels:{display:false},tooltip:{callbacks:{label:context=>`${context.dataset.label}: ${stationPrecipFormat(context.parsed.y)} mm${context.dataset.unsecured?" (Teilsumme)":""}`}},
         zoom:{pan:{enabled:true,mode:"x"},zoom:{wheel:{enabled:true},pinch:{enabled:true},mode:"x"}}
       },scales:{x:{ticks:xTicks},y:{beginAtZero:true,title:{display:true,text:"Niederschlagssumme (mm)"}}}}
     });
