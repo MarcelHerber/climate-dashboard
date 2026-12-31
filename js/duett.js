@@ -12,7 +12,11 @@
     ['Hannover',327,328],['Berlin',576,306],['Leipzig',510,440],['Dresden',607,468],
     ['Köln',131,482],['Erfurt',417,482],['Frankfurt',251,578],['Saarbrücken',127,672],
     ['Stuttgart',285,727],['Freiburg',184,812],['Nürnberg',423,652],['München',463,797]];
-  const sun=['#343267','#415996','#678fb8','#abc4d4','#fff3b3','#ffda55','#ffab27','#ee641d','#b32b17'];
+  // Legend from the 2026 DUETT annual graphic. Group by completed hours,
+  // while keeping the original tenths for station readouts and statistics.
+  const sun=['#fff5d6','#ffe5a1','#ffd05b','#ffb42e','#f58b1f','#e15718','#b32a10','#811a10'];
+  const hourLabels=['bis 1800','1801–1899','1900–1999','2000–2099','2100–2199','2200–2299','2300–2399','2400+'];
+  const hourClass=v=>v<1801?0:Math.min(7,Math.floor(v/100)-17);
   const diff=['#32327d','#3f72af','#80aecb','#c4dbe2','#faf8e9','#ffdd75','#fca32b','#e25c1c','#9e241c'];
   const fmt=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
   const signed=v=>(v>0?'+':'')+fmt(v);
@@ -76,14 +80,19 @@
     }catch(e){failed(e);}
   };
 
-  function palette(colors){
+  function palette(colors,bands=false){
     const rgb=colors.map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));
+    if(bands)return rgb;
     return Array.from({length:257},(_,i)=>{
       const x=i/256*(rgb.length-1),k=Math.min(rgb.length-2,Math.floor(x));
       return rgb[k].map((v,j)=>Math.round(v+(rgb[k+1][j]-v)*(x-k)));
     });
   }
   function domain(values){
+    // Preserve the adaptive scale while the entire YTD field fits in the first class.
+    if(mode==='hours'&&values.some(v=>v>=1801)){
+      return {bands:true,colors:sun,labels:hourLabels};
+    }
     const samples=[];
     for(let i=0;i<N;i+=13)if(Number.isFinite(values[i]))samples.push(values[i]);
     if(!samples.length)throw Error('Keine vergleichbaren Zellen');
@@ -99,6 +108,9 @@
     const ticks=Array.from({length:5},(_,i)=>middle+(i-2)*(i<2?lowerStep:step));
     const labels=ticks.map((v,i)=>(i===0?'≤ ':i===4?'≥ ':'')+(mode==='delta'&&v>0?'+':'')+fmt(v,Number.isInteger(v)?0:1));
     return {middle,lowerStep,step,labels,colors:mode==='hours'?sun:diff};
+  }
+  function legendPosition(i){
+    return scale.bands?(i+.5)/scale.labels.length:i/(scale.labels.length-1);
   }
   function paint(){
     if(!meta)return;
@@ -120,20 +132,32 @@
     title=mode==='hours'?'Sonnenscheindauer in Stunden':(mode==='percent'?'Anteil am Mittel in %':'Abweichung in Stunden')+' · '+ref.replace('-','–');
     scale=domain(values);
     classes.fill(-1);
-    const lut=palette(scale.colors),surface=raster.getContext('2d'),image=surface.createImageData(W,H);
+    const lut=palette(scale.colors,scale.bands),surface=raster.getContext('2d'),image=surface.createImageData(W,H);
     for(let i=0;i<N;i++){
       const v=values[i];
       if(!Number.isFinite(v)&&obs[i]===missing&&normal[i]===missing)continue;
-      classes[i]=Number.isFinite(v)?Math.max(0,Math.min(256,Math.round(128+64*(v-scale.middle)/(v<scale.middle?scale.lowerStep:scale.step)))):257;
+      if(!Number.isFinite(v))classes[i]=lut.length;
+      else if(scale.bands)classes[i]=hourClass(v);
+      else classes[i]=Math.max(0,Math.min(256,Math.round(128+64*(v-scale.middle)/(v<scale.middle?scale.lowerStep:scale.step))));
       const color=lut[classes[i]]||[210,215,220];
       const k=i*4;
       image.data[k]=color[0];image.data[k+1]=color[1];image.data[k+2]=color[2];image.data[k+3]=255;
     }
     surface.putImageData(image,0,0);
     const bar=node('div','','du-scale'),ticks=node('div','','du-ticks');
-    bar.style.background='linear-gradient(to right,'+scale.colors.join(',')+')';
-    ticks.append(...scale.labels.map(label=>node('span',label)));
-    $('Legend').replaceChildren(node('div',title),bar,ticks);
+    if(scale.bands){
+      ticks.classList.add('du-bands');
+      scale.labels.forEach((label,i)=>{
+        const band=node('span',label);
+        band.style.setProperty('--du-band',scale.colors[i]);
+        ticks.append(band);
+      });
+      $('Legend').replaceChildren(node('div',title),ticks);
+    }else{
+      bar.style.background='linear-gradient(to right,'+scale.colors.join(',')+')';
+      ticks.append(...scale.labels.map(label=>node('span',label)));
+      $('Legend').replaceChildren(node('div',title),bar,ticks);
+    }
     canvas.setAttribute('aria-label',title+' · 1. Januar bis '+de(meta.through));
     draw();details();
   }
@@ -240,7 +264,7 @@
   // Emit one compact PDF rectangle per horizontal run. The next painted run
   // covers the bleed on shared edges, preventing white seams in PDF viewers.
   function pdfGrid(pdf,x,y,unit){
-    const colors=palette(scale.colors).concat([[210,215,220]])
+    const colors=palette(scale.colors,scale.bands).concat([[210,215,220]])
       .map(rgb=>rgb.map(v=>(v/255).toFixed(4)).join(' ')+' rg ');
     const write=s=>pdf.internal.write(s);
     write('q '+unit+' 0 0 -'+unit+' '+x+' '+(pdf.internal.pageSize.getHeight()-y)+' cm');
@@ -306,12 +330,12 @@
     }
     const barX=80,barWidth=width-2*barX;
     text(mode==='percent'?'Prozent des Klimamittels':mode==='delta'?'Differenz zum Klimamittel in Stunden':'Sonnenscheindauer in Stunden',width/2,1035,15,true,'center');
-    const lut=palette(scale.colors);
+    const lut=palette(scale.colors,scale.bands);
     lut.forEach((rgb,i)=>{
       const x=barX+barWidth*i/lut.length;
       pdf.setFillColor(...rgb).rect(x,1046,barWidth/lut.length+(i<lut.length-1 ? .6 : 0),16,'F');
     });
-    scale.labels.forEach((label,i)=>text(label.replace('≤','bis').replace('≥','ab'),barX+i*barWidth/4,1083,14,true,'center'));
+    scale.labels.forEach((label,i)=>text(label.replace('≤','bis').replace('≥','ab'),barX+barWidth*legendPosition(i),1083,scale.bands?11:14,true,'center'));
     pdf.setDrawColor('#cad7df').setLineWidth(.9).line(48,1101,width-48,1101);
     const n=meta.substitutes.length;
     text('DWD DUETT · 1 km · '+n+(n===1?' Stunde':' Stunden')+' mit 2-km-Ersatz · ohne Prognose',48,1123,13,true);
@@ -359,11 +383,18 @@
     c.fillStyle=ink;c.font='bold 34px Arial';c.fillText('Sonnenschein in Deutschland',44,52);
     c.font='20px Arial';c.fillText('01.01.'+meta.through.slice(0,4)+' – '+de(meta.through)+'   ·   '+title,45,87,720);
     c.drawImage(canvas,30,98,W,H);
-    const gradient=c.createLinearGradient(64,0,736,0);
-    scale.colors.forEach((v,i)=>gradient.addColorStop(i/(scale.colors.length-1),v));
-    c.fillStyle=gradient;c.fillRect(64,1048,672,18);
-    c.fillStyle=ink;c.font='bold 17px Arial';c.textAlign='center';
-    scale.labels.forEach((text,i)=>c.fillText(text,64+168*i,1091));
+    if(scale.bands){
+      const step=672/scale.colors.length;
+      scale.colors.forEach((color,i)=>{
+        c.fillStyle=color;c.fillRect(64+i*step,1048,step,18);
+      });
+    }else{
+      const gradient=c.createLinearGradient(64,0,736,0);
+      scale.colors.forEach((v,i)=>gradient.addColorStop(i/(scale.colors.length-1),v));
+      c.fillStyle=gradient;c.fillRect(64,1048,672,18);
+    }
+    c.fillStyle=ink;c.font=scale.bands?'bold 13px Arial':'bold 17px Arial';c.textAlign='center';
+    scale.labels.forEach((text,i)=>c.fillText(text,64+672*legendPosition(i),1091));
     c.textAlign='left';c.font='15px Arial';c.fillStyle='#445668';
     c.fillText('DWD DUETT · 1 km · '+meta.substitutes.length+(meta.substitutes.length===1?' Stunde':' Stunden')+' mit 2-km-Ersatz · ohne Prognose',45,1128,710);
     const note=mode==='hours'?'Grenzen: deutschlandGeoJSON':'DWD-Stationsraster als Referenz'+(meta.fractions[ref]<1?' · Teilmonat über den deutschen Tagesverlauf angenähert':'');

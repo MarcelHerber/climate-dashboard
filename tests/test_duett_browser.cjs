@@ -15,6 +15,8 @@ function fixture(){
   const header=Buffer.alloc(4);
   header.writeUInt32LE(meta.length);
   const fields=[20000,16000,2500].map(v=>Buffer.from(new Uint16Array(n).fill(v).buffer));
+  [18000,18009,18010,18999,19000,19999,20000,21000,22000,23000,23999,24000,25024]
+    .forEach((v,i)=>fields[0].writeUInt16LE(v,(80*740+100+i)*2));
   fields[0].writeUInt16LE(18750,(322*740+553)*2);
   fields[2].writeUInt16LE(12500,(322*740+553)*2);
   return gzipSync(Buffer.concat([header,meta,...fields]));
@@ -40,6 +42,19 @@ test('DUETT tab, references, station lookup, mobile clicks, PNG and vector PDF e
     await page.addScriptTag({path:'js/duett.js'});
     await page.evaluate(()=>window.ensureDuettMap());
     assert.match(await page.innerText('#duStatus'),/28.12.2026 · 1 Ersatzstunde /);
+    const bands=page.locator('#duLegend .du-bands span');
+    assert.deepEqual(await bands.allTextContents(),
+      ['bis 1800','1801–1899','1900–1999','2000–2099','2100–2199','2200–2299','2300–2399','2400+']);
+    const colors=await page.locator('#duCanvas').evaluate(c=>Array.from({length:13},(_,i)=>
+      Array.from(c.getContext('2d').getImageData(200+2*i,160,1,1).data.slice(0,3))));
+    const palette=await bands.evaluateAll(nodes=>nodes.map(el=>
+      getComputedStyle(el,'::before').backgroundColor.match(/[0-9]+/g).map(Number)));
+    assert.equal(new Set(palette.map(String)).size,8);
+    assert.deepEqual(colors,[0,0,1,1,2,2,3,4,5,6,6,7,7].map(i=>palette[i]));
+    for(const width of [320,390,768,1280,390]){
+      await page.setViewportSize({width,height:900});
+      assert.ok(await bands.evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1)));
+    }
     await page.selectOption('#duMode','percent');
     await page.fill('#duSearch','03987');
     await page.press('#duSearch','Enter');

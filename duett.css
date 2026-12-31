@@ -40,3 +40,14 @@
  #duett #duSearch{font-size:16px}
  #duett #duLegend{font-size:11px}
 }
+
+#duLegend{container-type:inline-size}
+#duLegend .du-ticks.du-bands{display:grid;grid-template-columns:repeat(4,1fr);row-gap:9px;margin-top:9px;font-size:12px}
+#duLegend .du-bands span{white-space:nowrap;letter-spacing:normal}
+#duLegend .du-bands span::before{content:"";display:block;height:14px;background:var(--du-band);margin-bottom:5px}
+@container (min-width:540px){
+ #duLegend .du-ticks.du-bands{grid-template-columns:repeat(8,1fr);font-size:11px}
+}
+@container (max-width:275px){
+ #duLegend .du-ticks.du-bands{font-size:10px}
+}
