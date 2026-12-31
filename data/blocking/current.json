@@ -5,14 +5,14 @@
   "renderer_version": 2,
   "boundaries": "Natural Earth 1:50m offline country boundaries and coasts",
   "border_segments": 418,
-  "analysis_date": "2026-12-24",
-  "generated_utc": "2026-12-30T18:35:58+00:00",
+  "analysis_date": "2026-12-25",
+  "generated_utc": "2026-12-31T18:55:04+00:00",
   "dates_used": [
-    "2026-12-20",
     "2026-12-21",
     "2026-12-22",
     "2026-12-23",
-    "2026-12-24"
+    "2026-12-24",
+    "2026-12-25"
   ],
   "pressure_hpa": 500,
   "parameter": "geopotential_height",
@@ -27,15 +27,20 @@
   "blocking_method": "Tibaldi-Molteni-type 1D 500-hPa gradients, phi=60N plus offsets -5/0/+5; GHGS>0, GHGN<-10 gpm/degree; >=10 degrees width; persistent >=5 consecutive days",
   "instantaneous_sectors": [
     {
-      "west": 50.0,
+      "west": -89.0,
+      "east": -77.0,
+      "width_degrees": 13.0
+    },
+    {
+      "west": 53.0,
       "east": 65.0,
-      "width_degrees": 16.0
+      "width_degrees": 13.0
     }
   ],
   "persistent_sectors": [],
   "history_complete": true,
   "days_analysed": 5,
-  "min_gpm": 4840.3,
-  "max_gpm": 5890.8,
+  "min_gpm": 4978.0,
+  "max_gpm": 5924.5,
   "note": "Diagnostic sectors in longitude only; not a 2D blocking footprint. No positive signal does not exclude all types of blocking."
 }
