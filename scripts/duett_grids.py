@@ -1,5 +1,7 @@
 """Incremental, per-pixel DUETT month sums. Only complete UTC days are committed."""
 import argparse
+import gzip
+import struct
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -100,14 +102,25 @@ def update(target, previous, work, output, workers):
                         yield name, blob
 
             # Decode serially: netCDF4/HDF5 is not thread safe.
+            daily = np.zeros(SHAPE, np.float32)
             for stamp in stamps:
                 field, replacement = decode_hour(stamp, blobs, mask)
+                daily += field
                 total += field
                 if replacement:
                     substitutes[stamp] = replacement
             coverage = np.isfinite(total[mask]).mean()
             if coverage < .98:
                 raise ValueError(f"Insufficient complete cells: {coverage:.1%}")
+            # North-first, tenths of a minute, 65535 reserved for missing cells.
+            folder = output / "days"
+            folder.mkdir(parents=True, exist_ok=True)
+            header = json.dumps({"day": day.isoformat(), "substitutes": [s for s in stamps if s in substitutes]}).encode()
+            if np.nanmin(daily) < 0 or np.nanmax(daily) > 1440:
+                raise ValueError(f"Bad daily total for {day}")
+            body = np.where(np.isfinite(daily), np.rint(daily * 10), 65535)[::-1].astype("<u2")
+            raw = struct.pack("<I", len(header)) + header + body.tobytes()
+            (folder / f"{day}.gz").write_bytes(gzip.compress(raw, compresslevel=3, mtime=0))
             print(f"{day}: {coverage:.2%} coverage, {len(substitutes)} substitute hours", flush=True)
     output.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(output / (month + ".npz"), through=target.isoformat(), x=X, y=Y,

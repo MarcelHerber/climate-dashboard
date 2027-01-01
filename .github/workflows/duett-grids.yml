@@ -30,7 +30,7 @@ jobs:
           set -eu
           if git ls-remote --exit-code origin refs/heads/duett-grids; then
             git fetch --depth=1 origin refs/heads/duett-grids
-            git show FETCH_HEAD:through.json > /tmp/through.json
+            git show FETCH_HEAD:daily-through.json > /tmp/through.json || rm -f /tmp/through.json
           fi
           python - <<'PY' >> "$GITHUB_OUTPUT"
           import calendar, datetime as dt, json
@@ -82,13 +82,16 @@ jobs:
           if git ls-remote --exit-code origin refs/heads/duett-grids; then
             git fetch --depth=1 origin refs/heads/duett-grids
             path="${END:0:7}.npz"
-            if git cat-file -e "FETCH_HEAD:$path"; then git show "FETCH_HEAD:$path" > "previous/$path"; fi
+            if git cat-file -e FETCH_HEAD:daily-through.json; then
+              git show FETCH_HEAD:daily-through.json > /tmp/ready.json
+              if grep -q "${END:0:7}" /tmp/ready.json; then git show "FETCH_HEAD:$path" > "previous/$path"; fi
+            fi
           fi
           python scripts/duett_grids.py "$END"
       - uses: actions/upload-artifact@v4
         with:
           name: duett-${{ matrix.end }}
-          path: grids/*.npz
+          path: grids/
           if-no-files-found: error
           retention-days: 2
   save:
@@ -123,17 +126,30 @@ jobs:
           root = Path('data-out')
           meta = root / 'through.json'
           done = json.loads(meta.read_text()) if meta.exists() else {}
+          daily = root / 'daily-through.json'
+          ready = json.loads(daily.read_text()) if daily.exists() else {}
+          (root / 'days').mkdir(exist_ok=True)
           for end in json.loads(os.environ["TARGETS"]):
               src = Path('collected', end[:7] + '.npz')
-              if src.is_file() and end > done.get(end[:7], ''):
+              if src.is_file() and end >= done.get(end[:7], ''):
+                  for d in range(1, int(end[8:])+1):
+                      name = f'{end[:7]}-{d:02}.gz'
+                      path = Path('collected/days', name)
+                      dest = root / 'days' / name
+                      if path.is_file():
+                          shutil.copy(path, dest)
+                      if not dest.is_file():
+                          raise SystemExit(f'Fehlende Tageskarte {name}')
+                  ready[end[:7]] = end
                   shutil.copy(src, root / src.name)
                   done[end[:7]] = end
           if not done:
               raise SystemExit("Keine gültigen Monate")
+          daily.write_text(json.dumps(ready, sort_keys=True, indent=2))
           meta.write_text(json.dumps(done, sort_keys=True, indent=2))
           PY
           cd data-out
-          git add -- *.npz through.json
+          git add -f -- *.npz through.json daily-through.json days
           if ! git diff --cached --quiet; then
             git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'DUETT Monatssummen aktualisieren'
             git push origin HEAD:refs/heads/duett-grids
