@@ -56,9 +56,11 @@ class DataStatusTests(unittest.TestCase):
         self.assertEqual(self.monitoring(remote={"live_10min": live})["live_10min"]["status"], "delayed")
 
     def test_ace_with_untyped_fixes_is_incomplete_but_dated_by_ibtracs(self):
-        year = str(datetime.now(timezone.utc).year)
-        recent = (date.today() - timedelta(days=2)).isoformat()
-        ace = {"ready": True, "last_observation": f"{year}-01-05T00:00:00", "basins": {"WP": {}},
+        today = datetime.now(timezone.utc).date()
+        year = str(today.year)
+        recent = today.isoformat()
+        older = (today - timedelta(days=2)).isoformat()
+        ace = {"ready": True, "last_observation": f"{older}T00:00:00", "basins": {"WP": {}},
                "untyped_observations": {year: {"GLOBAL": {"observations": 823, "ace": 499.7,
                                                           "last_time": recent + "T00:00:00"}}}}
         row = self.monitoring(local={"ace/global.json": ace})["ace_global"]

@@ -282,6 +282,7 @@
       <option value="custom">Freie Auswahl</option>
     </select>
     <div id="duDates" hidden>
+      <small>Tägliche Aktualisierung bis zum letzten vollständigen Tag (UTC).</small>
       <div class="du-row">
         <button type="button" id="duPrev" aria-label="Vorheriger Zeitraum">‹</button>
         <select id="duSlice" aria-label="Monat oder Jahreszeit"></select>
