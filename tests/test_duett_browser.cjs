@@ -84,6 +84,41 @@ test('DUETT tab, references, station lookup, mobile clicks, PNG and vector PDF e
       assert.equal(ops.includes('Berlin'),showCities);
       assert.match(ops,/marcelherber.github.io/);
     }
+    const waitForDate=prefix=>page.waitForFunction(t=>document.querySelector('#duStatus').textContent.startsWith(t),prefix);
+    await page.route('**/duett-data/2026-12.bin.gz*',route=>{
+      const meta=Buffer.from(JSON.stringify({version:1,width:740,height:940,start:'2026-12-01',
+        through:'2026-12-28',periods:['1991-2020','1961-1990'],substitutes:[],fractions:{'1991-2020':.9,'1961-1990':.9}}));
+      const size=Buffer.alloc(4);size.writeUInt32LE(meta.length);
+      const fields=[500,250,400].map(v=>Buffer.from(new Uint16Array(740*940).fill(v).buffer));
+      return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},body:gzipSync(Buffer.concat([size,meta,...fields]))});
+    });
+    await page.route('**/duett-grids/days/**',route=>{
+      const day=new URL(route.request().url()).pathname.split('/').pop().slice(0,10);
+      const meta=Buffer.from(JSON.stringify({day,substitutes:[]}));
+      const size=Buffer.alloc(4);size.writeUInt32LE(meta.length);
+      const values=new Uint16Array(740*940).fill(day.endsWith('28')?1800:600);
+      values[0]=65535;
+      return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},body:gzipSync(Buffer.concat([size,meta,Buffer.from(values.buffer)]))});
+    });
+    await page.selectOption('#duPeriod','month');
+    await waitForDate('01.12.2026 – 28.12.2026');
+    assert.match(await page.innerText('#duStats'),/50,0 h/);
+    await page.selectOption('#duPeriod','season');
+    await page.waitForFunction(()=>document.querySelector('#duett h2').textContent.includes('Winter'));
+    await page.selectOption('#duPeriod','day');
+    await waitForDate('28.12.2026 ·');
+    assert.equal(await page.isVisible('#duMode'),false);
+    assert.match(await page.innerText('#duStats'),/3,0 h/);
+    await page.click('#duPrev');
+    await waitForDate('27.12.2026 ·');
+    assert.match(await page.innerText('#duStats'),/1,0 h/);
+    await page.selectOption('#duPeriod','custom');
+    await page.fill('#duFrom','2026-12-27');
+    await waitForDate('27.12.2026 – 28.12.2026');
+    assert.match(await page.innerText('#duStats'),/4,0 h/);
+    const [film]=await Promise.all([page.waitForEvent('download'),page.click('#duGif')]);
+    assert.equal(fs.readFileSync(await film.path()).subarray(0,6).toString(),'GIF89a');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}
 });

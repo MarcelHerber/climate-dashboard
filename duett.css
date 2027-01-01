@@ -51,3 +51,19 @@
 @container (max-width:275px){
  #duLegend .du-ticks.du-bands{font-size:10px}
 }
+#duett .du-control [hidden]{display:none!important}
+#duett .du-period{grid-column:1/-1;min-width:0}
+#duett .du-period .du-row{align-items:center;margin-bottom:8px}
+#duett .du-period .du-row select{margin:0}
+#duett #duPrev,#duett #duNext{flex:0 0 42px;font-size:22px;padding:3px}
+#duett .du-period input[type=date]{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;min-width:0;width:100%;padding:7px;min-height:42px;font:inherit;box-sizing:border-box}
+#duett .du-period button:disabled{opacity:.5;cursor:default}
+#duett #duFilmInfo{display:block;color:var(--muted);margin:4px 0 10px}
+#duett .du-caption{text-align:center;font-weight:650;font-size:14px;padding:6px 0}
+#duett #duUntil:not([hidden]){display:flex;align-items:center;gap:12px;margin:6px 0 10px}
+#duett #duUntil input{flex:1}
+@media(max-width:800px){
+ #duett .du-period{display:grid;grid-template-columns:minmax(80px,1fr) minmax(0,2fr);align-items:center;gap:8px 12px}
+ #duett #duDates{grid-column:1/-1}
+ #duett .du-period .du-row{margin-bottom:4px}
+}
