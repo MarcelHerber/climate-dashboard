@@ -51,7 +51,7 @@ jobs:
           PY
   month:
     needs: plan
-    if: needs.plan.outputs.months != '[]'
+    if: needs.plan.outputs.months != '[]' && github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -100,12 +100,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v6
         with:
-          sparse-checkout: scripts
+          sparse-checkout: |
+            scripts
+            days
       - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event_name == 'push' && '53146315909' || github.run_id }}
           pattern: duett-*
           path: collected
           merge-multiple: true
