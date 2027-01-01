@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "product": "IMS snow cover and occurrence departure",
-  "generated_utc": "2027-01-01T02:47:39.031057+00:00",
-  "latest": "2026-12-31",
+  "generated_utc": "2027-01-01T15:01:13.469807+00:00",
+  "latest": "2027-01-01",
   "reference_period": [
     2001,
     2020
@@ -17,6 +17,62 @@
   "anomaly_unit": "percentage points",
   "sea_ice_in_anomaly": false,
   "maps": [
+    {
+      "date": "2027-01-01",
+      "valid_utc": "2027-01-01T00:00:00Z",
+      "version": 3,
+      "cover": "images/2027-01-01_cover.png",
+      "anomaly": "images/2027-01-01_anomaly.png",
+      "europe_cover": "images/2027-01-01_europe_cover.png",
+      "europe_anomaly": "images/2027-01-01_europe_anomaly.png",
+      "reference_years": [
+        2001,
+        2002,
+        2003,
+        2004,
+        2005,
+        2006,
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020
+      ],
+      "minimum_samples": 15,
+      "reference_land_coverage": 1.0,
+      "source_url": "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2027/ims2027001_00UTC_24km_v1.3.asc.gz",
+      "reference_sources": [
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2001/ims2001001_00UTC_24km_v1.1.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2002/ims2002001_00UTC_24km_v1.1.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2003/ims2003001_00UTC_24km_v1.1.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2004/ims2004001_00UTC_24km_v1.1.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2005/ims2005001_00UTC_24km_v1.2.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2006/ims2006001_00UTC_24km_v1.2.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2007/ims2007001_00UTC_24km_v1.2.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2008/ims2008001_00UTC_24km_v1.2.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2009/ims2009001_00UTC_24km_v1.2.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2010/ims2010001_00UTC_24km_v1.2.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2011/ims2011001_00UTC_24km_v1.2.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2012/ims2012001_00UTC_24km_v1.2.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2013/ims2013001_00UTC_24km_v1.2.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2014/ims2014001_00UTC_24km_v1.2.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2015/ims2015001_00UTC_24km_v1.3.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2016/ims2016001_00UTC_24km_v1.3.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2017/ims2017001_00UTC_24km_v1.3.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2018/ims2018001_00UTC_24km_v1.3.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2019/ims2019001_00UTC_24km_v1.3.asc.gz",
+        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2020/ims2020001_00UTC_24km_v1.3.asc.gz"
+      ]
+    },
     {
       "date": "2026-12-31",
       "valid_utc": "2026-12-31T00:00:00Z",
@@ -352,69 +408,11 @@
         "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2019/ims2019360_00UTC_24km_v1.3.asc.gz",
         "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2020/ims2020361_00UTC_24km_v1.3.asc.gz"
       ]
-    },
-    {
-      "date": "2026-12-25",
-      "valid_utc": "2026-12-25T00:00:00Z",
-      "version": 3,
-      "cover": "images/2026-12-25_cover.png",
-      "anomaly": "images/2026-12-25_anomaly.png",
-      "europe_cover": "images/2026-12-25_europe_cover.png",
-      "europe_anomaly": "images/2026-12-25_europe_anomaly.png",
-      "reference_years": [
-        2001,
-        2002,
-        2003,
-        2004,
-        2005,
-        2006,
-        2007,
-        2008,
-        2009,
-        2010,
-        2011,
-        2012,
-        2013,
-        2014,
-        2015,
-        2016,
-        2017,
-        2018,
-        2019,
-        2020
-      ],
-      "minimum_samples": 15,
-      "reference_land_coverage": 1.0,
-      "source_url": "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2026/ims2026359_00UTC_24km_v1.3.asc.gz",
-      "reference_sources": [
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2001/ims2001359_00UTC_24km_v1.1.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2002/ims2002359_00UTC_24km_v1.1.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2003/ims2003359_00UTC_24km_v1.1.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2004/ims2004360_00UTC_24km_v1.2.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2005/ims2005359_00UTC_24km_v1.2.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2006/ims2006359_00UTC_24km_v1.2.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2007/ims2007359_00UTC_24km_v1.2.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2008/ims2008360_00UTC_24km_v1.2.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2009/ims2009359_00UTC_24km_v1.2.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2010/ims2010359_00UTC_24km_v1.2.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2011/ims2011359_00UTC_24km_v1.2.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2012/ims2012360_00UTC_24km_v1.2.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2013/ims2013359_00UTC_24km_v1.2.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2014/ims2014359_00UTC_24km_v1.3.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2015/ims2015359_00UTC_24km_v1.3.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2016/ims2016360_00UTC_24km_v1.3.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2017/ims2017359_00UTC_24km_v1.3.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2018/ims2018359_00UTC_24km_v1.3.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2019/ims2019359_00UTC_24km_v1.3.asc.gz",
-        "https://noaadata.apps.nsidc.org/NOAA/G02156/24km/2020/ims2020360_00UTC_24km_v1.3.asc.gz"
-      ]
     }
   ],
   "source": {
     "name": "NOAA / USNIC IMS via NSIDC G02156",
     "doi": "10.7265/N52R3PMC"
   },
-  "source_errors": [
-    "IMS-Verzeichnis 2027: HTTP Error 404: Not Found"
-  ]
+  "source_errors": []
 }
