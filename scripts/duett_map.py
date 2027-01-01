@@ -41,11 +41,11 @@ def month_fraction(daily, period, end):
     return curve[end.day-1] / curve[-1]
 
 
-def normal(work, period, end):
+def normal(work, period, end, first=1):
     daily = json.loads((work / ("daily_sun_reference_" + period.replace("-", "_") + ".json")).read_text())
     fraction = month_fraction(daily, period, end)
     total = None
-    for m in range(1, end.month + 1):
+    for m in range(first, end.month + 1):
         name = sunshine_filename(m, period)
         sx, sy, hours = ascii_grid(download(SUN_URL + name, work / name))
         if total is None:
@@ -96,6 +96,39 @@ def encode(field):
     return np.where(np.isfinite(field), np.rint(field * 10), 65535)[::-1].astype("<u2").tobytes()
 
 
+def publish_months(folder, work, output, dates):
+    """Publish each calendar month independently. Replace the open month daily."""
+    work.mkdir(parents=True, exist_ok=True)
+    output.mkdir(parents=True, exist_ok=True)
+    manifest = output / "months.json"
+    done = json.loads(manifest.read_text()) if manifest.exists() else {}
+    mask = build_masks(load_states(work), X, Y)["Deutschland"]
+    for key, through in sorted(dates.items()):
+        path = output / (key + ".bin.gz")
+        if done.get(key) == through and path.exists():
+            continue
+        end, minutes, subs = read_month(folder / (key + ".npz"), key)
+        if end.isoformat() != through or through < done.get(key, ""):
+            raise ValueError(f"Stale month: {key}")
+        fields = [minutes / 60.]
+        fractions = {}
+        for period in SUPPORTED_REFERENCES:
+            field, fractions[period] = normal(work, period, end, first=end.month)
+            fields.append(field)
+        for field in fields:
+            field[~mask] = np.nan
+            if np.isfinite(field[mask]).mean() < .95:
+                raise ValueError(f"Insufficient coverage: {key}")
+        meta = dict(version=1, through=through, start=key + "-01", width=len(X), height=len(Y),
+                    periods=SUPPORTED_REFERENCES, substitutes=sorted(subs), fractions=fractions)
+        header = json.dumps(meta, separators=(",", ":")).encode()
+        stream = struct.pack("<I", len(header)) + header + b"".join(map(encode, fields))
+        path.write_bytes(gzip.compress(stream, compresslevel=5, mtime=0))
+        done[key] = through
+        print("Month", key, through, flush=True)
+    manifest.write_text(json.dumps(done, sort_keys=True))
+
+
 def publish(folder, work, output, stations, end):
     work.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)
@@ -136,6 +169,7 @@ if __name__ == "__main__":
     p.add_argument("--stations", type=Path, default=Path("station_archive_index.json"))
     args = p.parse_args()
     dates = json.loads((args.grids / "through.json").read_text())
+    publish_months(args.grids, args.work, args.output, dates)
     existing = args.output / "index.json"
     years = json.loads(existing.read_text()) if existing.exists() else {}
     for year in sorted({k[:4] for k in dates}):

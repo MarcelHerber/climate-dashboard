@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -65,7 +65,7 @@ jobs:
           fi
           python scripts/duett_map.py
           cd maps
-          git add -f -- index.json *.bin.gz
+          git add -f -- index.json months.json *.bin.gz
           if ! git diff --cached --quiet; then
             git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'DUETT Jahreskarten mit DWD-Klimamitteln'
             git push origin HEAD:refs/heads/duett-data
