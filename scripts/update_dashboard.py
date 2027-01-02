@@ -192,28 +192,34 @@ def main() -> int:
         status["monthly"] = update_monthly(ROOT)
     if not args.monthly_only:
         status["daily"] = update_daily(ROOT, max_workers=args.workers)
+        # On January 1st, the most recent accepted DWD day usually still belongs to December.
+        observation_year = int(status["daily"]["latest_date"][:4])
     if not args.skip_station_records and not args.monthly_only:
         status["station_records"] = update_station_records(
             ROOT,
             max_workers=args.workers,
+            observation_year=observation_year,
             force_full=args.station_records_full,
         )
     if not args.skip_station_precip and not args.monthly_only:
         status["station_precip"] = update_station_precip(
             ROOT,
             max_workers=args.workers,
+            observation_year=observation_year,
             force_full=args.station_precip_full,
         )
     if not args.skip_station_climate_days and not args.monthly_only:
         status["station_climate_days"] = update_station_climate_days(
             ROOT,
             max_workers=args.workers,
+            observation_year=observation_year,
             force_full=args.station_climate_days_full,
         )
     if not args.skip_station_heatwaves and not args.monthly_only:
         status["station_heatwaves"] = update_station_heatwaves(
             ROOT,
             max_workers=args.workers,
+            observation_year=observation_year,
             force_full=args.station_heatwaves_full,
         )
 

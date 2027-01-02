@@ -19,6 +19,7 @@ from dwd_common import atomic_write_json, download, read_json
 from station_calendar_frequency import build_calendar_frequency_payload
 from station_threshold_history import build_temperature_history
 from update_station_records import (
+    previous_year_tail,
     HISTORICAL_PATTERN,
     HISTORICAL_URL,
     METADATA_URL,
@@ -1172,6 +1173,13 @@ def process_historical_station(
             start_date,
             end_date,
         )
+        tail = previous_year_tail(filename, current_year)
+        if tail:
+            recent, start, end = tail
+            observations.extend(parse_station_zip(
+                recent, station_id, metadata, start, end, preliminary=True
+            ))
+            historical_climate_values.update(parse_recent_kl_temperatures(recent, start, end))
         tmean_by_day = {
             day: tm
             for day, (_tx, _tn, tm, _rr, _sun) in historical_climate_values.items()
@@ -1758,8 +1766,9 @@ def update_station_climate_days(
     root: Path,
     max_workers: int = 8,
     force_full: bool = False,
+    observation_year: int | None = None,
 ) -> dict[str, Any]:
-    current_year = date.today().year
+    current_year = observation_year or (date.today() - timedelta(days=1)).year
     metadata = parse_metadata(download(METADATA_URL, timeout=120))
     recent_files = list_station_files(RECENT_URL, RECENT_PATTERN, minimum=300)
     active_station_ids = {station_id_from_filename(filename) for filename in recent_files}

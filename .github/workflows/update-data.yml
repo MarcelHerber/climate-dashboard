@@ -3,7 +3,7 @@ name: DWD-Daten aktualisieren und GitHub Pages veröffentlichen
 on:
   push:
     branches: [main]
-    paths: ["scripts/update_station_precip.py"]
+    paths: ["scripts/update_station_*.py", "scripts/update_dashboard.py", ".github/workflows/update-data.yml"]
   schedule:
     - cron: "17 10 * * *"
       timezone: "Europe/Berlin"
@@ -68,12 +68,7 @@ jobs:
       - name: Stations-Schwellenwertarchiv und Schaltjahr prüfen
         run: python -m unittest discover -s tests -p test_station_threshold_history.py -v
 
-      - name: Geänderten RR-Import separat ausführen
-        if: github.event_name == 'push'
-        run: python scripts/update_station_precip.py --workers 8
-
       - name: DWD-Daten aktualisieren
-        if: github.event_name != 'push'
         shell: bash
         run: |
           EXTRA_ARGS=""

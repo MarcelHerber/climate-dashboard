@@ -13,6 +13,7 @@ from typing import Any, Iterable
 
 from dwd_common import atomic_write_json, download, read_json
 from update_station_records import (
+    previous_year_tail,
     HISTORICAL_PATTERN,
     HISTORICAL_URL,
     METADATA_URL,
@@ -232,6 +233,12 @@ def process_historical_station(
             date(current_year - 1, 12, 31),
             preliminary=False,
         )
+        tail = previous_year_tail(filename, current_year)
+        if tail:
+            recent, start, end = tail
+            observations.extend(parse_station_zip(
+                recent, station_id, metadata, start, end, preliminary=True
+            ))
         return station_id, build_historical_payload(station_id, observations, metadata, current_year), None
     except NoUsableProductFileError as exc:
         return station_id, None, f"{filename}: {exc}"
@@ -479,8 +486,9 @@ def update_station_heatwaves(
     root: Path,
     max_workers: int = 8,
     force_full: bool = False,
+    observation_year: int | None = None,
 ) -> dict[str, Any]:
-    current_year = date.today().year
+    current_year = observation_year or (date.today() - timedelta(days=1)).year
     climate_day_index = read_json(root / "station_climate_days_index.json")
     active_station_ids = {item["id"] for item in climate_day_index.get("stations", [])}
     if len(active_station_ids) < 100:

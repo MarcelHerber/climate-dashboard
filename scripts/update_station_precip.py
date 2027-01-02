@@ -22,6 +22,7 @@ from typing import Any, Iterable
 
 from dwd_common import atomic_write_json, download, read_json
 from update_station_records import (
+    previous_year_tail,
     MetadataIndex,
     NoUsableProductFileError,
     Observation,
@@ -414,6 +415,12 @@ def process_historical_station(
             date(current_year - 1, 12, 31),
             preliminary=False,
         )
+        tail = previous_year_tail(filename, current_year)
+        if tail:
+            recent, start, end = tail
+            observations.extend(parse_rr_station_zip(
+                recent, station_id, metadata, start, end, preliminary=True
+            ))
         return station_id, build_profile_payload(station_id, observations, metadata, current_year), None
     except NoUsableProductFileError as exc:
         return station_id, None, f"{filename}: {exc}"
@@ -808,8 +815,10 @@ def add_current_snow_network_precip_stations(
     return profiles + added
 
 
-def update_station_precip(root: Path, max_workers: int = 8, force_full: bool = False) -> dict[str, Any]:
-    current_year = date.today().year
+def update_station_precip(root: Path, max_workers: int = 8, force_full: bool = False,
+    observation_year: int | None = None,
+) -> dict[str, Any]:
+    current_year = observation_year or (date.today() - timedelta(days=1)).year
     metadata = parse_metadata(download(RR_METADATA_URL, timeout=180))
     recent_files = list_station_files(RR_RECENT_URL, RR_RECENT_PATTERN, minimum=1500)
     active_station_ids = {station_id_from_filename(filename) for filename in recent_files}

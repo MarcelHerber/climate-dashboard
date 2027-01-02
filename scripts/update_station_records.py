@@ -1140,8 +1140,22 @@ def build_new_station_records(
     return result
 
 
-def update_station_records(root: Path, max_workers: int = 8, force_full: bool = False) -> dict[str, Any]:
-    current_year = date.today().year
+def previous_year_tail(filename, current_year):
+    """Only request dates after the end of the historical ZIP, never overwrite quality-controlled data."""
+    last = datetime.strptime(filename.split("_")[-2], "%Y%m%d").date()
+    end = date(current_year - 1, 12, 31)
+    if last >= end:
+        return None
+    start = max(last + timedelta(days=1), date(current_year - 1, 1, 1))
+    network, station = filename.split("_")[1:3]
+    base = RR_RECENT_URL if network.upper() == "RR" else RECENT_URL
+    return download_station_zip(base, f"tageswerte_{network}_{station}_akt.zip"), start, end
+
+
+def update_station_records(root: Path, max_workers: int = 8, force_full: bool = False,
+    observation_year: int | None = None,
+) -> dict[str, Any]:
+    current_year = observation_year or (date.today() - timedelta(days=1)).year
     kl_metadata = parse_metadata(download(METADATA_URL, timeout=120))
     rr_metadata = parse_metadata(download(RR_METADATA_URL, timeout=180))
     state_path = root / "station_record_state.json"
