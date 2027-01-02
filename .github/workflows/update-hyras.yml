@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: hyras-data
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   hyras:
@@ -147,14 +147,8 @@ jobs:
             --data-root /tmp/hyras-data \
             --work /tmp/hyras-tmin-work
 
-      - name: Temperatur-Tagesreferenzen prüfen
-        run: |
-          set -euo pipefail
-          test "${{ steps.cache-tmean.outputs.cache-hit }}" = "true"
-          test "${{ steps.cache-tmax.outputs.cache-hit }}" = "true"
-          test "${{ steps.cache-tmin.outputs.cache-hit }}" = "true"
-          ls -lh /tmp/hyras-temperature-reference-cache/
-
+      # A new calendar month may have no cache yet. build_month_cache
+      # validates the grid and builds missing daily normals from 1991–2020.
       - name: Tagesgenaue Temperatur-Live-Anomalien bauen
         run: |
           python -m unittest discover -s tests -p test_hyras_temperature_raster.py

@@ -295,8 +295,9 @@ def finite_stats(current: xr.DataArray, ref: xr.DataArray) -> dict[str, float | 
 def date_sum(da: xr.DataArray, start_date: str, end_date: str) -> xr.DataArray:
     td = time_dim(da)
     start = np.datetime64(start_date)
-    end = np.datetime64(end_date)
-    sel = da.where((da[td] >= start) & (da[td] <= end), drop=True)
+    # HYRAS precipitation timestamps are at 06 UTC, not midnight.
+    stop = np.datetime64(end_date) + np.timedelta64(1, "D")
+    sel = da.where((da[td] >= start) & (da[td] < stop), drop=True)
     if sel.sizes.get(td, 0) == 0:
         raise RuntimeError(f"Keine HYRAS-Tage für {start_date} bis {end_date}")
     return squeeze_2d(sel.sum(td, skipna=True, min_count=1))

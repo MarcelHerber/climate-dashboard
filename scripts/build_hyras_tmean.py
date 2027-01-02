@@ -317,14 +317,25 @@ def build_history(*, out_root: Path, work: Path, current_year: int, factor: int,
             pass
 
     print(f"Baue Tmean-Historie {target_first}–{target_last} auf ca. {factor}-km-Analyseraster …",flush=True)
-    text=listing(MONTHLY_BASE)
-    files={y:latest_monthly_filename(y,text) for y in expected_years[:-1]}
-    files[target_last] = latest_daily_filename(target_last)
+    # Extend compatible archives in place. Retain all previously published
+    # monthly layers and require a complete, verified daily file for the new year.
+    years_to_load = expected_years
     planes: dict[int,np.ndarray] = {}
     width=height=None
     x_ref=y_ref=None
+    if not force and manifest_path.exists():
+        existing=json.loads(manifest_path.read_text(encoding="utf-8"))
+        if (existing.get("years")==expected_years[:-1] and existing.get("resolution_km")==factor
+                and existing.get("value_scale")==SCALE and existing.get("missing_value")==MISSING_I16
+                and all((hist_root/f"month_{m:02d}.i16.gz").is_file() for m in range(1,13))):
+            years_to_load = [target_last]
+    files = {target_last: latest_daily_filename(target_last)}
+    if len(years_to_load)>1:
+        text=listing(MONTHLY_BASE)
+        files.update({y:latest_monthly_filename(y,text) for y in expected_years[:-1]})
 
-    for pos,y in enumerate(expected_years,1):
+    for y in years_to_load:
+        pos = y - target_first + 1
         filename=files[y]; target=(work if y == target_last else work/"monthly") / filename
         base = DAILY_BASE if y == target_last else MONTHLY_BASE
         if not target.exists(): download(f"{base}/{filename}",target)
@@ -341,6 +352,12 @@ def build_history(*, out_root: Path, work: Path, current_year: int, factor: int,
                 if width is None:
                     height,width=arr.shape; x_ref=x; y_ref=ycoords
                     planes={mm:np.full((len(expected_years),height,width),MISSING_I16,dtype="<i2") for mm in range(1,13)}
+                    if pos > 1:
+                        if (height,width)!=(existing["height"],existing["width"]):
+                            raise RuntimeError("Tmean-Archiv und Vorjahr haben verschiedene Rastergrößen")
+                        for mm, cube in planes.items():
+                            with gzip.open(hist_root/f"month_{mm:02d}.i16.gz","rb") as src:
+                                cube[:-1] = np.frombuffer(src.read(), dtype="<i2").reshape(cube[:-1].shape)
                 elif arr.shape!=(height,width) or not np.allclose(x,x_ref) or not np.allclose(ycoords,y_ref):
                     raise RuntimeError(f"Tmean-Rastergeometrie änderte sich in {filename}")
                 planes[m][pos-1]=quantize(arr)

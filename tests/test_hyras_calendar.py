@@ -27,6 +27,12 @@ class CalendarTests(unittest.TestCase):
             self.assertEqual(data.shape, (1, 2, 2))
         self.assertEqual(daily_status(series("2027-01-01","2027-02-01"),"time")[1],1)
 
+    def test_precipitation_includes_last_day_at_06_utc(self):
+        from update_hyras_maps import date_sum
+        rain = series("2026-12-01", "2027-01-02")
+        rain["time"] = rain.time + np.timedelta64(6, "h")
+        self.assertEqual(date_sum(rain, "2026-12-01", "2026-12-31")[0,0].item(), 31)
+
     def test_previous_year(self):
         year = series("2024-01-01", "2025-01-01")
         year[-1] = 32
