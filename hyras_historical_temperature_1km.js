@@ -100,7 +100,7 @@
     if(archiveIndex)return archiveIndex;
     if(archiveLoading)return archiveLoading;
     archiveLoading=fetch(
-      `${HYRAS_DATA_BASE}/historical_temperature_maps_1km/index.json?v=1`,
+      `${HYRAS_DATA_BASE}/historical_temperature_maps_1km/index.json?v=${Math.floor(Date.now()/300000)}`,
       {cache:"no-store"}
     ).then(response=>{
       if(!response.ok)throw new Error(`Historischer 1-km-Kartenindex fehlt (HTTP ${response.status}).`);
@@ -123,6 +123,11 @@
     select.value=mode;
   }
 
+  function archiveRange(p){
+    const years=Object.keys(archiveIndex?.parameters?.[p]||{}).map(Number);
+    return years.length?`${Math.min(...years)}–${Math.max(...years)}`:"";
+  }
+
   function setYears(index,preserve=true){
     const select=document.getElementById("hyrasHistoricalYear");
     const p=parameter();
@@ -131,6 +136,7 @@
     const previous=preserve?Number(select.value):NaN;
     select.innerHTML=years.map(year=>`<option value="${year}">${year}</option>`).join("");
     select.value=years.includes(previous)?String(previous):String(years[0]);
+    if(typeof hyrasHistoricalTypeControls==="function")hyrasHistoricalTypeControls();
   }
 
   function periodIndex(meta,key){
@@ -208,7 +214,7 @@
 
     const note=document.getElementById("hyrasReferenceNote");
     if(note)note.textContent=
-      `Quelle: Deutscher Wetterdienst · HYRAS-DE · ${PARAM_LABELS[p]} · historisches 1-km-Raster 1951–2025 · Referenz ${referenceDisplay()}.`;
+      `Quelle: Deutscher Wetterdienst · HYRAS-DE · ${PARAM_LABELS[p]} · historisches 1-km-Raster ${archiveRange(p)} · Referenz ${referenceDisplay()}.`;
   }
 
   async function renderHistoricalTemperature(){
@@ -249,7 +255,7 @@
         </div>
         <div class="hyras-hist1km-export-note">Enthält 17 Karten dieses Jahres als Gesamtbild; Einzelkarten-PNGs sind derzeit nicht verfügbar.</div>
         <div class="hyras-hist1km-legend">${legendHtml(p,mode)}</div>
-        <div class="hyras-hist1km-note">Historisches Kartenarchiv 1951–2025 · 1 km</div>
+        <div class="hyras-hist1km-note">Historisches Kartenarchiv ${archiveRange(p)} · 1 km</div>
       </div>
     `;
     const map=frame.querySelector(".hyras-hist1km-map");
@@ -312,6 +318,10 @@
     if(!isTemperature(p)){
       historicalState=null;
       if(histMetricGroup)histMetricGroup.style.display="none";
+      const msg=messageElement();
+      if(msg&&typeof hyrasHistoricalManifest!=="undefined"&&hyrasHistoricalManifest){
+        msg.textContent=`Niederschlag ${hyrasHistoricalManifest.first_year}–${hyrasHistoricalManifest.last_year} · Monat, Jahreszeit oder Gesamtjahr wählen.`;
+      }
       return;
     }
     if(histMetricGroup)histMetricGroup.style.display="";
@@ -322,14 +332,14 @@
     if(msg){
       if(originalHistoricalMessage===null)originalHistoricalMessage=msg.innerHTML;
       msg.className="hyras-custom-message";
-      msg.textContent="Historische Temperaturkarten 1951–2025 · 1 km · Monat, Jahreszeit oder Gesamtjahr · Referenz 1961–1990 oder 1991–2020.";
+      msg.textContent="Historisches Temperaturarchiv wird geladen …";
     }
 
     try{
       const index=await ensureIndex();
       if(!isTemperature()||parameter()!==p)return;
       setYears(index,true);
-      if(typeof hyrasHistoricalTypeControls==="function")hyrasHistoricalTypeControls();
+      if(msg)msg.textContent=`Historische Temperaturkarten ${archiveRange(p)} · 1 km · Monat, Jahreszeit oder Gesamtjahr wählen.`;
     }catch(error){
       console.error("HYRAS 1-km-Historie:",error);
       if(msg){

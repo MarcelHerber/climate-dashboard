@@ -92,6 +92,7 @@ async function hyrasLoadHistoricalManifest(){
     monthSelect.value=String(hyrasIndex?.latest_complete_month||12);
     monthSelect.dataset.initialized="1";
   }
+  hyrasHistoricalTypeControls();
   return hyrasHistoricalManifest;
 }
 function hyrasHistoricalSelection(year,type,month){
@@ -108,7 +109,7 @@ function hyrasHistoricalLabel(year,type,month){
   if(type==="spring") return `Frühling ${year}`;
   if(type==="summer") return `Sommer ${year}`;
   if(type==="autumn") return `Herbst ${year}`;
-  if(type==="winter") return `Winter ${year}`;
+  if(type==="winter") return `Winter ${year-1}/${String(year).slice(-2)}`;
   return `Jahr ${year}`;
 }
 function hyrasHistoricalDateLabel(year,type,month){
@@ -155,6 +156,16 @@ function hyrasHistoricalTypeControls(){
   const type=document.getElementById("hyrasHistoricalType")?.value||"month";
   const month=document.getElementById("hyrasHistoricalMonth");
   if(month) month.disabled=type!=="month";
+  const year=document.getElementById("hyrasHistoricalYear");
+  if(!year)return;
+  const years=new Set(Array.from(year.options,o=>Number(o.value)));
+  for(const opt of year.options){
+    const y=Number(opt.value);
+    if(!y)continue;
+    opt.textContent=type==="winter"?`${y-1}/${String(y).slice(-2)}`:String(y);
+    opt.disabled=type==="winter"&&!years.has(y-1);
+  }
+  if(year.selectedOptions[0]?.disabled)year.value=Array.from(year.options).find(o=>!o.disabled)?.value||"";
 }
 async function hyrasLoadGeoLookup(path){
   if(!path) return null;
@@ -701,7 +712,7 @@ function hyrasTmeanHistoricalSelection(year,type,month){
 function hyrasTmeanHistoricalLabel(year,type,month){
   const monthNames=["","Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
   if(type==="month")return `${monthNames[month]} ${year}`;
-  if(type==="spring")return `Frühling ${year}`;if(type==="summer")return `Sommer ${year}`;if(type==="autumn")return `Herbst ${year}`;if(type==="winter")return `Winter ${year}`;return `Jahr ${year}`;
+  if(type==="spring")return `Frühling ${year}`;if(type==="summer")return `Sommer ${year}`;if(type==="autumn")return `Herbst ${year}`;if(type==="winter")return `Winter ${year-1}/${String(year).slice(-2)}`;return `Jahr ${year}`;
 }
 function hyrasTmeanDays(year,month){return new Date(Date.UTC(year,month,0)).getUTCDate();}
 async function hyrasTmeanLoadMonthPack(month){
@@ -1993,7 +2004,7 @@ async function hyrasSwitchParameter(){
   }else{
     if(typeof hyrasTmeanResetExportLink==="function")hyrasTmeanResetExportLink();
     if(custom)custom.style.display="";if(historical)historical.style.display="";if(metricGroup)metricGroup.style.display="";if(regionGroup)regionGroup.hidden=true;
-    hyrasRestorePrecipMetricOptions();populateHyrasPeriods();hyrasRestorePrecipHistoricalYears();
+    hyrasRestorePrecipMetricOptions();populateHyrasPeriods();hyrasRestorePrecipHistoricalYears();hyrasHistoricalTypeControls();
     const status=document.getElementById("hyrasStatus");if(status&&hyrasIndex)status.textContent=`Niederschlag · Daten bis ${hyrasDate(hyrasIndex.data_through)} · Historie ${hyrasIndex.historical_first_year}–${hyrasIndex.historical_last_year}`;
     renderHyras();
   }
@@ -2035,6 +2046,14 @@ async function ensureHyrasLoaded(force=false){
   return hyrasLoading;
 }
 function initHyrasControls(){
+  const archive=document.getElementById("hyrasHistoricalApply")?.parentElement;
+  if(archive&&!archive.querySelector(".hyras-archive-heading")){
+    const title=document.createElement("strong");
+    title.className="hyras-archive-heading";
+    title.style.cssText="flex-basis:100%;grid-column:1/-1";
+    title.textContent="Archiv · Monate, Jahreszeiten und Jahre";
+    archive.prepend(title);
+  }
   document.getElementById("hyrasParameterSelect")?.addEventListener("change",()=>hyrasSwitchParameter());
   document.getElementById("hyrasTmeanRegionSelect")?.addEventListener("change",()=>renderHyras());
   document.getElementById("hyrasMetricSelect")?.addEventListener("change",()=>renderHyras());
