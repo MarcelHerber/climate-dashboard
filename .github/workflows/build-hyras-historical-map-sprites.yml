@@ -7,6 +7,8 @@ on:
     paths:
       - "scripts/build_hyras_historical_map_sprites.py"
       - ".github/workflows/build-hyras-historical-map-sprites.yml"
+  schedule:
+    - cron: '35 3 2,5,10,20 1 *'
   workflow_dispatch:
     inputs:
       start_year:
@@ -15,10 +17,10 @@ on:
         type: number
         default: 1951
       end_year:
-        description: "Letztes Jahr"
+        description: "Letztes Jahr (0 = Vorjahr)"
         required: true
         type: number
-        default: 2025
+        default: 0
       parameter:
         description: "Parameter"
         required: true
@@ -56,6 +58,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          sparse-checkout: |
+            scripts
+            tests
+            hyras
+            historical_temperature_maps_1km
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -79,10 +86,10 @@ jobs:
       - name: Matrix bestimmen
         id: plan
         env:
-          START_YEAR: ${{ github.event_name == 'workflow_dispatch' && inputs.start_year || 1951 }}
-          END_YEAR: ${{ github.event_name == 'workflow_dispatch' && inputs.end_year || 2025 }}
+          START_YEAR: ${{ github.event_name == 'workflow_dispatch' && inputs.start_year || 0 }}
+          END_YEAR: ${{ github.event_name == 'workflow_dispatch' && inputs.end_year || 0 }}
           PARAMETER: ${{ github.event_name == 'workflow_dispatch' && inputs.parameter || 'all' }}
-          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force || true }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force || false }}
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
@@ -90,14 +97,21 @@ jobs:
           python - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os, subprocess
 
-          start=int(os.environ['START_YEAR'])
-          end=int(os.environ['END_YEAR'])
-          if start < 1951 or end < start or end > 2025:
+          from datetime import datetime, timezone
+          last=datetime.now(timezone.utc).year-1
+          start=int(os.environ['START_YEAR']) or last
+          end=int(os.environ['END_YEAR']) or last
+          if start < 1951 or end < start or end > last:
               raise SystemExit(f'Ungültiger Bereich: {start}–{end}')
           selected=os.environ['PARAMETER']
           parameters=['tmean','tmax','tmin'] if selected=='all' else [selected]
           force=os.environ.get('FORCE','false').lower()=='true'
 
+          # A previous build may have uploaded PNGs without publishing the index.
+          index=json.loads(subprocess.check_output([
+              'gh','api','-H','Accept: application/vnd.github.raw+json',
+              f'repos/{os.environ["GITHUB_REPOSITORY"]}/contents/historical_temperature_maps_1km/index.json?ref=hyras-data'
+          ]))
           existing=set()
           if not force:
               rid=subprocess.check_output([
@@ -120,7 +134,7 @@ jobs:
                       f'hyras-historical-{parameter}-{year}-anomaly_1961-1990-1km.png',
                       f'hyras-historical-{parameter}-{year}-anomaly_1991-2020-1km.png',
                   ]
-                  if force or not all(name in existing for name in expected):
+                  if force or str(year) not in index["parameters"][parameter] or not all(name in existing for name in expected):
                       include.append({'parameter':parameter,'year':year})
 
           print('matrix='+json.dumps({'include':include},separators=(',',':')))
@@ -141,6 +155,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          sparse-checkout: |
+            scripts
+            tests
+            hyras
+            historical_temperature_maps_1km
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -156,7 +175,20 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/hyras-sprites/in /tmp/hyras-sprites/out
-          gh release download "$PERIOD_TAG"             --pattern "hyras-periods-${PARAMETER}-${YEAR}-1km.npz"             --dir /tmp/hyras-sprites/in --skip-existing
+          INPUT=/tmp/hyras-sprites/in
+          FILE="hyras-periods-${PARAMETER}-${YEAR}-1km.npz"
+          if ! gh release download "$PERIOD_TAG" --pattern "$FILE" --dir "$INPUT"; then
+            # Re-read complete DWD files. The daily release can still end on Dec 30.
+            EXTRA=()
+            if (( YEAR > 1951 )); then
+              PREV=$((YEAR-1))
+              python scripts/build_hyras_daily_archive.py --parameter "$PARAMETER" --year "$PREV" --output-dir "$INPUT" --work /tmp/hyras-sprites/work --repository "$GITHUB_REPOSITORY"
+              EXTRA+=(--previous-daily-archive "$INPUT/hyras-$PARAMETER-$PREV-1km.npz")
+            fi
+            python scripts/build_hyras_daily_archive.py --parameter "$PARAMETER" --year "$YEAR" --output-dir "$INPUT" --work /tmp/hyras-sprites/work --repository "$GITHUB_REPOSITORY"
+            python scripts/build_hyras_historical_period_archive.py year --parameter "$PARAMETER" --year "$YEAR" --daily-archive "$INPUT/hyras-$PARAMETER-$YEAR-1km.npz" "${EXTRA[@]}" --output-dir "$INPUT" --repository "$GITHUB_REPOSITORY"
+            gh release upload "$PERIOD_TAG" "$INPUT/$FILE"
+          fi
           gh release download "$PERIOD_TAG"             --pattern "hyras-period-reference-${PARAMETER}-1961-1990-1km.npz"             --dir /tmp/hyras-sprites/in --skip-existing
           gh release download "$PERIOD_TAG"             --pattern "hyras-period-reference-${PARAMETER}-1991-2020-1km.npz"             --dir /tmp/hyras-sprites/in --skip-existing
 
@@ -216,6 +248,7 @@ jobs:
           retention-days: 3
 
   finalize:
+    concurrency: hyras-data
     needs: [prepare, build]
     if: needs.prepare.outputs.needed == 'true' && needs.build.result == 'success'
     runs-on: ubuntu-latest
@@ -223,7 +256,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
+          sparse-checkout: |
+            scripts
+            tests
+            hyras
+            historical_temperature_maps_1km
+          fetch-depth: 1
 
       - uses: actions/download-artifact@v4
         with:
@@ -235,7 +273,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin hyras-data --depth=1
+          git fetch --depth=1 origin +refs/heads/hyras-data:refs/remotes/origin/hyras-data
           git worktree add -b hyras-map-sprites-publish /tmp/hyras-sprites-final/data origin/hyras-data
 
       - name: Sprite-Index aktualisieren
@@ -288,6 +326,4 @@ jobs:
             exit 0
           fi
           git commit -m "HYRAS historische 1-km-Kartenindex aktualisiert"
-          git fetch origin hyras-data
-          git rebase origin/hyras-data
           git push origin HEAD:hyras-data
