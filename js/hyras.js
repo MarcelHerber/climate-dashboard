@@ -930,6 +930,10 @@ async function hyrasDailyAnomalyManifest(parameter){
   );
   if(!response.ok)throw new Error(`Tagesanomaliekarten fehlen (${response.status}).`);
   const manifest=await response.json();
+  if(manifest.archived_dates){
+    manifest.dates={...manifest.archived_dates,...manifest.dates};
+    manifest.available_dates=Object.keys(manifest.dates).sort();
+  }
   hyrasDailyAnomalyManifestCache.set(parameter,manifest);
   return manifest;
 }

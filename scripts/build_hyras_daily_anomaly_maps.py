@@ -331,6 +331,9 @@ def build_maps(
         except Exception:
             previous = {}
 
+    archived = dict(previous.get("archived_dates") or {})
+    archived.update({d: refs for d, refs in previous.get("dates", {}).items()
+                     if d < f"{target.year}-01-01"})
     result_dates = {
         day: refs for day, refs in (previous.get("dates") or {}).items()
         if day.startswith(f"{target.year:04d}-")
@@ -411,6 +414,7 @@ def build_maps(
             "ticks": DAILY_ANOMALY_TICKS,
             "note": "Diese breite Skala gilt ausschließlich für Tagesanomalien.",
         },
+        "archived_dates": archived,
         "available_dates": available_dates,
         "dates": {
             value: result_dates[value]
@@ -445,6 +449,18 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    target = date.fromisoformat(args.target_date)
+    path = Path(args.data_root) / args.parameter / "regions" / "daily_anomaly_maps.json"
+    try:
+        last = date.fromisoformat(json.loads(path.read_text())["data_through"])
+    except (OSError, KeyError, ValueError):
+        last = target
+    if last > target:
+        raise ValueError("Older HYRAS target would remove published dates")
+    if last.year < target.year and last < date(last.year, 12, 31):
+        build_maps(data_root=Path(args.data_root), shard_dir=Path(args.shard_dir),
+                   parameter=args.parameter, target=date(last.year, 12, 31),
+                   work=Path(args.work) / args.parameter / str(last.year))
     build_maps(
         data_root=Path(args.data_root),
         shard_dir=Path(args.shard_dir),

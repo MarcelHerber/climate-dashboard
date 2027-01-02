@@ -18,7 +18,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: hyras-data
+  group: hyras-daily-anomaly-maps
   cancel-in-progress: false
 
 jobs:
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
+          fetch-depth: 1
 
       - uses: actions/setup-python@v5
         with:
@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf /tmp/hyras-daily-anomaly-meta
-          git fetch origin hyras-data --depth=1
+          git fetch origin +refs/heads/hyras-data:refs/remotes/origin/hyras-data --depth=1
           git worktree add --detach /tmp/hyras-daily-anomaly-meta origin/hyras-data
           python scripts/hyras_anomaly_schedule.py --data-root /tmp/hyras-daily-anomaly-meta >> "$GITHUB_OUTPUT"
 
@@ -84,6 +84,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          sparse-checkout: scripts
 
       - uses: actions/setup-python@v5
         with:
@@ -138,7 +139,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
+          fetch-depth: 1
 
       - uses: actions/setup-python@v5
         with:
@@ -160,7 +161,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf /tmp/hyras-daily-anomaly-data
-          git fetch origin hyras-data --depth=1
+          git fetch origin +refs/heads/hyras-data:refs/remotes/origin/hyras-data --depth=1
           git worktree add --detach /tmp/hyras-daily-anomaly-data origin/hyras-data
 
       - name: Tagesanomaliekarten rendern
@@ -189,6 +190,7 @@ jobs:
           retention-days: 2
 
   publish:
+    concurrency: hyras-data
     needs: [prepare, render]
     if: needs.prepare.outputs.needed == 'true'
     runs-on: ubuntu-latest
@@ -198,7 +200,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Kartenartefakte herunterladen
         uses: actions/download-artifact@v4
@@ -212,7 +214,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf /tmp/hyras-daily-anomaly-publish
-          git fetch origin hyras-data --depth=1
+          git fetch origin +refs/heads/hyras-data:refs/remotes/origin/hyras-data --depth=1
           git worktree add -b hyras-daily-anomaly-publish /tmp/hyras-daily-anomaly-publish origin/hyras-data
 
       - name: Tagesanomaliekarten einbauen und prüfen
@@ -265,13 +267,13 @@ jobs:
             for parameter in tmean tmax tmin; do
               for reference in 1991-2020 1961-1990; do
                 directory="$parameter/regions/daily_anomalies/$reference"
-                find "$directory" -maxdepth 1 -type f -name "${year}-${month}-*.png" -print0 |
+                find "$directory" -maxdepth 1 -type f -name "????-${month}-*.png" -print0 |
                   xargs -0 -r git add --
               done
             done
             if ! git diff --cached --quiet; then
               git commit -m "HYRAS daily anomalies ${year}-${month}"
-              git fetch origin hyras-data
+              git fetch origin +refs/heads/hyras-data:refs/remotes/origin/hyras-data
               git -c rebase.autoStash=true rebase origin/hyras-data
               git push origin HEAD:hyras-data
             fi
@@ -283,7 +285,7 @@ jobs:
             echo "Tageskartenindex bereits aktuell."
           else
             git commit -m "HYRAS year-round daily anomaly manifests updated"
-            git fetch origin hyras-data
+            git fetch origin +refs/heads/hyras-data:refs/remotes/origin/hyras-data
             git -c rebase.autoStash=true rebase origin/hyras-data
             git push origin HEAD:hyras-data
           fi
