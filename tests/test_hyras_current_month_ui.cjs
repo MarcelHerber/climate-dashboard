@@ -14,8 +14,8 @@ test("HYRAS temperature rank archive is an accessible collapsed disclosure",()=>
   for(const id of ["hyrasRankParameterSelect","hyrasRankDayImage","hyrasRankMonthImage","hyrasRankSummerImage","hyrasRankSlider","hyrasRankDownload"]){
     assert.ok(section.includes('id="'+id+'"'),id);
   }
-  assert.ok(section.includes("Sommerarchiv 2026"));
-  assert.ok(section.includes("31.08.2026"));
+  assert.ok(section.includes("Temperatur-Rangkarten · Tagesarchiv"));
+  assert.ok(section.includes("Beginn der meteorologischen Jahreszeit"));
   assert.equal(section.split("<summary").length-1,1);
 });
 

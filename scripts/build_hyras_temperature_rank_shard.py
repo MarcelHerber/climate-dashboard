@@ -3,6 +3,10 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import hashlib
+import time
+from functools import lru_cache
+import requests
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -93,6 +97,52 @@ def _save_year_cache(path: Path, *, year: int, factor: int, codes, values, x, y)
     )
 
 
+def _retry(operation):
+    for attempt in range(5):
+        try:
+            return operation()
+        except (requests.RequestException, OSError, ValueError) as error:
+            if attempt == 4:
+                raise
+            print(f"HYRAS Übertragung erneut versuchen: {error}", flush=True)
+            time.sleep(2**attempt)
+
+
+@lru_cache(maxsize=1)
+def _archive_index():
+    def read():
+        response = requests.get("https://raw.githubusercontent.com/MarcelHerber/"
+                                "climate-dashboard/hyras-data/daily_archive_1km/index.json",
+                                timeout=(15,60))
+        response.raise_for_status()
+        return response.json()["parameters"]
+    return _retry(read)
+
+
+def _download_checked(url, path, checksum=None):
+    def fetch():
+        digest = hashlib.sha256()
+        start = time.monotonic()
+        part = path.with_suffix(".part")
+        with requests.get(url, stream=True, timeout=(15,60)) as response:
+            response.raise_for_status()
+            with part.open("wb") as stream:
+                for block in response.iter_content(256*1024):
+                    if time.monotonic() - start > 240:
+                        raise TimeoutError(url)
+                    digest.update(block)
+                    stream.write(block)
+        if checksum and digest.hexdigest() != checksum:
+            raise ValueError(f"Checksum mismatch: {path.name}")
+        part.replace(path)
+    _retry(fetch)
+
+
+@lru_cache(maxsize=3)
+def _daily_files(module):
+    return module.latest_daily_files(_retry(module.daily_listing))
+
+
 def _build_year_cache(module: Any, parameter: str, year: int, factor: int, cache_root: Path, work: Path, quarter):
     path = _year_cache_path(cache_root / str(quarter), parameter, factor, year)
     cached = _load_year_cache(path, year=year, factor=factor)
@@ -100,14 +150,28 @@ def _build_year_cache(module: Any, parameter: str, year: int, factor: int, cache
         print(f"Cache: {parameter} {year}", flush=True)
         return cached
 
-    files = module.latest_daily_files(module.daily_listing())
+    work.mkdir(parents=True, exist_ok=True)
+    meta = _archive_index()[parameter].get(str(year), {})
+    if meta.get("complete_year"):
+        archive = work / meta["archive_file"]
+        if not archive.exists():
+            _download_checked(meta["release_asset_url"], archive, meta["archive_sha256"])
+        with np.load(archive, allow_pickle=False) as data:
+            days = data["date_codes"]
+            keep = days // 100 // 3 == quarter
+            codes = days[keep]
+            packed = data["values"][keep, ::factor, ::factor]
+            sx, sy = data["x"][::factor], data["y"][::factor]
+        _save_year_cache(path, year=year, factor=factor, codes=codes, values=packed, x=sx, y=sy)
+        return codes, packed, sx, sy
+    files = _daily_files(module)
     filename = files.get(year)
     if not filename:
         raise RuntimeError(f"HYRAS-{parameter}: Tagesdatei für {year} fehlt")
     work.mkdir(parents=True, exist_ok=True)
     nc_path = work / filename
     if not nc_path.exists():
-        module.download(f"{module.DAILY_BASE}/{filename}", nc_path)
+        _download_checked(f"{module.DAILY_BASE}/{filename}", nc_path)
 
     with xr.open_dataset(nc_path, decode_times=True) as ds:
         da, td, ydim, xdim, x, y = _unpack_prepared(module, ds)
@@ -126,7 +190,7 @@ def _build_year_cache(module: Any, parameter: str, year: int, factor: int, cache
 
     packed = quantize_temperature(arr)
     _save_year_cache(path, year=year, factor=factor, codes=codes, values=packed, x=sx, y=sy)
-    nc_path.unlink(missing_ok=True)
+
     print(f"Neu gecacht: {parameter} {year} · {arr.shape[1]}×{arr.shape[2]} · {path.stat().st_size/1024/1024:.1f} MB", flush=True)
     return codes, packed, sx, sy
 

@@ -22,14 +22,14 @@ try:
         season_start, rank_scale, HISTORY_START, PRODUCTS,
         RANK_COLORS, extract_products, historical_years, rank_field,
     )
-    from build_hyras_temperature_rank_shard import DEFAULT_FACTOR, PARAM_MODULES, _unpack_prepared
+    from build_hyras_temperature_rank_shard import DEFAULT_FACTOR, PARAM_MODULES, _unpack_prepared, _daily_files, _download_checked
     from update_hyras_maps import draw_boundaries, guess_crs_from_xy, load_boundaries
 except ModuleNotFoundError:
     from scripts.hyras_temperature_rank import (
         season_start, rank_scale, HISTORY_START, PRODUCTS,
         RANK_COLORS, extract_products, historical_years, rank_field,
     )
-    from scripts.build_hyras_temperature_rank_shard import DEFAULT_FACTOR, PARAM_MODULES, _unpack_prepared
+    from scripts.build_hyras_temperature_rank_shard import DEFAULT_FACTOR, PARAM_MODULES, _unpack_prepared, _daily_files, _download_checked
     from scripts.update_hyras_maps import draw_boundaries, guess_crs_from_xy, load_boundaries
 
 PARAM_LABELS = {
@@ -55,7 +55,7 @@ def _source_module(parameter: str):
 
 def _current_products(parameter: str, target: date, factor: int, work: Path):
     module = _source_module(parameter)
-    files = module.latest_daily_files(module.daily_listing())
+    files = _daily_files(module)
     start = season_start(target)
     axes, pieces = [], []
     work.mkdir(parents=True, exist_ok=True)
@@ -63,7 +63,7 @@ def _current_products(parameter: str, target: date, factor: int, work: Path):
         filename = files[year]
         nc_path = work / filename
         if not nc_path.exists():
-            module.download(f"{module.DAILY_BASE}/{filename}", nc_path)
+            _download_checked(f"{module.DAILY_BASE}/{filename}", nc_path)
         with xr.open_dataset(nc_path, decode_times=True) as ds:
             da, td, ydim, xdim, x, y = _unpack_prepared(module, ds)
             if axes and (not np.allclose(x, px) or not np.allclose(y, py)):
