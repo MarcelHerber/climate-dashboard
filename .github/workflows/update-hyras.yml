@@ -29,7 +29,7 @@ jobs:
       - name: Repository laden
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Python einrichten
         uses: actions/setup-python@v5
@@ -39,6 +39,9 @@ jobs:
 
       - name: HYRAS-Abhängigkeiten installieren
         run: pip install -r requirements-hyras.txt
+
+      - name: HYRAS-Jahreswechsel testen
+        run: python -m unittest discover -s tests -p test_hyras_calendar.py -v
 
       - name: HYRAS-Live-Tageslogik im Generator sicherstellen
         run: python scripts/patch_hyras_live_daily.py
@@ -56,7 +59,7 @@ jobs:
           rm -rf /tmp/hyras-tmean-work /tmp/hyras-tmax-work /tmp/hyras-tmin-work
           mkdir -p /tmp/hyras-data /tmp/hyras-reference-cache
 
-          git fetch origin hyras-data --depth=1 || true
+          git fetch --depth=1 origin +refs/heads/hyras-data:refs/remotes/origin/hyras-data
           if git rev-parse --verify origin/hyras-data >/dev/null 2>&1; then
             git worktree add --detach /tmp/hyras-existing origin/hyras-data
             cp -a /tmp/hyras-existing/. /tmp/hyras-data/
@@ -67,10 +70,8 @@ jobs:
         id: tempref
         run: |
           python - <<'PY' >> "$GITHUB_OUTPUT"
-          import json
-          from pathlib import Path
-          idx=json.loads((Path('/tmp/hyras-data')/'tmean/index.json').read_text())
-          print('month='+str(idx['data_through'])[:7])
+          from datetime import datetime, timezone, timedelta
+          print("month=" + (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m"))
           PY
 
       - name: Tmean Tagesreferenz-Cache laden

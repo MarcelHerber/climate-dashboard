@@ -89,7 +89,7 @@ async function hyrasLoadHistoricalManifest(){
   }
   const monthSelect=document.getElementById("hyrasHistoricalMonth");
   if(monthSelect&&!monthSelect.dataset.initialized){
-    monthSelect.value=String(hyrasIndex?.latest_complete_month||7);
+    monthSelect.value=String(hyrasIndex?.latest_complete_month||12);
     monthSelect.dataset.initialized="1";
   }
   return hyrasHistoricalManifest;
@@ -670,7 +670,7 @@ function hyrasTmeanPopulatePeriods(){
   const select=document.getElementById("hyrasPeriodSelect");if(!select||!hyrasTmeanIndex)return;
   const periods=hyrasTmeanIndex.periods||[];select.innerHTML="";
   const live=document.createElement("optgroup");live.label="Aktueller Datenstand";
-  const complete=document.createElement("optgroup");complete.label="Abgeschlossene Perioden 2026";
+  const complete=document.createElement("optgroup");complete.label=`Abgeschlossene Perioden ${hyrasTmeanIndex.year}`;
   periods.forEach(period=>{
     const opt=document.createElement("option");opt.value=period.key;opt.textContent=period.label;
     (period.live?live:complete).appendChild(opt);
@@ -2261,7 +2261,7 @@ function hyrasRankDrawExportFrame(ctx,canvas,drawables,dateText,parameter,positi
   ctx.fillText(`HYRAS Temperatur-Rangkarten · ${hyrasRankParameterLabel(parameter)}`,52,58);
   ctx.fillStyle="#53616a";
   ctx.font="26px Arial, sans-serif";
-  ctx.fillText(`${hyrasRankDisplayDate(dateText)} · ${position}/${total} · Vergleich 1951–2026`,52,96);
+  ctx.fillText(`${hyrasRankDisplayDate(dateText)} · ${position}/${total} · Vergleich 1951–${String(dateText).slice(0,4)}`,52,96);
 
   const labels=["Tagesrang","Monatsrang bis heute","Sommerrang bis heute"];
   const gap=24;

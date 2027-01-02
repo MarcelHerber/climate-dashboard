@@ -98,7 +98,7 @@ def norm(a,x,y):
     return a,x,y
 
 def prep(ds,c):
-    da=celsius(pick(ds,c)).squeeze(drop=True); t=tdim(da); y,x=sdims(da); da=da.transpose(t,y,x); return da,t,np.asarray(da[x].values,np.float64),np.asarray(da[y].values,np.float64)
+    da=celsius(pick(ds,c)); t=tdim(da); y,x=sdims(da); da=da.transpose(t,y,x); return da,t,np.asarray(da[x].values,np.float64),np.asarray(da[y].values,np.float64)
 
 def same_grid(x,y,ex,ey): return x.shape==ex.shape and y.shape==ey.shape and np.allclose(x,ex) and np.allclose(y,ey)
 

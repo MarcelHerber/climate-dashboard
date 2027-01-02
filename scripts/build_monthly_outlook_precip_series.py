@@ -53,7 +53,7 @@ def build(root: Path, work: Path, threshold: float = MIN_COVERAGE) -> dict:
     areas = {region: [] for region in REGIONS}
     coverage_by_area = {region: [] for region in REGIONS}
     with xr.open_dataset(source_file, decode_times=True) as ds:
-        da = pick_precip_var(ds).squeeze(drop=True)
+        da = pick_precip_var(ds)
         td = time_dim(da)
         ydim, xdim = [dim for dim in da.dims if dim != td]
         da = da.transpose(td, ydim, xdim)

@@ -36,16 +36,20 @@ def dates_for_month(year: int, month: int, through: str) -> list[str]:
 
 def build(root: Path, work: Path) -> dict:
     tmean_idx = json.loads((root / "tmean/regions/index.json").read_text(encoding="utf-8"))
-    year = int(tmean_idx["year"])
     tmean_file = root / "tmean/regions" / tmean_idx["current_file"]
     tmean = json.loads(tmean_file.read_text(encoding="utf-8"))
     rain_idx = json.loads((root / "hyras_index.json").read_text(encoding="utf-8"))
     rain_file = work / rain_idx["daily_source_file"]
+    return from_series(work, tmean, rain_file, rain_idx["data_through"])
+
+
+def from_series(work, tmean, rain_file, rain_through):
+    year = int(tmean["data_through"][:4])
     if not rain_file.exists():
         raise FileNotFoundError("HYRAS precipitation NetCDF missing: " + str(rain_file))
 
     # Only publish the last common, fully observed day, never a future day.
-    through = min(str(tmean["data_through"]), str(rain_idx["data_through"]),
+    through = min(str(tmean["data_through"]), str(rain_through),
                   (date.today() - timedelta(days=1)).isoformat())
     cutoff = date.fromisoformat(through)
     month = cutoff.month
@@ -64,7 +68,7 @@ def build(root: Path, work: Path) -> dict:
         results[name] = {"temp": round(float(np.mean(vals)), 2)}
 
     with xr.open_dataset(rain_file, decode_times=True) as ds:
-        da = pick_precip_var(ds).squeeze(drop=True)
+        da = pick_precip_var(ds)
         td = time_dim(da)
         ydim, xdim = [dim for dim in da.dims if dim != td]
         da = da.transpose(td, ydim, xdim)
@@ -203,6 +207,19 @@ def main() -> None:
     parser.add_argument("--work", type=Path, default=Path("/tmp/hyras-work"))
     args = parser.parse_args()
     out = build(args.data_root, args.work)
+    old = args.data_root / "monthly_current_provisional.json"
+    previous_year = int(out["month"][:4]) - 1
+    if old.exists() and json.loads(old.read_text())["month"].startswith(str(previous_year)):
+        from update_hyras_maps import latest_daily_filename, download, DAILY_BASE
+        filename = latest_daily_filename(previous_year)
+        path = args.work / filename
+        if not path.exists():
+            download(f"{DAILY_BASE}/{filename}", path)
+        previous = args.data_root / f"tmean/regions/current_{previous_year}.json"
+        dec = from_series(args.work, json.loads(previous.read_text()), path, f"{previous_year}-12-31")
+        if dec["data_through"] != f"{previous_year}-12-31":
+            raise ValueError("HYRAS-Dezember unvollständig")
+        persist_provisional(args.data_root, dec)
     persist_provisional(args.data_root, out)
     print("Vorläufige Monats-Gebietsmittel:", out["month"], out["data_through"], len(out["areas"]), "Gebiete")
 

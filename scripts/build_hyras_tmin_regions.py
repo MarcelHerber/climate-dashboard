@@ -117,7 +117,7 @@ def to_celsius(da: xr.DataArray) -> xr.DataArray:
 
 
 def prepare_da(ds: xr.Dataset) -> tuple[xr.DataArray, str, np.ndarray, np.ndarray]:
-    da = to_celsius(pick_var(ds)).squeeze(drop=True)
+    da = to_celsius(pick_var(ds))
     td = time_dim(da)
     ydim, xdim = spatial_dims(da)
     da = da.transpose(td, ydim, xdim)
@@ -402,14 +402,12 @@ def main() -> int:
             flush=True,
         )
     else:
-        print(
-            f"Baue Tmin-Klimakurve {REFERENCE_START}–{REFERENCE_END} und "
-            f"Tagesrekorde {RECORD_FIRST_YEAR}–{record_last_year} in einem Lauf …",
-            flush=True,
-        )
-
+        append_year = (not args.force_history_summary and record_last_year > REFERENCE_END
+                       and reusable_summary(climate_path, records_path, cx, cy, record_last_year - 1))
+        first = record_last_year if append_year else RECORD_FIRST_YEAR
+        print(f"Aktualisiere historische Tagesrekorde {first}–{record_last_year}", flush=True)
         missing = [
-            year for year in range(RECORD_FIRST_YEAR, record_last_year + 1)
+            year for year in range(first, record_last_year + 1)
             if year not in files
         ]
         if missing:
@@ -418,11 +416,12 @@ def main() -> int:
             )
 
         sums, counts = empty_climate(region_names)
-        records = empty_records(region_names)
+        records = (json.loads(records_path.read_text(encoding="utf-8"))["regions"]
+                   if append_year else empty_records(region_names))
         history_work = work / "history_years"
         history_work.mkdir(parents=True, exist_ok=True)
 
-        for year in range(RECORD_FIRST_YEAR, record_last_year + 1):
+        for year in range(first, record_last_year + 1):
             filename = files[year]
             target = history_work / filename
             if not target.exists():
@@ -432,17 +431,24 @@ def main() -> int:
             with xr.open_dataset(target, decode_times=True) as ds:
                 dates, values, _, _ = extract_region_daily(ds, masks, cx, cy)
 
+            if year == record_last_year:
+                from hyras_calendar import check_closed_dates
+                check_closed_dates(dates, year)
+                previous = dict(current_payload, year=year, dates=dates, regions=values,
+                                first_date=dates[0], data_through=dates[-1])
+                (regions_dir / f"current_{year}.json").write_text(json.dumps(previous, ensure_ascii=False))
             update_records(records, dates, values, year)
             if REFERENCE_START <= year <= REFERENCE_END:
                 update_climate(sums, counts, dates, values)
 
             target.unlink(missing_ok=True)
 
-        climate = climate_payload(sums, counts, cx, cy)
-        climate_path.write_text(
-            json.dumps(climate, ensure_ascii=False, separators=(",", ":")),
-            encoding="utf-8",
-        )
+        if not append_year:
+            climate = climate_payload(sums, counts, cx, cy)
+            climate_path.write_text(
+                json.dumps(climate, ensure_ascii=False, separators=(",", ":")),
+                encoding="utf-8",
+            )
 
         records_payload = {
             "schema_version": 1,

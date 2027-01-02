@@ -107,7 +107,7 @@ def to_celsius(da: xr.DataArray) -> xr.DataArray:
     return da
 
 def prepare_da(ds: xr.Dataset) -> tuple[xr.DataArray, str, str, str, np.ndarray, np.ndarray]:
-    da = to_celsius(pick_var(ds)).squeeze(drop=True)
+    da = to_celsius(pick_var(ds))
     td = time_dim(da)
     ydim, xdim = spatial_dims(da)
     da = da.transpose(td, ydim, xdim)

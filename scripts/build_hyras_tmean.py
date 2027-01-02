@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import timedelta
 import calendar
 import gzip
 import json
@@ -167,21 +168,8 @@ def write_i16_gz(path: Path, arr: np.ndarray) -> None:
 
 
 def latest_complete_month(da: xr.DataArray) -> tuple[int, int, str]:
-    td = time_dim(da)
-    dates = da[td].values.astype("datetime64[D]")
-    if not len(dates):
-        raise RuntimeError("Aktuelle HYRAS-Tmean-Datei ist leer")
-    last = str(dates[-1])
-    counts: dict[tuple[int,int], set[str]] = {}
-    for raw in dates:
-        iso = str(raw)
-        yy, mm, _ = map(int, iso.split("-"))
-        counts.setdefault((yy,mm), set()).add(iso)
-    complete = [(yy,mm) for (yy,mm), days in counts.items() if len(days) >= calendar.monthrange(yy,mm)[1]]
-    if not complete:
-        raise RuntimeError("Kein vollständiger Monat in der aktuellen HYRAS-Tmean-Datei")
-    yy, mm = max(complete)
-    return yy, mm, last
+    from hyras_calendar import daily_status
+    return daily_status(da, time_dim(da))
 
 
 def mean_range(da: xr.DataArray, start: str, end: str) -> xr.DataArray:
@@ -330,16 +318,21 @@ def build_history(*, out_root: Path, work: Path, current_year: int, factor: int,
 
     print(f"Baue Tmean-Historie {target_first}–{target_last} auf ca. {factor}-km-Analyseraster …",flush=True)
     text=listing(MONTHLY_BASE)
-    files={y:latest_monthly_filename(y,text) for y in expected_years}
+    files={y:latest_monthly_filename(y,text) for y in expected_years[:-1]}
+    files[target_last] = latest_daily_filename(target_last)
     planes: dict[int,np.ndarray] = {}
     width=height=None
     x_ref=y_ref=None
 
     for pos,y in enumerate(expected_years,1):
-        filename=files[y]; target=work/"monthly"/filename
-        if not target.exists(): download(f"{MONTHLY_BASE}/{filename}",target)
+        filename=files[y]; target=(work if y == target_last else work/"monthly") / filename
+        base = DAILY_BASE if y == target_last else MONTHLY_BASE
+        if not target.exists(): download(f"{base}/{filename}",target)
         with xr.open_dataset(target,decode_times=True) as ds:
             da=to_celsius(pick_var(ds)); td=time_dim(da)
+            if y == target_last:
+                from hyras_calendar import closed_months
+                da = closed_months(da, td, y, "mean")
             dates=[str(v)[:10] for v in da[td].values.astype("datetime64[D]")]
             by_month={int(iso[5:7]):i for i,iso in enumerate(dates) if int(iso[:4])==y}
             if len(by_month)<12: raise RuntimeError(f"{filename} enthält nur {len(by_month)} Monatswerte")
@@ -380,7 +373,7 @@ def main() -> int:
     parser=argparse.ArgumentParser()
     parser.add_argument("--data-root",default="hyras_output")
     parser.add_argument("--work",default="hyras_tmean_work")
-    parser.add_argument("--year",type=int,default=datetime.now(timezone.utc).year)
+    parser.add_argument("--year",type=int,default=(datetime.now(timezone.utc) - timedelta(days=1)).year)
     parser.add_argument("--history-factor",type=int,default=5)
     parser.add_argument("--force-history",action="store_true")
     args=parser.parse_args()
@@ -396,6 +389,7 @@ def main() -> int:
     index={
         "schema_version":1,"parameter":"tmean","label":"2-m-Temperaturmittel","unit":"°C",
         "reference":"1991-2020","data_through":current["data_through"],"year":args.year,
+        "last_closed_month":f"{args.year}-{current['latest_complete_month']:02d}" if current["latest_complete_month"] else f"{args.year-1}-12",
         "latest_complete_month":current["latest_complete_month"],"grid_1km":{"width":current["width"],"height":current["height"]},
         "current_source_file":current["source_file"],"periods":current["periods"],
         "history_manifest":f"history_{max(2,args.history_factor)}km/manifest.json",
@@ -406,7 +400,7 @@ def main() -> int:
     (out_root/"index.json").write_text(json.dumps(index,ensure_ascii=False,indent=2),encoding="utf-8")
     print("=== SUMMARY ===",flush=True)
     print(f"Tmean Datenstand: {current['data_through']}",flush=True)
-    print(f"Letzter vollständiger Monat: {MONTH_DE[current['latest_complete_month']]} {args.year}",flush=True)
+    print(f"Letzter vollständiger Monat: {index['last_closed_month']}",flush=True)
     print(f"Historie: {history['first_year']}–{history['last_year']} ({history['resolution_km']} km)",flush=True)
     print(f"Aktuelle Perioden: {len(current['periods'])}",flush=True)
     return 0

@@ -103,24 +103,8 @@ def squeeze_2d(da: xr.DataArray) -> xr.DataArray:
 
 
 def latest_complete_month(da: xr.DataArray) -> tuple[int, int, str]:
-    td = time_dim(da)
-    dates = da[td].values.astype("datetime64[D]")
-    if len(dates) == 0:
-        raise RuntimeError("HYRAS-Datei enthält keine Tage")
-    last_date = str(dates[-1])
-    months: dict[tuple[int, int], set[str]] = {}
-    for raw in dates:
-        d = str(raw)
-        y, m, _ = map(int, d.split("-"))
-        months.setdefault((y, m), set()).add(d)
-    complete = []
-    for (y, m), ds in months.items():
-        if len(ds) >= calendar.monthrange(y, m)[1]:
-            complete.append((y, m))
-    if not complete:
-        raise RuntimeError("Noch kein vollständiger Monat in der HYRAS-Datei")
-    y, m = max(complete)
-    return y, m, last_date
+    from hyras_calendar import daily_status
+    return daily_status(da, time_dim(da))
 
 
 def month_sum(da: xr.DataArray, year: int, month: int) -> xr.DataArray:
@@ -883,15 +867,25 @@ def build_historical_monthly_package(
     remaining = [y for y in missing_years if not historical_year_complete(out, y)]
     annual_map = monthly_annual_file_map(listing, range(target_first, target_last + 1))
     for pos, year in enumerate(remaining, start=1):
-        filename = annual_map.get(year)
-        if not filename:
-            raise RuntimeError(f"Keine HYRAS-Monatsdatei für historisches Jahr {year} gefunden")
-        target = work / "historical" / filename
-        if not target.exists():
-            download(f"{MONTHLY_BASE}/{filename}", target)
-        print(f"Historisches Jahr {year} ({pos}/{len(remaining)}) …")
-        with xr.open_dataset(target, decode_times=True) as ds:
-            vals, dates, x, y = sample_monthly_for_web(pick_precip_var(ds), factor)
+        if year == target_last:
+            from hyras_calendar import closed_months
+            filename = latest_daily_filename(year)
+            target = work / filename
+            if not target.exists():
+                download(f"{DAILY_BASE}/{filename}", target)
+            with xr.open_dataset(target) as ds:
+                source = pick_precip_var(ds)
+                monthly = closed_months(source, time_dim(source), year, "sum")
+                vals, dates, x, y = sample_monthly_for_web(monthly, factor)
+        else:
+            filename = annual_map.get(year)
+            if not filename:
+                raise RuntimeError(f"Keine HYRAS-Monatsdatei für historisches Jahr {year} gefunden")
+            target = work / "historical" / filename
+            if not target.exists():
+                download(f"{MONTHLY_BASE}/{filename}", target)
+            with xr.open_dataset(target, decode_times=True) as ds:
+                vals, dates, x, y = sample_monthly_for_web(pick_precip_var(ds), factor)
         if vals.shape[1:] != (len(expected_y), len(expected_x)) or not np.allclose(x, expected_x) or not np.allclose(y, expected_y):
             raise RuntimeError(f"Historisches HYRAS-Raster {year} passt nicht zum Webraster")
         seen = set()
@@ -975,7 +969,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="hyras_output")
     parser.add_argument("--work", default="hyras_work")
-    parser.add_argument("--year", type=int, default=datetime.now(timezone.utc).year)
+    parser.add_argument("--year", type=int, default=(datetime.now(timezone.utc) - timedelta(days=1)).year)
     parser.add_argument("--reference-cache", default="hyras_reference_cache")
     parser.add_argument("--web-factor", type=int, default=2)
     parser.add_argument("--historical-factor", type=int, default=1)
@@ -1120,6 +1114,8 @@ def main() -> int:
                 (prev_da[prev_td].dt.year == previous_year) & (prev_da[prev_td].dt.month == 12),
                 drop=True,
             ).load()
+        if prev_dec.sizes[prev_td] != 31:
+            raise ValueError("HYRAS-Dezember unvollständig")
         current_td = time_dim(daily)
         if prev_td != current_td:
             prev_dec = prev_dec.rename({prev_td: current_td})
@@ -1164,6 +1160,7 @@ def main() -> int:
         "data_crs": data_crs.to_string(),
         "year": args.year,
         "latest_complete_month": latest_month,
+        "last_closed_month": f"{args.year}-{latest_month:02d}" if latest_month else f"{args.year-1}-12",
         "default_period": default_key,
         "periods": periods,
         "web_manifest": "hyras_web_manifest.json",

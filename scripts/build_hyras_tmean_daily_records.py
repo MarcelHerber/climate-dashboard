@@ -196,6 +196,12 @@ def main() -> int:
             with xr.open_dataset(target, decode_times=True) as ds:
                 dates, values, _, _ = extract_region_daily(ds, masks, x, y)
 
+            if year == target_last_year:
+                from hyras_calendar import check_closed_dates
+                check_closed_dates(dates, year)
+                previous = dict(schema_version=1, parameter="tmean", unit="°C", year=year,
+                                first_date=dates[0], data_through=dates[-1], dates=dates, regions=values)
+                (regions_dir / f"current_{year}.json").write_text(json.dumps(previous, ensure_ascii=False))
             update_records(records, dates, values, year)
             target.unlink(missing_ok=True)
 
