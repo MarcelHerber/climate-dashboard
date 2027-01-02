@@ -57,7 +57,7 @@ def test_extract_products_for_august_25_uses_day_month_and_summer_windows():
     assert products["day"][0, 0] == cube[-1, 0, 0]
     august = cube[-25:, 0, 0]
     assert products["month_to_date"][0, 0] == pytest.approx(float(np.mean(august)))
-    assert products["summer_to_date"][0, 0] == pytest.approx(float(np.mean(cube[:, 0, 0])))
+    assert products["season_to_date"][0, 0] == pytest.approx(float(np.mean(cube[:, 0, 0])))
 
 
 def test_extract_products_requires_same_calendar_target_day():
@@ -79,8 +79,8 @@ def test_extract_products_masks_cells_without_any_valid_values():
     products = extract_products(dates, cube, target)
     assert products["day"][0, 0] == 3.0
     assert products["month_to_date"][0, 0] == 2.0
-    assert products["summer_to_date"][0, 0] == 2.0
-    assert np.isnan(products["summer_to_date"][0, 1])
+    assert products["season_to_date"][0, 0] == 2.0
+    assert np.isnan(products["season_to_date"][0, 1])
 
 
 from scripts.hyras_temperature_rank import (
@@ -125,7 +125,7 @@ def test_period_labels_make_running_windows_explicit():
     target = date(2026, 8, 25)
     assert period_label("day", target) == "25.08.2026"
     assert period_label("month_to_date", target) == "01.–25.08.2026"
-    assert period_label("summer_to_date", target) == "01.06.–25.08.2026"
+    assert period_label("season_to_date", target) == "01.06.2026–25.08.2026"
 
 
 def test_temperature_rank_default_is_native_one_kilometre_grid():
@@ -147,3 +147,18 @@ def test_rank_plot_bounds_follow_real_xy_coordinates_with_descending_y_axis():
 def test_rank_plot_rejects_transposed_or_mismatched_raster_shape():
     with pytest.raises(RuntimeError, match="Rasterform"):
         _plot_bounds(np.ones((2, 3)), np.arange(2.0), np.arange(3.0))
+
+
+def test_winter_across_years():
+    from scripts.hyras_temperature_rank import rank_scale
+    target = date(2027,1,1)
+    dates = historical_dates_for_target(2027, target)
+    data = np.arange(32).reshape(-1,1,1)
+    products = extract_products(dates, data, target)
+    assert products["season_to_date"].item() == 15.5
+    assert products["month_to_date"].item() == products["day"].item() == 31
+    assert historical_years(2027)[-1] == 2026
+    assert rank_scale(target, "day")[1][-1] == "77"
+    assert rank_scale(target, "season_to_date")[1][-1] == "76"
+    with pytest.raises(ValueError):
+        extract_products(dates[1:], data[1:], target)

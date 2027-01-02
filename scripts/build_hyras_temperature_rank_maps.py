@@ -19,14 +19,14 @@ import xarray as xr
 
 try:
     from hyras_temperature_rank import (
-        HISTORY_END, HISTORY_START, PRODUCTS, RANK_BOUNDARIES, RANK_CLASS_LABELS,
+        season_start, rank_scale, HISTORY_START, PRODUCTS,
         RANK_COLORS, extract_products, historical_years, rank_field,
     )
     from build_hyras_temperature_rank_shard import DEFAULT_FACTOR, PARAM_MODULES, _unpack_prepared
     from update_hyras_maps import draw_boundaries, guess_crs_from_xy, load_boundaries
 except ModuleNotFoundError:
     from scripts.hyras_temperature_rank import (
-        HISTORY_END, HISTORY_START, PRODUCTS, RANK_BOUNDARIES, RANK_CLASS_LABELS,
+        season_start, rank_scale, HISTORY_START, PRODUCTS,
         RANK_COLORS, extract_products, historical_years, rank_field,
     )
     from scripts.build_hyras_temperature_rank_shard import DEFAULT_FACTOR, PARAM_MODULES, _unpack_prepared
@@ -44,8 +44,8 @@ def period_label(product: str, target: date) -> str:
         return target.strftime("%d.%m.%Y")
     if product == "month_to_date":
         return f"01.–{target.day:02d}.{target.month:02d}.{target.year}"
-    if product == "summer_to_date":
-        return f"01.06.–{target.day:02d}.{target.month:02d}.{target.year}"
+    if product in ("summer_to_date", "season_to_date"):
+        return f"{season_start(target):%d.%m.%Y}–{target.day:02d}.{target.month:02d}.{target.year}"
     raise ValueError(product)
 
 
@@ -56,24 +56,25 @@ def _source_module(parameter: str):
 def _current_products(parameter: str, target: date, factor: int, work: Path):
     module = _source_module(parameter)
     files = module.latest_daily_files(module.daily_listing())
-    filename = files.get(target.year)
-    if not filename:
-        raise RuntimeError(f"HYRAS-{parameter}: aktuelle Tagesdatei {target.year} fehlt")
+    start = season_start(target)
+    axes, pieces = [], []
     work.mkdir(parents=True, exist_ok=True)
-    nc_path = work / filename
-    if not nc_path.exists():
-        module.download(f"{module.DAILY_BASE}/{filename}", nc_path)
-    with xr.open_dataset(nc_path, decode_times=True) as ds:
-        da, td, ydim, xdim, x, y = _unpack_prepared(module, ds)
-        times = np.asarray(da[td].values).astype("datetime64[D]")
-        start = np.datetime64(f"{target.year:04d}-06-01")
-        stop = np.datetime64(target.isoformat())
-        keep = np.flatnonzero((times >= start) & (times <= stop))
-        sampled = da.isel({td: keep, ydim: slice(None, None, factor), xdim: slice(None, None, factor)})
-        cube = np.asarray(sampled.values, dtype=np.float32)
-        cube[~np.isfinite(cube)] = np.nan
-        products = extract_products(times[keep], cube, target)
-        return x[::factor], y[::factor], products
+    for year in range(start.year, target.year+1):
+        filename = files[year]
+        nc_path = work / filename
+        if not nc_path.exists():
+            module.download(f"{module.DAILY_BASE}/{filename}", nc_path)
+        with xr.open_dataset(nc_path, decode_times=True) as ds:
+            da, td, ydim, xdim, x, y = _unpack_prepared(module, ds)
+            if axes and (not np.allclose(x, px) or not np.allclose(y, py)):
+                raise ValueError("Rasterwechsel im Winter")
+            px, py = x, y
+            times = np.asarray(da[td].values).astype("datetime64[D]")
+            keep = np.flatnonzero((times >= np.datetime64(start)) & (times <= np.datetime64(target)))
+            sampled = da.isel({td: keep, ydim: slice(None, None, factor), xdim: slice(None, None, factor)})
+            axes.append(times[keep])
+            pieces.append(np.asarray(sampled.values, dtype=np.float32))
+    return x[::factor], y[::factor], extract_products(np.concatenate(axes), np.concatenate(pieces), target)
 
 
 def _load_history(shard_dir: Path, parameter: str, target: date):
@@ -96,7 +97,7 @@ def _load_history(shard_dir: Path, parameter: str, target: date):
     years = np.concatenate([p[0] for p in parts])
     order = np.argsort(years)
     years = years[order]
-    expected = historical_years()
+    expected = historical_years(target.year)
     if not np.array_equal(years, expected):
         raise RuntimeError(f"HYRAS-{parameter}-Historie unvollständig: {years.tolist()}")
     history = {
@@ -141,12 +142,12 @@ def _rank_stats(rank: np.ndarray) -> dict[str, float | int | None]:
     }
 
 
-def _draw_legend(fig) -> None:
+def _draw_legend(fig, labels, colors) -> None:
     ax = fig.add_axes([0.055, 0.045, 0.89, 0.055])
-    n = len(RANK_COLORS)
+    n = len(colors)
     ax.set_xlim(0, n)
     ax.set_ylim(0, 1)
-    for i, (color, label) in enumerate(zip(RANK_COLORS, RANK_CLASS_LABELS)):
+    for i, (color, label) in enumerate(zip(colors, labels)):
         ax.add_patch(Rectangle((i, 0.43), 1, 0.5, facecolor=color, edgecolor="white", linewidth=0.8))
         ax.text(i + 0.5, 0.13, label, ha="center", va="center", fontsize=7.5)
     ax.text(n + 0.08, 0.13, "Rang", ha="left", va="center", fontsize=8)
@@ -170,8 +171,10 @@ def _render(
     y = np.asarray(y, dtype=float)
     xmin, xmax, ymin, ymax = _plot_bounds(rank, x, y)
 
-    cmap = ListedColormap(RANK_COLORS, name="hyras_temperature_rank")
-    norm = BoundaryNorm(RANK_BOUNDARIES, cmap.N, clip=True)
+    edges, labels = rank_scale(target, product)
+    colors = RANK_COLORS[:len(labels)-2] + RANK_COLORS[-2:]
+    cmap = ListedColormap(colors, name="hyras_temperature_rank")
+    norm = BoundaryNorm(edges, cmap.N, clip=True)
     fig = plt.figure(figsize=(7.7, 9.4), dpi=200)
     ax = fig.add_axes([0.055, 0.12, 0.89, 0.79])
     ax.pcolormesh(
@@ -199,10 +202,10 @@ def _render(
     )
     fig.text(
         0.5, 0.902,
-        f"Vergleich {HISTORY_START}–{target.year} · Rang 1 = wärmster Wert · Darstellung ca. {factor} km",
+        f"Vergleich {HISTORY_START + int(product == 'season_to_date' and target.month < 3)}–{target.year} · Rang 1 = wärmster Wert · Darstellung ca. {factor} km",
         ha="center", va="center", fontsize=8.5, color="#555555",
     )
-    _draw_legend(fig)
+    _draw_legend(fig, labels, colors)
     fig.text(
         0.055, 0.012,
         "Quelle: Deutscher Wetterdienst · HYRAS-DE · tägliche 2-m-Temperaturfelder",
@@ -243,14 +246,14 @@ def build_maps(*, data_root: Path, shard_dir: Path, target: date, factor: int, w
         "schema_version": 2,
         "ready": True,
         "history_start": HISTORY_START,
-        "history_end": HISTORY_END,
-        "historical_years": HISTORY_END - HISTORY_START + 1,
-        "total_rank_positions": HISTORY_END - HISTORY_START + 2,
+        "history_end": target.year - 1,
+        "historical_years": target.year - 1 - HISTORY_START + 1,
+        "total_rank_positions": target.year - 1 - HISTORY_START + 2,
         "rank_direction": "1 = wärmster",
         "resolution_km": factor,
         "classes": [
             {"label": label, "color": color}
-            for label, color in zip(RANK_CLASS_LABELS, RANK_COLORS)
+            for label, color in zip(rank_scale(target, "month_to_date")[1], RANK_COLORS)
         ],
         "archive_pattern": (
             "temperature_ranks/archive/{date}/{parameter}/{product}_rank.png"
@@ -336,7 +339,7 @@ def build_maps(*, data_root: Path, shard_dir: Path, target: date, factor: int, w
         }
     else:
         manifest = dict(previous or {})
-        manifest.update(base_meta)
+
 
     manifest["available_dates"] = sorted(available_dates)
     index_path.write_text(

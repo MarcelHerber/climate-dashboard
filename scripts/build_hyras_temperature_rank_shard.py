@@ -12,11 +12,11 @@ import xarray as xr
 
 try:
     from hyras_temperature_rank import (
-        PRODUCTS, date_codes, dequantize_temperature, extract_products, quantize_temperature,
+        season_start, PRODUCTS, date_codes, dequantize_temperature, extract_products, quantize_temperature,
     )
 except ModuleNotFoundError:
     from scripts.hyras_temperature_rank import (
-        PRODUCTS, date_codes, dequantize_temperature, extract_products, quantize_temperature,
+        season_start, PRODUCTS, date_codes, dequantize_temperature, extract_products, quantize_temperature,
     )
 
 PARAM_MODULES = {
@@ -28,9 +28,7 @@ DEFAULT_FACTOR = 1
 
 
 def historical_dates_for_target(year: int, target: date) -> np.ndarray:
-    if target.month not in (6, 7, 8):
-        raise ValueError("Sommer-Rangkarten sind nur für Juni bis August definiert")
-    start = np.datetime64(f"{year:04d}-06-01")
+    start = np.datetime64(season_start(target.replace(year=year)))
     end = np.datetime64(f"{year:04d}-{target.month:02d}-{target.day:02d}") + np.timedelta64(1, "D")
     return np.arange(start, end, dtype="datetime64[D]")
 
@@ -57,7 +55,7 @@ def _unpack_prepared(module: Any, ds: xr.Dataset):
 
 
 def _year_cache_path(cache_root: Path, parameter: str, factor: int, year: int) -> Path:
-    return cache_root / parameter / f"factor{factor}" / f"summer_{year}.npz"
+    return cache_root / parameter / f"factor{factor}" / f"days_{year}.npz"
 
 
 def _load_year_cache(path: Path, *, year: int, factor: int):
@@ -77,7 +75,7 @@ def _load_year_cache(path: Path, *, year: int, factor: int):
         return None
     if values.shape[0] != codes.size or values.shape[1:] != (y.size, x.size):
         return None
-    if codes.size < 90 or int(codes[0]) != 601 or int(codes[-1]) != 831:
+    if not codes.size:
         return None
     return codes, values, x, y
 
@@ -95,8 +93,8 @@ def _save_year_cache(path: Path, *, year: int, factor: int, codes, values, x, y)
     )
 
 
-def _build_year_cache(module: Any, parameter: str, year: int, factor: int, cache_root: Path, work: Path):
-    path = _year_cache_path(cache_root, parameter, factor, year)
+def _build_year_cache(module: Any, parameter: str, year: int, factor: int, cache_root: Path, work: Path, quarter):
+    path = _year_cache_path(cache_root / str(quarter), parameter, factor, year)
     cached = _load_year_cache(path, year=year, factor=factor)
     if cached is not None:
         print(f"Cache: {parameter} {year}", flush=True)
@@ -115,10 +113,10 @@ def _build_year_cache(module: Any, parameter: str, year: int, factor: int, cache
         da, td, ydim, xdim, x, y = _unpack_prepared(module, ds)
         times = np.asarray(da[td].values).astype("datetime64[D]")
         codes_all = date_codes(times)
-        keep = (codes_all >= 601) & (codes_all <= 831)
+        keep = (codes_all // 100 // 3 == quarter)
         indices = np.flatnonzero(keep)
-        if indices.size < 90:
-            raise RuntimeError(f"HYRAS-{parameter} {year}: Sommerdaten unvollständig ({indices.size} Tage)")
+        if not indices.size:
+            raise RuntimeError(f"HYRAS-{parameter} {year}: Saisondaten unvollständig ({indices.size} Tage)")
         sampled = da.isel({td: indices, ydim: slice(None, None, factor), xdim: slice(None, None, factor)})
         arr = np.asarray(sampled.values, dtype=np.float32)
         arr[~np.isfinite(arr)] = np.nan
@@ -153,29 +151,34 @@ def _collect_shard_fields(*, parameter: str, start_year: int, end_year: int,
     }
     x_ref = y_ref = None
 
-    for year in years:
-        codes, packed, x, y = _build_year_cache(
-            module, parameter, int(year), factor, cache_root, work
-        )
-        if x_ref is None:
-            x_ref, y_ref = x, y
-        elif (
-            x.shape != x_ref.shape
-            or y.shape != y_ref.shape
-            or not np.allclose(x, x_ref)
-            or not np.allclose(y, y_ref)
-        ):
-            raise RuntimeError(f"HYRAS-{parameter}: Rasterabweichung im Jahr {year}")
-
-        values = dequantize_temperature(packed)
-        times = _times_from_codes(int(year), codes)
+    from calendar import monthrange
+    for year in years.tolist():
         for target in targets:
-            hist_target = date(int(year), target.month, target.day)
-            products = extract_products(times, values, hist_target)
+            day = min(target.day, monthrange(year, target.month)[1])
+            hist_target = date(year, target.month, day)
+            start = season_start(hist_target)
+            missing_dec = start.year < 1951
+            pieces, axes = [], []
+            for source_year in range(max(start.year, 1951), year+1):
+                quarter = 4 if source_year < year else target.month // 3
+                codes, packed, x, y = _build_year_cache(
+                    module, parameter, source_year, factor, cache_root, work, quarter)
+                if x_ref is None:
+                    x_ref, y_ref = x, y
+                elif not np.allclose(x, x_ref) or not np.allclose(y, y_ref):
+                    raise RuntimeError(f"HYRAS-{parameter}: Rasterabweichung {source_year}")
+                axes.append(_times_from_codes(source_year, codes))
+                pieces.append(dequantize_temperature(packed))
+            if missing_dec:
+                axes.insert(0, np.arange('1950-12-01','1951-01-01',dtype='datetime64[D]'))
+                pieces.insert(0, np.full((31,len(y),len(x)),np.nan,dtype=np.float32))
+            products = extract_products(np.concatenate(axes), np.concatenate(pieces), hist_target)
+            if missing_dec:
+                products["season_to_date"][:] = np.nan
+            if day != target.day:
+                products["day"][:] = np.nan
             for key in PRODUCTS:
-                target_fields[target][key].append(
-                    np.asarray(products[key], dtype=np.float32)
-                )
+                target_fields[target][key].append(np.asarray(products[key], dtype=np.float32))
 
     assert x_ref is not None and y_ref is not None
     return years, x_ref, y_ref, target_fields
