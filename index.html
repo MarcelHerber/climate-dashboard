@@ -2816,14 +2816,14 @@ html[data-theme="dark"] .overview-more-links > summary {
 
   <details id="hyrasTemperatureRanks" class="hyras-rank-card" aria-labelledby="hyrasRankHeading">
     <summary id="hyrasRankHeading" class="hyras-rank-summary">
-      <span>Temperatur-Rangkarten · Sommerarchiv 2026</span>
-      <small>Stand 31.08.2026 · Tmean / Tmax / Tmin · Aufklappen</small>
+      <span>Temperatur-Rangkarten · Tagesarchiv</span>
+      <small>Tmean / Tmax / Tmin · Aufklappen</small>
     </summary>
     <div class="hyras-rank-expanded">
     <div class="hyras-rank-head">
       <div>
-        <h3>Temperatur-Rangkarten 1951–2026 · Sommer 2026</h3>
-        <p>Rang des aktuellen HYRAS-Temperaturrasters im Vergleich mit allen Jahren seit 1951. Rang 1 ist am wärmsten, Rang 76 am kältesten (Stand 2026).</p>
+        <h3>Temperatur-Rangkarten seit 1951</h3>
+        <p>Rang des aktuellen HYRAS-Temperaturrasters im Vergleich mit allen Jahren seit 1951. Rang 1 ist der wärmste Wert.</p>
       </div>
       <div class="control-group hyras-rank-control">
         <label for="hyrasRankParameterSelect">Temperaturparameter</label>
@@ -2843,12 +2843,12 @@ html[data-theme="dark"] .overview-more-links > summary {
         <span id="hyrasRankTimelineDate" class="hyras-rank-timeline-date">–</span>
       </div>
       <div class="hyras-rank-timeline-row">
-        <button id="hyrasRankPrev" class="action" type="button" onclick="hyrasRankStep(-1)">◀ 1 Tag</button>
+        <button id="hyrasRankPrev" class="action" type="button" onclick="hyrasRankStep(-1)">◀ Zurück</button>
         <button id="hyrasRankPlay" class="action" type="button" onclick="hyrasRankTogglePlay()">▶ Abspielen</button>
-        <button id="hyrasRankNext" class="action" type="button" onclick="hyrasRankStep(1)">1 Tag ▶</button>
+        <button id="hyrasRankNext" class="action" type="button" onclick="hyrasRankStep(1)">Weiter ▶</button>
         <input id="hyrasRankSlider" type="range" min="0" max="0" value="0" step="1" aria-label="HYRAS-Rangkarten-Datum" oninput="hyrasRankSliderInput(this.value)">
       </div>
-      <div class="hyras-rank-timeline-note">Tages-, Monats- und Sommerrang wechseln gemeinsam auf denselben HYRAS-Datenstand.</div>
+      <div class="hyras-rank-timeline-note">Tages-, Monats- und Jahreszeitenrang wechseln gemeinsam auf denselben HYRAS-Datenstand.</div>
       <div class="hyras-rank-timeline-tools">
         <button id="hyrasRankPreload" class="action" type="button" onclick="hyrasRankPreloadAll()">⚡ Alle Karten vorladen</button>
         <button id="hyrasRankDownload" class="action" type="button" onclick="hyrasRankDownloadAnimation()">⬇ MP4 herunterladen</button>
@@ -2859,7 +2859,7 @@ html[data-theme="dark"] .overview-more-links > summary {
     <div class="hyras-rank-grid">
       <article class="hyras-rank-panel">
         <h4>Tagesrang</h4>
-        <p class="note">Aktueller HYRAS-Tag gegen denselben Kalendertag aller Jahre 1951–2026.</p>
+        <p class="note">Aktueller HYRAS-Tag gegen denselben Kalendertag seit 1951.</p>
         <div class="hyras-rank-image-wrap">
           <div id="hyrasRankDayPlaceholder" class="hyras-rank-placeholder">Tagesrang wird geladen …</div>
           <img id="hyrasRankDayImage" alt="HYRAS Temperatur Tagesrang" hidden>
@@ -2868,21 +2868,21 @@ html[data-theme="dark"] .overview-more-links > summary {
       </article>
 
       <article class="hyras-rank-panel">
-        <h4>Monatsrang bis heute</h4>
+        <h4>Monatsrang bis zum gewählten Tag</h4>
         <p class="note">Monatsbeginn bis zum aktuellen HYRAS-Tag gegen denselben Teilzeitraum aller Jahre.</p>
         <div class="hyras-rank-image-wrap">
           <div id="hyrasRankMonthPlaceholder" class="hyras-rank-placeholder">Monatsrang wird geladen …</div>
-          <img id="hyrasRankMonthImage" alt="HYRAS Temperatur Monatsrang bis heute" hidden>
+          <img id="hyrasRankMonthImage" alt="HYRAS Temperatur Monatsrang bis zum gewählten Tag" hidden>
         </div>
         <div class="hyras-rank-actions"><a id="hyrasRankMonthOpen" class="disabled" href="#" target="_blank" rel="noopener">PNG groß öffnen</a></div>
       </article>
 
       <article class="hyras-rank-panel">
-        <h4>Sommerrang bis heute</h4>
-        <p class="note">1. Juni bis zum aktuellen HYRAS-Tag gegen denselben Sommerabschnitt aller Jahre.</p>
+        <h4>Jahreszeitenrang bis zum gewählten Tag</h4>
+        <p class="note">Beginn der meteorologischen Jahreszeit bis zum ausgewählten Tag im Vergleich mit den Vorjahren.</p>
         <div class="hyras-rank-image-wrap">
-          <div id="hyrasRankSummerPlaceholder" class="hyras-rank-placeholder">Sommerrang wird geladen …</div>
-          <img id="hyrasRankSummerImage" alt="HYRAS Temperatur Sommerrang bis heute" hidden>
+          <div id="hyrasRankSummerPlaceholder" class="hyras-rank-placeholder">Jahreszeitenrang wird geladen …</div>
+          <img id="hyrasRankSummerImage" alt="HYRAS Temperatur Jahreszeitenrang bis zum gewählten Tag" hidden>
         </div>
         <div class="hyras-rank-actions"><a id="hyrasRankSummerOpen" class="disabled" href="#" target="_blank" rel="noopener">PNG groß öffnen</a></div>
       </article>
@@ -2899,7 +2899,7 @@ html[data-theme="dark"] .overview-more-links > summary {
       <div class="hyras-rank-legend-item"><div class="hyras-rank-legend-swatch" style="background:#164A8A"></div><div class="hyras-rank-legend-label">61–75</div></div>
       <div class="hyras-rank-legend-item"><div class="hyras-rank-legend-swatch" style="background:#4B176D"></div><div class="hyras-rank-legend-label">76</div></div>
     </div>
-    <p class="hyras-rank-foot">Vergleichsbasis: HYRAS-DE Temperatur ab 1951. Für 2026 umfasst das Ranking 75 historische Jahre (1951–2025) plus das aktuelle Jahr = 76 Rangpositionen.</p>
+    <p class="hyras-rank-foot">Die Legende jeder Karte zeigt die jeweiligen Rangklassen.</p>
       </div>
   </details>
 

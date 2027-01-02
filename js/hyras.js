@@ -2159,6 +2159,8 @@ function hyrasRankImageUrl(parameter,period){
   return `${HYRAS_DATA_BASE}/temperature_ranks/${parameter}/${period}_rank.png?t=${Date.now()}`;
 }
 function hyrasRankArchiveUrl(parameter,period,date){
+  // The original summer archive used a different filename.
+  if(period==="summer_to_date" && date && date>"2026-08-31")period="season_to_date";
   if(!date||!hyrasRankManifest?.archive_pattern)return hyrasRankImageUrl(parameter,period);
   return `${HYRAS_DATA_BASE}/temperature_ranks/archive/${date}/${parameter}/${period}_rank.png`;
 }
@@ -2286,7 +2288,7 @@ function hyrasRankDrawExportFrame(ctx,canvas,drawables,dateText,parameter,positi
   ctx.font="26px Arial, sans-serif";
   ctx.fillText(`${hyrasRankDisplayDate(dateText)} · ${position}/${total} · Vergleich 1951–${String(dateText).slice(0,4)}`,52,96);
 
-  const labels=["Tagesrang","Monatsrang bis heute","Sommerrang bis heute"];
+  const labels=["Tagesrang","Monatsrang","Jahreszeitenrang"];
   const gap=24;
   const left=48;
   const top=142;
@@ -2482,6 +2484,21 @@ function hyrasRankRender(parameter){
   const status=document.getElementById("hyrasRankStatus");
   const token=++hyrasRankRenderToken;
   const selectedDate=hyrasRankSelectedDate();
+  if(selectedDate){
+    const [year,month,day]=selectedDate.split("-").map(Number);
+    const total=year-1950;
+    const season=["Winter","Frühling","Sommer","Herbst","Winter"][Math.floor(month/3)];
+    const panel=document.querySelector("#hyrasTemperatureRanks");
+    const labels=panel.querySelectorAll(".hyras-rank-legend-label");
+    labels[7].textContent="61–"+(total-1);
+    labels[8].textContent=String(total);
+    panel.querySelector(".hyras-rank-grid article:last-child h4").textContent=season+" bis "+hyrasRankDisplayDate(selectedDate);
+    panel.querySelector(".hyras-rank-foot").textContent=
+      "Vergleich 1951–"+year+" · "+total+" Rangplätze."+
+      (month<3?" Der Wintervergleich beginnt 1951/52 und umfasst "+(total-1)+" Rangplätze.":"")+
+      (month===2&&day===29?" Tagesrang nur für Schaltjahre.":"")+
+      " Die Legende in der jeweiligen Karte ist maßgeblich.";
+  }
   let pending=HYRAS_RANK_PERIODS.length;
   let loaded=0;
   let failed=0;
@@ -2515,7 +2532,7 @@ function hyrasRankRender(parameter){
         const when=selectedDate?hyrasRankDisplayDate(selectedDate):"aktueller Stand";
         status.textContent=failed
           ?`${hyrasRankParameterLabel(chosen)} · ${when} · ${loaded}/3 Rangkarten verfügbar`
-          :`${hyrasRankParameterLabel(chosen)} · ${when} · Tages-, Monats- und Sommerrang`;
+          :`${hyrasRankParameterLabel(chosen)} · ${when} · Tages-, Monats- und Jahreszeitenrang`;
       }
     };
     img.onerror=()=>{
