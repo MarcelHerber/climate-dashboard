@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "parameter": "tmean",
+  "data_through": "2027-01-01",
+  "periods": {
+    "2027_01_live": {
+      "label": "Januar aktuell 2027",
+      "absolute": "download_maps/2027_01_live_absolute.png",
+      "anomaly": "download_maps/2027_01_live_anomaly.png",
+      "reference_exact": true,
+      "reference_note": "Tagesgenauer Vergleich mit demselben Kalenderabschnitt des HYRAS-Mittels 1991–2020.",
+      "raster_grid": {
+        "width": 665,
+        "height": 890
+      },
+      "raster_by_reference": {
+        "1991-2020": "current/2027_01_live_anomaly_1991_2020.i16.gz"
+      },
+      "raster_dates_by_reference": {
+        "1991-2020": [
+          "2027-01-01",
+          "2027-01-01"
+        ]
+      }
+    },
+    "2027_ytd_live": {
+      "label": "Jahr aktuell 2027",
+      "absolute": "download_maps/2027_ytd_live_absolute.png",
+      "anomaly": "download_maps/2027_ytd_live_anomaly.png",
+      "reference_exact": true,
+      "reference_note": "Tagesgenauer Vergleich mit demselben Kalenderabschnitt des HYRAS-Mittels 1991–2020.",
+      "raster_grid": {
+        "width": 665,
+        "height": 890
+      },
+      "raster_by_reference": {
+        "1991-2020": "current/2027_ytd_live_anomaly_1991_2020.i16.gz"
+      },
+      "raster_dates_by_reference": {
+        "1991-2020": [
+          "2027-01-01",
+          "2027-01-01"
+        ]
+      }
+    }
+  }
+}

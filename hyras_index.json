@@ -1,0 +1,104 @@
+{
+  "schema_version": 8,
+  "product": "DWD HYRAS-DE-PR",
+  "resolution_km": 1,
+  "reference": "1991-2020",
+  "data_through": "2027-01-01",
+  "daily_source_file": "pr_hyras_1_2027_v6-1_de.nc",
+  "data_crs": "EPSG:3035",
+  "year": 2027,
+  "latest_complete_month": 0,
+  "last_closed_month": "2026-12",
+  "default_period": "2027_winter_live",
+  "periods": [
+    {
+      "key": "2027_01_live",
+      "label": "Januar aktuell 2027",
+      "period_type": "month_live",
+      "start_date": "2027-01-01",
+      "end_date": "2027-01-01",
+      "date_label": "01.01.–01.01.2027",
+      "reference": "1991-2020",
+      "reference_exact": true,
+      "daily_live": true,
+      "reference_note": "Tagesgenauer Vergleich mit exakt demselben Kalenderabschnitt des Mittels 1991–2020. Der laufende Monat wird aus den jeweils verfügbaren HYRAS-Tagesrastern ergänzt.",
+      "outputs": {
+        "sum": "__daily_live__",
+        "percent": "__daily_live__",
+        "anomaly": "__daily_live__"
+      },
+      "interactive": {
+        "daily_live": true
+      },
+      "stats": {
+        "current_mean_mm": null,
+        "reference_mean_mm": null,
+        "percent_of_reference": null,
+        "anomaly_mean_mm": null
+      }
+    },
+    {
+      "key": "2027_winter_live",
+      "label": "Winter aktuell 2026/27",
+      "period_type": "season_live",
+      "start_date": "2026-12-01",
+      "end_date": "2027-01-01",
+      "date_label": "01.12.2026–01.01.2027",
+      "reference": "1991-2020",
+      "reference_exact": true,
+      "daily_live": true,
+      "reference_note": "Tagesgenauer Vergleich mit exakt demselben Kalenderabschnitt des Mittels 1991–2020. Der laufende Monat wird aus den jeweils verfügbaren HYRAS-Tagesrastern ergänzt.",
+      "outputs": {
+        "sum": "__daily_live__",
+        "percent": "__daily_live__",
+        "anomaly": "__daily_live__"
+      },
+      "interactive": {
+        "daily_live": true
+      },
+      "stats": {
+        "current_mean_mm": null,
+        "reference_mean_mm": null,
+        "percent_of_reference": null,
+        "anomaly_mean_mm": null
+      }
+    },
+    {
+      "key": "2027_ytd_live",
+      "label": "Jahr aktuell 2027",
+      "period_type": "ytd_live",
+      "start_date": "2027-01-01",
+      "end_date": "2027-01-01",
+      "date_label": "01.01.–01.01.2027",
+      "reference": "1991-2020",
+      "reference_exact": true,
+      "daily_live": true,
+      "reference_note": "Tagesgenauer Vergleich mit exakt demselben Kalenderabschnitt des Mittels 1991–2020. Der laufende Monat wird aus den jeweils verfügbaren HYRAS-Tagesrastern ergänzt.",
+      "outputs": {
+        "sum": "__daily_live__",
+        "percent": "__daily_live__",
+        "anomaly": "__daily_live__"
+      },
+      "interactive": {
+        "daily_live": true
+      },
+      "stats": {
+        "current_mean_mm": null,
+        "reference_mean_mm": null,
+        "percent_of_reference": null,
+        "anomaly_mean_mm": null
+      }
+    }
+  ],
+  "web_manifest": "hyras_web_manifest.json",
+  "web_sampling_km": 2,
+  "historical_manifest": "hyras_historical_manifest.json",
+  "historical_first_year": 1931,
+  "historical_last_year": 2026,
+  "historical_resolution_km": 1,
+  "interactive": {
+    "boundary_overlay_1km": "interactive/boundaries_1km.png",
+    "geo_lookup_1km": "interactive/geo_lookup_1km.json"
+  },
+  "note": "Version 15.5: Laufender Monat, aktuelle Jahreszeit und Jahr werden täglich bis zum HYRAS-Datenstand fortgeschrieben und tagesgenau mit 1991–2020 verglichen. Abgeschlossene Presets und Historie bleiben auf 1 km; laufende Tageszeiträume nutzen das 2-km-Webraster."
+}

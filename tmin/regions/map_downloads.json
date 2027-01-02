@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "parameter": "tmin",
+  "reference": "1991-2020",
+  "data_through": "2027-01-01",
+  "periods": {
+    "year_current": {
+      "label": "Jahr aktuell 2027",
+      "absolute": "download_maps/year_current_absolute.png",
+      "start_date": "2027-01-01",
+      "end_date": "2027-01-01",
+      "reference_exact": true,
+      "reference_note": "Tagesgenauer Vergleich mit demselben Kalenderabschnitt des HYRAS-Mittels 1991–2020.",
+      "anomaly": "download_maps/year_current_anomaly.png",
+      "anomaly_by_reference": {
+        "1991-2020": "download_maps/year_current_anomaly.png",
+        "1961-1990": "download_maps/year_current_anomaly_1961_1990.png"
+      },
+      "raster_grid": {
+        "width": 665,
+        "height": 890
+      },
+      "raster_by_reference": {
+        "1991-2020": "current/year_current_anomaly_1991_2020.i16.gz",
+        "1961-1990": "current/year_current_anomaly_1961_1990.i16.gz"
+      },
+      "raster_dates_by_reference": {
+        "1991-2020": [
+          "2027-01-01",
+          "2027-01-01"
+        ],
+        "1961-1990": [
+          "2027-01-01",
+          "2027-01-01"
+        ]
+      }
+    },
+    "month_01": {
+      "label": "Januar aktuell 2027",
+      "absolute": "download_maps/month_01_absolute.png",
+      "start_date": "2027-01-01",
+      "end_date": "2027-01-01",
+      "reference_exact": true,
+      "reference_note": "Tagesgenauer Vergleich mit demselben Kalenderabschnitt des HYRAS-Mittels 1991–2020.",
+      "anomaly": "download_maps/month_01_anomaly.png",
+      "anomaly_by_reference": {
+        "1991-2020": "download_maps/month_01_anomaly.png",
+        "1961-1990": "download_maps/month_01_anomaly_1961_1990.png"
+      },
+      "raster_grid": {
+        "width": 665,
+        "height": 890
+      },
+      "raster_by_reference": {
+        "1991-2020": "current/month_01_anomaly_1991_2020.i16.gz",
+        "1961-1990": "current/month_01_anomaly_1961_1990.i16.gz"
+      },
+      "raster_dates_by_reference": {
+        "1991-2020": [
+          "2027-01-01",
+          "2027-01-01"
+        ],
+        "1961-1990": [
+          "2027-01-01",
+          "2027-01-01"
+        ]
+      }
+    }
+  }
+}

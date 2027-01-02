@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "method_version": 1,
+  "parameter": "tmax",
+  "label": "Tagesmaximum",
+  "unit": "°C",
+  "reference": "1991-2020",
+  "year": 2027,
+  "data_through": "2027-01-01",
+  "regions": [
+    "Deutschland",
+    "Baden-Württemberg",
+    "Bayern",
+    "Berlin",
+    "Brandenburg",
+    "Bremen",
+    "Hamburg",
+    "Hessen",
+    "Mecklenburg-Vorpommern",
+    "Niedersachsen",
+    "Nordrhein-Westfalen",
+    "Rheinland-Pfalz",
+    "Saarland",
+    "Sachsen",
+    "Sachsen-Anhalt",
+    "Schleswig-Holstein",
+    "Thüringen"
+  ],
+  "current_file": "current_2027.json",
+  "climate_file": "climate_1991_2020.json",
+  "records_file": "daily_records.json",
+  "records_first_year": 1951,
+  "records_last_year": 2026,
+  "periods": [
+    {
+      "key": "year_current",
+      "label": "Jahr aktuell 2027",
+      "start_date": "2027-01-01",
+      "end_date": "2027-01-01"
+    },
+    {
+      "key": "month_01",
+      "label": "Januar aktuell 2027",
+      "start_date": "2027-01-01",
+      "end_date": "2027-01-01"
+    }
+  ],
+  "method_note": "HYRAS-DE-TASMAX: tägliches räumliches Mittel aller 1-km-Gitterzellen mit Zellmittelpunkt im jeweiligen Bundesland; Deutschland ist die Vereinigung der 16 Landesmasken.",
+  "map_downloads_file": "map_downloads.json"
+}

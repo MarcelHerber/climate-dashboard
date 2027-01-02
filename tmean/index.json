@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "parameter": "tmean",
+  "label": "2-m-Temperaturmittel",
+  "unit": "°C",
+  "reference": "1991-2020",
+  "data_through": "2027-01-01",
+  "year": 2027,
+  "last_closed_month": "2026-12",
+  "latest_complete_month": 0,
+  "grid_1km": {
+    "width": 665,
+    "height": 890
+  },
+  "current_source_file": "tas_hyras_1_2027_v6-1_de.nc",
+  "periods": [
+    {
+      "key": "2027_01_live",
+      "label": "Januar aktuell 2027",
+      "period_type": "month_live",
+      "start_date": "2027-01-01",
+      "end_date": "2027-01-01",
+      "live": true,
+      "absolute": "current/2027_01_live_absolute.i16.gz",
+      "reference_exact": true,
+      "stats": {
+        "current_mean_c": 3.28,
+        "reference_mean_c": 0.76,
+        "anomaly_mean_k": 2.53
+      },
+      "reference_note": "Tagesgenauer Vergleich mit demselben Kalenderabschnitt des HYRAS-Mittels 1991–2020.",
+      "anomaly": "current/2027_01_live_anomaly.i16.gz"
+    },
+    {
+      "key": "2027_ytd_live",
+      "label": "Jahr aktuell 2027",
+      "period_type": "ytd_live",
+      "start_date": "2027-01-01",
+      "end_date": "2027-01-01",
+      "live": true,
+      "absolute": "current/2027_ytd_live_absolute.i16.gz",
+      "reference_exact": true,
+      "stats": {
+        "current_mean_c": 3.28,
+        "reference_mean_c": 0.76,
+        "anomaly_mean_k": 2.53
+      },
+      "reference_note": "Tagesgenauer Vergleich mit demselben Kalenderabschnitt des HYRAS-Mittels 1991–2020.",
+      "anomaly": "current/2027_ytd_live_anomaly.i16.gz"
+    }
+  ],
+  "history_manifest": "history_5km/manifest.json",
+  "history_first_year": 1951,
+  "history_last_year": 2026,
+  "history_resolution_km": 5,
+  "note": "Stufe 1: Tmean-Datenbasis. Vollständige Monate besitzen exakte HYRAS-1991–2020-Monatsreferenzen; laufende Teilzeiträume werden zunächst absolut veröffentlicht. Frontend-Integration folgt im nächsten Schritt."
+}
